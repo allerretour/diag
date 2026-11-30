@@ -42,6 +42,55 @@ window.LBL_BILLE_ENLEVEE  = estAnglais ? "(removed)" : "(enlevée)";
 window.TRAD_OUTILS = estAnglais ? {
 
 	titreApp: "Diagram Designer",
+
+	plAdd: "+ Add",
+	plZip: "📦 ZIP",
+
+
+	optTitre:       "⚙️ Configuration Options",
+	optLblTitre:    "Configuration title",
+	optChkTitre:    "Title",
+	optPhTitre:     "Ex: Bank shot, Starting position...",
+	optLblDesc:     "Description & Tactical notes",
+	optPhDesc:      "Add details about spin, shot speed, or drill objective...",
+	optExport:      "Exp.",
+	optLien:        "🔗 Link",
+	optPos:         "Pos.",
+	optNotes:       "👁️ Notes",
+	optProgX:       "progX",
+	optAGenerer:    "to generate:",
+	optManche1:     "1 rack",
+	optManche2:     "2 racks",
+	optManche3:     "3 racks",
+	optManche4:     "4 racks",
+	optManche5:     "5 racks",
+	optManche6:     "6 racks",
+	optManche7:     "7 racks",
+	optManche8:     "8 racks",
+	optManche9:     "9 racks",
+	optManche10:    "10 racks (default)",
+	optManche11:    "11 racks",
+	optManche12:    "12 racks",
+	optManche13:    "13 racks",
+	optManche14:    "14 racks",
+	optManche15:    "15 racks",
+	optGrpLibre:    "Free Mode",
+	optBilleSeule:  "⚪ Cue only",
+	optGrpAuto:     "Official Games (Auto)",
+	optJeu8:        "8-Ball (15)",
+	optJeu141:      "14.1 Straight Pool (Re-rack 14+1)",
+	optJeu9:        "9-Ball (9)",
+	optJeu9Mr:      "9-Ball (Matchroom - 9 on Apex)",
+	optJeu10:       "10-Ball (10)",
+	optListeBilles: "Ball list",
+	optCouleurTapis:"🟢 Cloth Color",
+	optTapisVert:   "Club Green",
+	optTapisBleu:   "Tournament Blue",
+	optTapisGris:   "Modern Gray",
+	optChargerLogo: "Upload a custom Logo:",
+	optChkLogo:     "Logo",
+	optResetLogo:   "Reset Logo",
+
 	
 
 	chkGrille:  "📏 Grid",
@@ -98,6 +147,26 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostFinesse:  "0% · Thin ({c}) · {a}°",
 	ghostImp:      "Impossible angle (>90°)",
 	titles: {
+
+		optExport: "Export JSON",
+		optLien:   "Copy a share link including the diagram",
+		optPos:    "Export positions as text",
+		optNotes:  "Show tactical notes area",
+		optProgX:  "Generate a progressive series of the selected count",
+
+		plPrev:     "Previous",
+		plNext:     "Next",
+		plMoveUp:   "Move this diagram earlier in the series",
+		plMoveDown: "Move this diagram later in the series",
+		plAdd:      "Add a blank diagram",
+		plDup:      "Duplicate this diagram",
+		plDel:      "Remove this diagram",
+		plShareOne: "Copy share link for this diagram",
+		plZip:      "Download entire series as ZIP",
+		plClose:    "Close series",
+
+
+
 		select:        "Selection mode",
 		pencil:        "Freehand drawing",
 		line:          "Straight line",
@@ -127,9 +196,68 @@ window.TRAD_OUTILS = estAnglais ? {
 		masquerBilles:  "Hide ball list",
 		guide:          "Shortcut Guide",
 		resetTable:     "Reset table"
-		}
+		},
+msg: {
+	confirmResetTable: "Reset the entire table, balls, and drawings?",
+	erreurZip:         "Error reading the ZIP archive.",
+	aucunDiagValide:   "No valid diagram (.diag or .zip) found.",
+	promptNomZip:      "ZIP archive name:",
+	promptLienSecours: "Copy this link to share your diagram:"
+}
+
+
+
 } : {
 	titreApp: "Concepteur de diagramme",
+
+	plAdd: "+ Ajouter",
+	plZip: "📦 ZIP",
+
+
+	optTitre:       "⚙️ Options de Configuration",
+	optLblTitre:    "Titre de la configuration",
+	optChkTitre:    "Titre",
+	optPhTitre:     "Ex: Attaque en bande, Position de départ...",
+	optLblDesc:     "Description & Notes tactiques",
+	optPhDesc:      "Ajoutez des détails sur les effets, la force du coup ou l'objectif de l'exercice...",
+	optExport:      "Exp.",
+	optLien:        "🔗 Lien",
+	optPos:         "Pos.",
+	optNotes:       "👁️ Notes",
+	optProgX:       "progX",
+	optAGenerer:    "à générer :",
+	optManche1:     "1 manches",
+	optManche2:     "2 manches",
+	optManche3:     "3 manches",
+	optManche4:     "4 manches",
+	optManche5:     "5 manches",
+	optManche6:     "6 manches",
+	optManche7:     "7 manches",
+	optManche8:     "8 manches",
+	optManche9:     "9 manches",
+	optManche10:    "10 manches (par défaut)",
+	optManche11:    "11 manches",
+	optManche12:    "12 manches",
+	optManche13:    "13 manches",
+	optManche14:    "14 manches",
+	optManche15:    "15 manches",
+	optGrpLibre:    "Mode Libre",
+	optBilleSeule:  "⚪ Seule",
+	optGrpAuto:     "Jeux Officiels (Auto)",
+	optJeu8:        "Jeu de la 8 (15)",
+	optJeu141:      "Jeu du 14.1 (Re-rack 14+1)",
+	optJeu9:        "Jeu de la 9 (9)",
+	optJeu9Mr:      "Jeu de la 9 (Matchroom - 9 sur l'Apex)",
+	optJeu10:       "Jeu de la 10 (10)",
+	optListeBilles: "Liste des billes",
+	optCouleurTapis:"🟢 Couleur du Tapis",
+	optTapisVert:   "Vert Club",
+	optTapisBleu:   "Bleu Tournoi",
+	optTapisGris:   "Gris Moderne",
+	optChargerLogo: "Charger un Logo personnalisé :",
+	optChkLogo:     "Logo",
+	optResetLogo:   "Réinitialiser le Logo",
+
 
 
 	chkGrille:  "📏 Grille",
@@ -186,6 +314,25 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostFinesse:  "0% · Finesse ({c}) · {a}°",
 	ghostImp:      "Angle impossible (>90°)",
 	titles: {
+		optExport: "Exporter le JSON",
+		optLien:   "Copier un lien de partage incluant le diagramme",
+		optPos:    "Exporter les positions en texte",
+		optNotes:  "Afficher la zone de notes tactiques",
+		optProgX:  "Générer une série progressive du nombre mentionné",
+
+
+		plPrev:     "Précédent",
+		plNext:     "Suivant",
+		plMoveUp:   "Avancer ce diagramme dans la série",
+		plMoveDown: "Reculer ce diagramme dans la série",
+		plAdd:      "Ajouter un diagramme vierge",
+		plDup:      "Dupliquer ce diagramme",
+		plDel:      "Retirer ce diagramme",
+		plShareOne: "Copier le lien de partage de ce diagramme",
+		plZip:      "Télécharger toute la série en ZIP",
+		plClose:    "Fermer la série",
+
+
 		select:        "Mode sélection",
 		pencil:        "Dessin libre",
 		line:          "Ligne droite",
@@ -215,8 +362,31 @@ window.TRAD_OUTILS = estAnglais ? {
 		masquerBilles:  "Masquer la liste des billes",
 		guide:          "Guide des Raccourcis",
 		resetTable:     "Réinitialiser la table"
-		}
+		},
+
+msg: {
+	confirmResetTable: "Réinitialiser toute la table, les billes et les tracés ?",
+	erreurZip:         "Erreur lors de la lecture de l'archive ZIP.",
+	aucunDiagValide:   "Aucun diagramme valide (.diag ou .zip) trouvé.",
+	promptNomZip:      "Nom de l'archive ZIP :",
+	promptLienSecours: "Copiez ce lien pour partager votre diagramme :"
+}
+
+
 };
+
+
+
+// 2. Fonction utilitaire juste en dessous (en dehors du DOMContentLoaded)
+window.msgI18n = function(key, vars = {}) {
+	let txt = window.TRAD_OUTILS?.msg?.[key] || key;
+	Object.entries(vars).forEach(([k, v]) => {
+		txt = txt.replace(`{${k}}`, v);
+	});
+	return txt;
+};
+
+
 
 
 // --- Nuancier Officiel des Billes de Billard ---
@@ -297,6 +467,9 @@ window.COULEUR_CIBLE_TACTIQUE = '#cbd5e1'; // Gris pâle
 
 window.COULEUR_CARRE_TACTIQUE = '#cbd5e1'; // Gris pâle pour le carré
 
+
+
+
 document.addEventListener("DOMContentLoaded", () => {
 	// --- 1. Titre du panneau latéral des billes ---
 	const sidebarTitre = document.querySelector('#balls-sidebar h3');
@@ -329,5 +502,25 @@ document.addEventListener("DOMContentLoaded", () => {
 			el.title = T.titles[key];
 		}
 	});
+
+		// --- 4. Traduction des placeholders via [data-i18n-placeholder] ---
+	document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+		const key = el.getAttribute('data-i18n-placeholder');
+		if (T[key]) el.placeholder = T[key];
+	});
+
+	// --- 5. Traduction des attributs label (ex: <optgroup>) via [data-i18n-label] ---
+	document.querySelectorAll('[data-i18n-label]').forEach(el => {
+		const key = el.getAttribute('data-i18n-label');
+		if (T[key]) el.label = T[key];
+	});
+
+	// --- 6. Valeur par défaut du titre ---
+const inputTitle = document.getElementById('input-title');
+if (inputTitle && T.notesTitreDefaut) {
+    inputTitle.value = T.notesTitreDefaut;
+}
+
+
 });
 

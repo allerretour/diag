@@ -328,7 +328,7 @@
 
 		<!-- En-tête de la Modale -->
 		<div class="modal-header d-flex justify-content-between align-items-center p-3" style="border-bottom: 1px solid #333; background-color: #111;">
-			<h3 class="m-0 font-size-md" style="color: #fff; font-size: 1.1rem;">⚙️ Options de Configuration</h3>
+			<h3 class="m-0 font-size-md" style="color: #fff; font-size: 1.1rem;" data-i18n="optTitre">⚙️ Options de Configuration</h3>
 			<!-- Bouton de fermeture (la croix ×) -->
 			<button id="btn-fermer-options" class="close-button" style="background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; line-height: 1;">&times;</button>
 		</div>
@@ -339,82 +339,70 @@
 			<div class="text-fields-section">
 				<!-- Champ Titre -->
 				<div class="form-group mb-3">
-					<label for="input-title" class="form-label">Titre de la configuration</label>
+					<label for="input-title" class="form-label" data-i18n="optLblTitre">Titre de la configuration</label>
 
 					<label class="control-item">
-						<input type="checkbox" id="chk-show-title"> Titre
+						<input type="checkbox" id="chk-show-title"> <span data-i18n="optChkTitre">Titre</span>
 					</label>
 
 					<div class="input-wrapper">
 						<span class="input-icon">✏️</span>
-						<input type="text" id="input-title" class="form-control" placeholder="Ex: Attaque en bande, Position de départ..." value="Ma configuration de billard">
+						<input type="text" id="input-title" class="form-control" data-i18n-placeholder="optPhTitre" placeholder="Ex: Attaque en bande, Position de départ..." value="Ma configuration de billard">
 					</div>
-
-
 				</div>
 
 				<!-- Champ Description -->
 				<div class="form-group mb-3">
-					<label for="input-desc" class="form-label">Description & Notes tactiques</label>
-					<textarea id="input-desc" class="form-control textarea-control" rows="3" placeholder="Ajoutez des détails sur les effets, la force du coup ou l'objectif de l'exercice..."></textarea>
+					<label for="input-desc" class="form-label" data-i18n="optLblDesc">Description & Notes tactiques</label>
+					<textarea id="input-desc" class="form-control textarea-control" rows="3" data-i18n-placeholder="optPhDesc" placeholder="Ajoutez des détails sur les effets, la force du coup ou l'objectif de l'exercice..."></textarea>
 				</div>
 			</div>
 
 			<!-- Barre d'actions horizontale ultra-compacte -->
 			<div class="actions-button-row d-flex flex-wrap gap-1 align-items-center mb-3">
-				<button id="btn-export" class="btn btn-primary btn-xs py-1 px-2 font-size-xs" title="Exporter le JSON">
-					<span>💾</span> Exp.
+				<button id="btn-export" class="btn btn-primary btn-xs py-1 px-2 font-size-xs" data-i18n-title="optExport" title="Exporter le JSON">
+					<span>💾</span> <span data-i18n="optExport">Exp.</span>
 				</button>
 
-				<button id="btn-share-link" class="btn btn-primary btn-xs py-1 px-2 font-size-xs" title="Copier un lien de partage incluant le diagramme">🔗 Lien</button>
+				<button id="btn-share-link" class="btn btn-primary btn-xs py-1 px-2 font-size-xs" data-i18n="optLien" data-i18n-title="optLien" title="Copier un lien de partage incluant le diagramme">🔗 Lien</button>
 			
-				<button id="btn-export-text" class="btn btn-primary btn-xs py-1 px-2 font-size-xs" title="Exporter les positions en texte">
-					<span>📄</span> Pos.
+				<button id="btn-export-text" class="btn btn-primary btn-xs py-1 px-2 font-size-xs" data-i18n-title="optPos" title="Exporter les positions en texte">
+					<span>📄</span> <span data-i18n="optPos">Pos.</span>
 				</button>
 
+				<button id="btn-show-notes" data-i18n="optNotes" data-i18n-title="optNotes" title="Afficher la zone de notes tactiques" style="display: none;">👁️ Notes</button>
 
-
-
-				<button id="btn-show-notes" title="Afficher la zone de notes tactiques" style="display: none;">👁️ Notes</button>
-
-
-				
-
-				<button id="btn-export-serie-aleatoire" class="btn btn-xs text-white fw-bold py-1 px-2 font-size-xs" style="background-color: #d35400; border: none;" title="Générer une série progressive du nombre mentionné">
-					<span>🎲</span> progX
+				<button id="btn-export-serie-aleatoire" class="btn btn-xs text-white fw-bold py-1 px-2 font-size-xs" style="background-color: #d35400; border: none;" data-i18n-title="optProgX" title="Générer une série progressive du nombre mentionné">
+					<span>🎲</span> <span data-i18n="optProgX">progX</span>
 				</button>
 
-				<label for="input-nb-manches" class="mb-0 small">à générer :</label>
+				<label for="input-nb-manches" class="mb-0 small" data-i18n="optAGenerer">à générer :</label>
 				<select id="input-nb-manches" class="form-select form-select-sm w-auto py-0">
-					<option value="1">1 manches</option>
-					<option value="2">2 manches</option>
-					<option value="3">3 manches</option>
-					<option value="4">4 manches</option>
-					<option value="5">5 manches</option>
-					<option value="6">6 manches</option>
-					<option value="7">7 manches</option>
-					<option value="8">8 manches</option>
-					<option value="9">9 manches</option>
-					<option value="10" selected>10 manches (par défaut)</option>
-					<option value="11">11 manches</option>
-					<option value="12">12 manches</option>
-					<option value="13">13 manches</option>
-					<option value="14">14 manches</option>
-					<option value="15">15 manches</option>
+					<option value="1" data-i18n="optManche1">1 manches</option>
+					<option value="2" data-i18n="optManche2">2 manches</option>
+					<option value="3" data-i18n="optManche3">3 manches</option>
+					<option value="4" data-i18n="optManche4">4 manches</option>
+					<option value="5" data-i18n="optManche5">5 manches</option>
+					<option value="6" data-i18n="optManche6">6 manches</option>
+					<option value="7" data-i18n="optManche7">7 manches</option>
+					<option value="8" data-i18n="optManche8">8 manches</option>
+					<option value="9" data-i18n="optManche9">9 manches</option>
+					<option value="10" selected data-i18n="optManche10">10 manches (par défaut)</option>
+					<option value="11" data-i18n="optManche11">11 manches</option>
+					<option value="12" data-i18n="optManche12">12 manches</option>
+					<option value="13" data-i18n="optManche13">13 manches</option>
+					<option value="14" data-i18n="optManche14">14 manches</option>
+					<option value="15" data-i18n="optManche15">15 manches</option>
 				</select>
-
-				<label class="control-item">
-
 			</div>
-
 
 			<div class="control-group mb-3">
 				<!-- Sélecteur de billes compact -->
 				<div class="d-flex align-items-center gap-1 text-white bg-dark p-2 rounded mb-2">
 					<label for="select-balls-count" class="small mb-0">🎱</label>
 					<select id="select-balls-count" class="form-select form-select-sm w-auto py-0">
-						<optgroup label="Mode Libre" data-placement="libre">
-							<option value="0">⚪ Seule</option>
+						<optgroup label="Mode Libre" data-i18n-label="optGrpLibre" data-placement="libre">
+							<option value="0" data-i18n="optBilleSeule">⚪ Seule</option>
 							<option value="1">⚪ + 1</option>
 							<option value="2">⚪ + 2</option>
 							<option value="3">⚪ + 3</option>
@@ -431,54 +419,49 @@
 							<option value="14">⚪ + 14</option>
 							<option value="15-libre" selected>⚪ + 15</option>
 						</optgroup>
-						<optgroup label="Jeux Officiels (Auto)" data-placement="auto">
-							<option value="15">Jeu de la 8 (15)</option>
-							<option value="14.1">Jeu du 14.1 (Re-rack 14+1)</option>
-
-							<option value="9">Jeu de la 9 (9)</option>
-							<option value="9-matchroom">Jeu de la 9 (Matchroom - 9 sur l'Apex)</option>
-							<option value="10">Jeu de la 10 (10)</option>
+						<optgroup label="Jeux Officiels (Auto)" data-i18n-label="optGrpAuto" data-placement="auto">
+							<option value="15" data-i18n="optJeu8">Jeu de la 8 (15)</option>
+							<option value="14.1" data-i18n="optJeu141">Jeu du 14.1 (Re-rack 14+1)</option>
+							<option value="9" data-i18n="optJeu9">Jeu de la 9 (9)</option>
+							<option value="9-matchroom" data-i18n="optJeu9Mr">Jeu de la 9 (Matchroom - 9 sur l'Apex)</option>
+							<option value="10" data-i18n="optJeu10">Jeu de la 10 (10)</option>
 						</optgroup>
 					</select>
 
-					<input type="checkbox" id="chk-toggle-balls-list" checked> Liste des billes
+					<label class="mb-0 small d-flex align-items-center gap-1">
+						<input type="checkbox" id="chk-toggle-balls-list" checked>
+						<span data-i18n="optListeBilles">Liste des billes</span>
 					</label>
-
-
 				</div>
 
 				<div class="drawing-controls">
-					<div class="mb-2">
-
-					</div>
+					<div class="mb-2"></div>
 				</div>
 
-
 				<fieldset class="control-group mb-2 p-2 rounded" style="border: 1px solid #333;">
-					<legend class="px-2 small text-muted" style="float: none; width: auto; font-size: 0.85rem; margin-bottom: 0;">🟢 Couleur du Tapis</legend>
+					<legend class="px-2 small text-muted" style="float: none; width: auto; font-size: 0.85rem; margin-bottom: 0;" data-i18n="optCouleurTapis">🟢 Couleur du Tapis</legend>
 					<div class="felt-color-picker d-flex gap-3 mt-1">
-						<label class="felt-option small mb-0"><input type="radio" name="felt-color" value="vert" checked> Vert Club</label>
-						<label class="felt-option small mb-0"><input type="radio" name="felt-color" value="bleu"> Bleu Tournoi</label>
-						<label class="felt-option small mb-0"><input type="radio" name="felt-color" value="gris"> Gris Moderne</label>
+						<label class="felt-option small mb-0"><input type="radio" name="felt-color" value="vert" checked> <span data-i18n="optTapisVert">Vert Club</span></label>
+						<label class="felt-option small mb-0"><input type="radio" name="felt-color" value="bleu"> <span data-i18n="optTapisBleu">Bleu Tournoi</span></label>
+						<label class="felt-option small mb-0"><input type="radio" name="felt-color" value="gris"> <span data-i18n="optTapisGris">Gris Moderne</span></label>
 					</div>
 				</fieldset>
 
 				<div class="option-group small">
-					<label for="input-logo-file" class="d-block mb-1">Charger un Logo personnalisé :</label>
+					<label for="input-logo-file" class="d-block mb-1" data-i18n="optChargerLogo">Charger un Logo personnalisé :</label>
 
 					<label class="control-item">
-						<input type="checkbox" id="chk-show-logo" checked> Logo
+						<input type="checkbox" id="chk-show-logo" checked> <span data-i18n="optChkLogo">Logo</span>
 					</label>
 
-					<button id="btn-reset-logo" type="button" class="btn btn-action btn-xs py-1 px-2 mt-1">Réinitialiser le Logo</button>
+					<button id="btn-reset-logo" type="button" class="btn btn-action btn-xs py-1 px-2 mt-1" data-i18n="optResetLogo">Réinitialiser le Logo</button>
 
 					<input type="file" id="input-logo-file" accept="image/*" class="form-control form-control-sm mb-1 bg-dark text-white border-secondary">
-
 				</div>
 			</div>
 		</div>
-		</div>
 	</dialog>
+
 
 
 	</div> <!-- Fin de app-layout -->

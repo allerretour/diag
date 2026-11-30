@@ -1220,15 +1220,17 @@ async function traiterFichiersDiag(fileList) {
 				const extraits = (await Promise.all(promessesZip)).filter(item => item !== null);
 				resultats.push(...extraits);
 			} catch (err) {
-				alert("Erreur lors de la lecture de l'archive ZIP.");
-			}
+	alert(msgI18n('erreurZip'));
+}
+
 		}
 	}
 
 	if (resultats.length === 0) {
-		alert("Aucun diagramme valide (.diag ou .zip) trouvé.");
-		return;
-	}
+	alert(msgI18n('aucunDiagValide'));
+	return;
+}
+
 
 	// Tri alphabétique naturel des nouveaux fichiers importés
 	resultats.sort((a, b) => a.nomFichier.localeCompare(b.nomFichier, undefined, { numeric: true }));
@@ -1440,7 +1442,8 @@ async function exporterPlaylistEnZip() {
 
 	// Proposition de nom avec la date du jour par défaut
 	const dateJour = new Date().toISOString().slice(0, 10);
-	const nomChoisi = prompt("Nom de l'archive ZIP :", `${dateJour}_Serie_Billard`);
+	const nomChoisi = prompt(msgI18n('promptNomZip'), `${dateJour}_Serie_Billard`);
+
 	if (nomChoisi === null) return; // Annulation si l'utilisateur clique sur Annuler
 
 	const nomArchivePropre = (nomChoisi.trim() || `${dateJour}_Serie_Billard`)
@@ -1542,22 +1545,26 @@ function majBarreNavigationPlaylist() {
 	const styleUp = actuel === 0 ? "opacity: 0.3; cursor: default;" : "cursor: pointer;";
 	const styleDown = actuel === total - 1 ? "opacity: 0.3; cursor: default;" : "cursor: pointer;";
 
+	const T = window.TRAD_OUTILS || {};
+	const TT = T.titles || {};
+
 	barre.innerHTML = `
-		<button id="btn-diag-prev" style="background:none; border:none; color:#fff; font-size:15px; cursor:pointer; padding:2px 6px;" title="Précédent">◀</button>
+		<button id="btn-diag-prev" style="background:none; border:none; color:#fff; font-size:15px; cursor:pointer; padding:2px 6px;" title="${TT.plPrev || 'Précédent'}">◀</button>
 		<select id="select-diag-playlist" style="background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:3px 8px; font-weight:600; max-width:210px; cursor:pointer; outline:none;">
 			${optionsHtml}
 		</select>
-		<button id="btn-diag-next" style="background:none; border:none; color:#fff; font-size:15px; cursor:pointer; padding:2px 6px;" title="Suivant">▶</button>
-		<button id="btn-diag-move-up" style="background:rgba(255,255,255,0.12); border:none; color:#fff; font-size:12px; border-radius:10px; padding:4px 7px; ${styleUp}" title="Avancer ce diagramme dans la série">⬆</button>
-		<button id="btn-diag-move-down" style="background:rgba(255,255,255,0.12); border:none; color:#fff; font-size:12px; border-radius:10px; padding:4px 7px; ${styleDown}" title="Reculer ce diagramme dans la série">⬇</button>
+		<button id="btn-diag-next" style="background:none; border:none; color:#fff; font-size:15px; cursor:pointer; padding:2px 6px;" title="${TT.plNext || 'Suivant'}">▶</button>
+		<button id="btn-diag-move-up" style="background:rgba(255,255,255,0.12); border:none; color:#fff; font-size:12px; border-radius:10px; padding:4px 7px; ${styleUp}" title="${TT.plMoveUp || 'Avancer ce diagramme dans la série'}">⬆</button>
+		<button id="btn-diag-move-down" style="background:rgba(255,255,255,0.12); border:none; color:#fff; font-size:12px; border-radius:10px; padding:4px 7px; ${styleDown}" title="${TT.plMoveDown || 'Reculer ce diagramme dans la série'}">⬇</button>
 		<span style="color:rgba(255,255,255,0.2);">|</span>
-		<button id="btn-diag-add" style="background:#2980b9; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 9px; cursor:pointer;" title="Ajouter un diagramme vierge">+ Ajouter</button>
-		<button id="btn-diag-dup" style="background:#16a085; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 8px; cursor:pointer;" title="Dupliquer ce diagramme">📋</button>
-		<button id="btn-diag-del" style="background:#c0392b; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="Retirer ce diagramme">🗑</button>
-		<button id="btn-diag-share-one" style="background:#8e44ad; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="Copier le lien de partage de ce diagramme">🔗</button>
-		<button id="btn-diag-zip" style="background:#27ae60; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 10px; cursor:pointer;" title="Télécharger toute la série en ZIP">📦 ZIP</button>
-		<button id="btn-diag-close" style="background:none; border:none; color:#94a3b8; font-size:14px; cursor:pointer; padding:2px 4px;" title="Fermer la série">✕</button>
+		<button id="btn-diag-add" style="background:#2980b9; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 9px; cursor:pointer;" title="${TT.plAdd || 'Ajouter un diagramme vierge'}">${T.plAdd || '+ Ajouter'}</button>
+		<button id="btn-diag-dup" style="background:#16a085; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="${TT.plDup || 'Dupliquer ce diagramme'}">📋</button>
+		<button id="btn-diag-del" style="background:#c0392b; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="${TT.plDel || 'Retirer ce diagramme'}">🗑</button>
+		<button id="btn-diag-share-one" style="background:#8e44ad; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="${TT.plShareOne || 'Copier le lien de partage de ce diagramme'}">🔗</button>
+		<button id="btn-diag-zip" style="background:#27ae60; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 10px; cursor:pointer;" title="${TT.plZip || 'Télécharger toute la série en ZIP'}">${T.plZip || '📦 ZIP'}</button>
+		<button id="btn-diag-close" style="background:none; border:none; color:#94a3b8; font-size:14px; cursor:pointer; padding:2px 4px;" title="${TT.plClose || 'Fermer la série'}">✕</button>
 	`;
+
 
 	document.getElementById('btn-diag-prev').onclick = () => chargerDiagrammePlaylist((actuel - 1 + total) % total);
 	document.getElementById('btn-diag-next').onclick = () => chargerDiagrammePlaylist((actuel + 1) % total);
@@ -1757,7 +1764,8 @@ if (btnStartPlaylist) {
 				setTimeout(() => { btnShareLink.innerText = texteOriginal; }, 2500);
 			} catch (err) {
 				const lienSecours = await genererLienPartage(true);
-				prompt("Copiez ce lien pour partager votre diagramme :", lienSecours);
+				prompt(msgI18n('promptLienSecours'), lienSecours);
+
 			}
 		});
 	}
@@ -2463,9 +2471,10 @@ const btnResetTable = document.getElementById('btn-reset-table');
 
 if (btnResetTable) {
 	btnResetTable.addEventListener('click', () => {
-		if (!confirm("Voulez-vous vraiment réinitialiser toute la table (billes, tracés et poches) ?")) {
+		if (!confirm(msgI18n('confirmResetTable'))) {
 			return;
 		}
+
 
 		// 1. Déverrouiller toutes les billes et annuler la sélection
 		if (window.billesVerrouillees) window.billesVerrouillees.clear();
