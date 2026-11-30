@@ -33,6 +33,10 @@ window.LBL_EFFETS_LISTE   = estAnglais
 	? ["NONE", "FOLLOW", "DRAW", "LEFT", "RIGHT", "FOLLOW L.", "FOLLOW R.", "DRAW L.", "DRAW R."]
 	: ["AUCUN", "COULÉ", "RÉTRO", "GAUCHE", "DROITE", "COULÉ G.", "COULÉ D.", "RÉTRO G.", "RÉTRO D."];
 
+// --- Titre du Panneau Latéral des Billes ---
+window.LBL_SIDEBAR_TITRE  = estAnglais ? "Balls on the table" : "Billes sur la table";
+window.LBL_BILLE_ENLEVEE  = estAnglais ? "(removed)" : "(enlevée)";
+
 
 // --- Nuancier Officiel des Billes de Billard ---
 const ballColors = {
@@ -111,4 +115,18 @@ window.timersSelectionBilles = {};    // Stocke les instances de timers pour dis
 window.COULEUR_CIBLE_TACTIQUE = '#cbd5e1'; // Gris pâle
 
 window.COULEUR_CARRE_TACTIQUE = '#cbd5e1'; // Gris pâle pour le carré
+
+document.addEventListener("DOMContentLoaded", () => {
+	const sidebarTitre = document.querySelector('#balls-sidebar h3');
+	if (sidebarTitre) {
+		const noeudTexte = Array.from(sidebarTitre.childNodes).find(
+			n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== ""
+		);
+		if (noeudTexte) {
+			noeudTexte.textContent = window.LBL_SIDEBAR_TITRE + " ";
+		} else {
+			sidebarTitre.textContent = window.LBL_SIDEBAR_TITRE;
+		}
+	}
+});
 

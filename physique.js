@@ -653,10 +653,11 @@ function rafraichirListeLateraleBilles() {
 
 		// Affichage différencié selon le statut d'enlèvement manuel
 		if (estEnleveeManuellement) {
-			coordsText.innerHTML = `<span style="font-style: italic; opacity: 0.6;">(enlevée)</span>`;
+			coordsText.innerHTML = `<span style="font-style: italic; opacity: 0.6;">${window.LBL_BILLE_ENLEVEE}</span>`;
 		} else {
 			coordsText.innerHTML = `X = ${coords.x}, Y = ${coords.y}`;
 		}
+
 
 		itemRow.appendChild(miniBall);
 		itemRow.appendChild(coordsText);
