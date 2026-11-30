@@ -569,43 +569,51 @@ document.addEventListener("DOMContentLoaded", () => {
 				const billeY = centreForme.y;
 				const rayonBille = 36;
 
-				if (jaugeActive) {
-					const jaugeCentreX = cadreX + 122;
-					if (Math.abs(coords.x - jaugeCentreX) <= 18 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
-						const basJaugeY = billeY + rayonBille;
-						if (coords.y > basJaugeY + 4) {
-	formeTrouvee.force = 0;
+if (jaugeActive) {
+	const jaugeCentreX = cadreX + 122;
+	if (Math.abs(coords.x - jaugeCentreX) <= 18 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
+		formeTrouvee._modeEditionLigne = 'scrub-force';
+		isDraggingForme = true;
+
+		const basJaugeY = billeY + rayonBille;
+		if (coords.y > basJaugeY + 4) {
+			formeTrouvee.force = 0; // Clic en bas = désactive la jauge (0%)
+		} else {
+			const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
+			formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+		}
+
+		window.niveauForceCourant = formeTrouvee.force;
+		window.formeTactiqueSelectionnee = formeTrouvee;
+		if (window.billeSelectionneeCourante) {
+			window.billeSelectionneeCourante.style.outline = 'none';
+			window.billeSelectionneeCourante = null;
+			if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+		}
+		if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+		window.redessinerToutesLesLignes();
+		return;
+	}
 } else {
-	const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-	formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+	if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 110 && Math.abs(coords.y - billeY) <= rayonBille + 12) {
+		formeTrouvee._modeEditionLigne = 'scrub-force';
+		isDraggingForme = true;
+
+		formeTrouvee.force = 1;
+		window.niveauForceCourant = 1;
+		window.formeTactiqueSelectionnee = formeTrouvee;
+		if (window.billeSelectionneeCourante) {
+			window.billeSelectionneeCourante.style.outline = 'none';
+			window.billeSelectionneeCourante = null;
+			if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+		}
+		if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+		window.redessinerToutesLesLignes();
+		return;
+	}
 }
 
-						window.niveauForceCourant = formeTrouvee.force;
-						window.formeTactiqueSelectionnee = formeTrouvee;
-						if (window.billeSelectionneeCourante) {
-							window.billeSelectionneeCourante.style.outline = 'none';
-							window.billeSelectionneeCourante = null;
-							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-						}
-						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-						window.redessinerToutesLesLignes();
-						return;
-					}
-				} else {
-					if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 110 && Math.abs(coords.y - billeY) <= rayonBille + 12) {
-						formeTrouvee.force = 1;
-						window.niveauForceCourant = 1;
-						window.formeTactiqueSelectionnee = formeTrouvee;
-						if (window.billeSelectionneeCourante) {
-							window.billeSelectionneeCourante.style.outline = 'none';
-							window.billeSelectionneeCourante = null;
-							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-						}
-						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-						window.redessinerToutesLesLignes();
-						return;
-					}
-				}
+
 
 				const d = 24;
 				const diag = d * Math.cos(Math.PI / 4);
@@ -685,6 +693,22 @@ if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
 		if (e.cancelable) e.preventDefault();
 
 		const coords = obtenirCoordonneesEvenement(e, table);
+
+if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
+	const f = window.formeTactiqueSelectionnee;
+	const billeY = f.points[0].y;
+	const rayonBille = 36;
+	const basJaugeY = billeY + rayonBille;
+
+	const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
+	f.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+
+	window.niveauForceCourant = f.force;
+	if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+	window.redessinerToutesLesLignes();
+	return;
+}
+
 
 
 // --- REDIMENSIONNEMENT D'UN POST-IT VERS LE BAS-DROIT (COIN HAUT-GAUCHE FIXE) ---
