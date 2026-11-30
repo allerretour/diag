@@ -1617,7 +1617,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		// === PARAMÈTRES D'AIMANTATION ===
 	const TOLERANCE_IMPACT_PLEIN_DEGRES = 0.8; // Aimant fin pour le 100%
 	const TOLERANCE_AIMANT_ZERO_DEGRES = 1.8;  // Aimant fin pour la coupe rasante à 0% (90°)
-	const TOLERANCE_AIMANT_POCHE_DEGRES = 4.6; // Détection des poches légèrement resserrée
+	const TOLERANCE_AIMANT_POCHE_DEGRES = 2.4; // Détection des poches légèrement resserrée
 
 
 
@@ -1632,15 +1632,16 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	const minY = 18 + rayon;       // 30px
 	const maxY = 18 + 364 - rayon; // 370px
 
-		// --- COORDONNÉES ET IDENTIFIANTS CSS DES 6 POCHES DU TAPIS ---
+			// --- COORDONNÉES, IDENTIFIANTS ET RAYONS DE CAPTURE DES 6 POCHES ---
 	const pochesTapis = [
-		{ id: 'tl', x: 24, y: 23 },             // Haut-Gauche
-		{ id: 'tc', x: 19 + 377, y: 16 },       // Milieu-Haut
-		{ id: 'tr', x: 19 + 754 - 5, y: 23 },   // Haut-Droit
-		{ id: 'bl', x: 24, y: 18 + 364 - 5 },   // Bas-Gauche
-		{ id: 'bc', x: 19 + 377, y: 18 + 366 }, // Milieu-Bas
-		{ id: 'br', x: 19 + 754 - 5, y: 18 + 364 - 5 } // Bas-Droit
+		{ id: 'tl', x: 24, y: 23, rayonCapture: 25 },               // Haut-Gauche
+		{ id: 'tc', x: 19 + 377, y: 11, rayonCapture: 14 },         // Milieu-Haut (reculé + capture fine)
+		{ id: 'tr', x: 19 + 754 - 5, y: 23, rayonCapture: 25 },     // Haut-Droit
+		{ id: 'bl', x: 24, y: 18 + 364 - 5, rayonCapture: 25 },     // Bas-Gauche
+		{ id: 'bc', x: 19 + 377, y: 18 + 371, rayonCapture: 14 },   // Milieu-Bas (reculé + capture fine)
+		{ id: 'br', x: 19 + 754 - 5, y: 18 + 364 - 5, rayonCapture: 25 } // Bas-Droit
 	];
+
 
 
 
@@ -1812,7 +1813,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				}
 
 
-				// C. Aimantation douce vers les 6 poches du tapis
+								// C. Aimantation douce vers les 6 poches du tapis
 				if (!estAimante) {
 					const angleTirActuel = angleDepuisCible + Math.PI;
 					let ecartMinPoche = seuilPocheRadian;
@@ -1820,6 +1821,12 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 					pochesTapis.forEach(poche => {
 						const angleVersPoche = Math.atan2(poche.y - cibleCentre.y, poche.x - cibleCentre.x);
+
+						// Ignore l'aimantation des poches centrales si la trajectoire est quasi parallèle à la bande (< 15°)
+						if ((poche.id === 'tc' || poche.id === 'bc') && Math.abs(Math.sin(angleVersPoche)) < 0.26) {
+							return;
+						}
+
 						if (Math.cos(angleTirActuel - angleVersPoche) > 0) {
 							const ecart = Math.abs(Math.sin(angleTirActuel - angleVersPoche));
 							if (ecart < ecartMinPoche) {
@@ -1833,6 +1840,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						angleDepuisCible = angleVersPocheRetenu + Math.PI;
 					}
 				}
+
 
 				ghostX = cibleCentre.x + Math.cos(angleDepuisCible) * distanceContact;
 				ghostY = cibleCentre.y + Math.sin(angleDepuisCible) * distanceContact;
@@ -1987,7 +1995,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		let distRestanteObj = distanceMaxAvantImpact;
 		let billesDejaTouchees = new Set();
 
-		for (let step = 0; step < maxSegmentsObjet && distRestanteObj > 4; step++) {
+				for (let step = 0; step < maxSegmentsObjet && distRestanteObj > 4; step++) {
 			const cos = Math.cos(objAngle);
 			const sin = Math.sin(objAngle);
 
@@ -1998,18 +2006,28 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			let pocheCiblee = null;
 
 			pochesTapis.forEach(poche => {
+				const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
+
+				// 1. Si c'est une poche centrale et que la bille longe la bande (< 15°), elle ne peut pas rentrer
+				if (estPocheCentrale && Math.abs(sin) < 0.26) return;
+
 				const dx = poche.x - objX;
 				const dy = poche.y - objY;
 				const proj = dx * cos + dy * sin;
+
 				if (proj > 4 && proj <= distEvenement + 16) {
 					const distPerp = Math.abs(dx * sin - dy * cos);
-					if (distPerp <= rayonCapturePoche) {
+					// 2. Rayon de capture plus étroit pour les poches centrales (16px vs 26px aux coins)
+					const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
+
+					if (distPerp <= rayonCapture) {
 						distEvenement = Math.max(0, proj - 4);
 						typeEvenement = 'poche';
 						pocheCiblee = poche;
 					}
 				}
 			});
+
 
 			autresBilles.forEach((autre, idx) => {
 				if (billesDejaTouchees.has(idx)) return;
@@ -2057,7 +2075,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			else if (typeEvenement === 'fin') {
 				break;
 			} 
-			else if (typeEvenement === 'bille' && billeCollision) {
+						else if (typeEvenement === 'bille' && billeCollision) {
 				billesDejaTouchees.add(billeCollision.index);
 
 				// a) Trajectoire de la bille percutée avec dégradé et flèche
@@ -2070,17 +2088,26 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				let pocheBille2 = null;
 
 				pochesTapis.forEach(poche => {
+					const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
+
+					// Ignore la poche centrale si la bille percutée longe la bande (< 15°)
+					if (estPocheCentrale && Math.abs(sin2) < 0.26) return;
+
 					const dx = poche.x - billeCollision.x;
 					const dy = poche.y - billeCollision.y;
 					const proj = dx * cos2 + dy * sin2;
+
 					if (proj > 4 && proj <= distBille2 + 16) {
 						const distPerp = Math.abs(dx * sin2 - dy * cos2);
-						if (distPerp <= rayonCapturePoche) {
+						const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
+
+						if (distPerp <= rayonCapture) {
 							distBille2 = Math.max(0, proj - 4);
 							pocheBille2 = poche;
 						}
 					}
 				});
+
 
 				if (pocheBille2 && !estCoupImpossible) {
 					pochesActiveesParGhost.set(pocheBille2.id, billeCollision.couleur);
@@ -2206,7 +2233,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			let longueurReferenceDegrade = longueurInitialeTangente;
 			let billesDejaToucheesTangente = new Set();
 
-			for (let r = 0; r < maxSegmentsTangente && distRestante > 2; r++) {
+						for (let r = 0; r < maxSegmentsTangente && distRestante > 2; r++) {
 				const cos = Math.cos(curAngle);
 				const sin = Math.sin(curAngle);
 
@@ -2219,18 +2246,27 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				// 2. Détection d'entrée dans une poche (scratch)
 				let pocheScratch = null;
 				pochesTapis.forEach(poche => {
+					const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
+
+					// Ignore la poche centrale si la bille blanche longe la bande (< 15°)
+					if (estPocheCentrale && Math.abs(sin) < 0.26) return;
+
 					const dx = poche.x - curX;
 					const dy = poche.y - curY;
 					const proj = dx * cos + dy * sin;
+
 					if (proj > 4 && proj <= distEvenementT + 16) {
 						const distPerp = Math.abs(dx * sin - dy * cos);
-						if (distPerp <= rayonCapturePoche) {
+						const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
+
+						if (distPerp <= rayonCapture) {
 							distEvenementT = Math.max(0, proj - 4);
 							typeEvenementT = 'poche';
 							pocheScratch = poche;
 						}
 					}
 				});
+
 
 				// 3. Détection de collision avec une autre bille sur la trajectoire de la tangente
 				autresBilles.forEach((autre, idx) => {
@@ -2287,16 +2323,24 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					const sinT2 = Math.sin(angleEjectionBilleT);
 
 					const finBandeT2 = limiterAuTapis(billeCollisionT.x, billeCollisionT.y, angleEjectionBilleT, distanceMaxApresImpact, false, margeTangente);
-					let distBilleT2 = finBandeT2.longueur;
+										let distBilleT2 = finBandeT2.longueur;
 					let pocheBilleT2 = null;
 
 					pochesTapis.forEach(poche => {
+						const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
+
+						// Ignore la poche centrale si la trajectoire longe la bande (< 15°)
+						if (estPocheCentrale && Math.abs(sinT2) < 0.26) return;
+
 						const dx = poche.x - billeCollisionT.x;
 						const dy = poche.y - billeCollisionT.y;
 						const proj = dx * cosT2 + dy * sinT2;
+
 						if (proj > 4 && proj <= distBilleT2 + 16) {
 							const distPerp = Math.abs(dx * sinT2 - dy * cosT2);
-							if (distPerp <= rayonCapturePoche) {
+							const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
+
+							if (distPerp <= rayonCapture) {
 								distBilleT2 = Math.max(0, proj - 4);
 								pocheBilleT2 = poche;
 							}
@@ -2306,6 +2350,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					if (pocheBilleT2 && !estCoupImpossible) {
 						pochesActiveesParGhost.set(pocheBilleT2.id, billeCollisionT.couleur);
 					}
+
 
 					ctx.save();
 					ctx.beginPath();
