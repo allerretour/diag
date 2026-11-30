@@ -2165,11 +2165,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		
 
-
-
-
-
-			// C. Trajectoire dynamique de la bille blanche selon l'effet choisi (Coulé / Rétro / Latéral)
+		// C. Trajectoire dynamique de la bille blanche (Courbe + Force + Finesse)
 		const panneauEffet = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 		const pointEffetActif = panneauEffet ? (panneauEffet.pointEffet || 0) : (window.indexPointEffetCourant || 0);
 		const forceEffetActif = panneauEffet ? (panneauEffet.force ?? 5) : (window.niveauForceCourant || 5);
@@ -2181,8 +2177,16 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		let afficherDeviation = !estCoupImpossible;
 		let angleDeviation = angleImpact + Math.PI / 2;
-		let longueurInitialeTangente = 160;
 		let estTrajectoireCourbe = false;
+
+		// 1. Multiplicateur lié à la jauge de Force (0.2x à 10%, 1.0x à 50%, 2.0x à 100%)
+		const multiplicateurForceBlanche = forceEffetActif > 0 ? (forceEffetActif / 5) : 1;
+
+		// 2. Facteur de conservation d'énergie selon la finesse (1.0x en impact plein -> 2.2x en coupe rasante)
+		const ratioImpactBlanche = (pctCalcule !== null) ? (pctCalcule / 100) : 0.5;
+		const facteurConservationBlanche = 1.0 + (1.2 * (1 - ratioImpactBlanche));
+
+		const LONGUEUR_TANGENTE_BLANCHE = Math.round(140 * multiplicateurForceBlanche * facteurConservationBlanche);
 		let angleTangenteNaturelle = angleDeviation;
 
 		if (blancheCentre && afficherDeviation) {
@@ -2196,10 +2200,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			if (estPlein) {
 				if (typeVertical === 1 && forceEffetActif > 0) {
 					angleDeviation = angleArrivee;
-					longueurInitialeTangente = 90 + (forceEffetActif * 35);
 				} else if (typeVertical === -1 && forceEffetActif > 0) {
 					angleDeviation = angleArrivee + Math.PI;
-					longueurInitialeTangente = 90 + (forceEffetActif * 35);
 				} else {
 					afficherDeviation = false;
 				}
@@ -2209,11 +2211,9 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 				if (typeVertical === 1 && forceEffetActif > 0) {
 					angleDeviation = angleTangenteNaturelle - (sensRotation * amplitudeRadian);
-					longueurInitialeTangente = 160 + (forceEffetActif * 25);
 					estTrajectoireCourbe = true;
 				} else if (typeVertical === -1 && forceEffetActif > 0) {
 					angleDeviation = angleTangenteNaturelle + (sensRotation * amplitudeRadian * 1.15);
-					longueurInitialeTangente = 160 + (forceEffetActif * 25);
 					estTrajectoireCourbe = true;
 				} else {
 					angleDeviation = angleTangenteNaturelle;
@@ -2221,19 +2221,19 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 
+
 		if (afficherDeviation) {
-			const maxSegmentsTangente = 4;
+			const maxSegmentsTangente = 3;
 			const margeTangente = 6;
 
 			const segments = [];
 			let curX = ghostX;
 			let curY = ghostY;
 			let curAngle = angleDeviation;
-			let distRestante = longueurInitialeTangente;
-			let longueurReferenceDegrade = longueurInitialeTangente;
+			let distRestante = LONGUEUR_TANGENTE_BLANCHE;
 			let billesDejaToucheesTangente = new Set();
 
-						for (let r = 0; r < maxSegmentsTangente && distRestante > 2; r++) {
+			for (let r = 0; r < maxSegmentsTangente && distRestante > 2; r++) {
 				const cos = Math.cos(curAngle);
 				const sin = Math.sin(curAngle);
 
@@ -2247,8 +2247,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				let pocheScratch = null;
 				pochesTapis.forEach(poche => {
 					const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
-
-					// Ignore la poche centrale si la bille blanche longe la bande (< 15°)
 					if (estPocheCentrale && Math.abs(sin) < 0.26) return;
 
 					const dx = poche.x - curX;
@@ -2267,8 +2265,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					}
 				});
 
-
-				// 3. Détection de collision avec une autre bille sur la trajectoire de la tangente
+				// 3. Détection de collision avec une autre bille
 				autresBilles.forEach((autre, idx) => {
 					if (billesDejaToucheesTangente.has(idx)) return;
 					const dx = autre.x - curX;
@@ -2306,7 +2303,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 				distRestante -= distEvenementT;
 
-				// 4. Résolution de l'événement de la tangente
 				if (typeEvenementT === 'poche') {
 					if (pocheScratch && !estCoupImpossible && !pochesActiveesParGhost.has(pocheScratch.id)) {
 						pochesActiveesParGhost.set(pocheScratch.id, '#ffffff');
@@ -2323,13 +2319,11 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					const sinT2 = Math.sin(angleEjectionBilleT);
 
 					const finBandeT2 = limiterAuTapis(billeCollisionT.x, billeCollisionT.y, angleEjectionBilleT, distanceMaxApresImpact, false, margeTangente);
-										let distBilleT2 = finBandeT2.longueur;
+					let distBilleT2 = finBandeT2.longueur;
 					let pocheBilleT2 = null;
 
 					pochesTapis.forEach(poche => {
 						const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
-
-						// Ignore la poche centrale si la trajectoire longe la bande (< 15°)
 						if (estPocheCentrale && Math.abs(sinT2) < 0.26) return;
 
 						const dx = poche.x - billeCollisionT.x;
@@ -2350,7 +2344,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					if (pocheBilleT2 && !estCoupImpossible) {
 						pochesActiveesParGhost.set(pocheBilleT2.id, billeCollisionT.couleur);
 					}
-
 
 					ctx.save();
 					ctx.beginPath();
@@ -2381,9 +2374,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					curAngle = angleEjectionBilleT + (sensTangenteT * Math.PI / 2);
 					curX = nextX;
 					curY = nextY;
-					distRestante = 100;
-					const distDejaParcourue = segments.reduce((acc, s) => acc + s.longueur, 0);
-					longueurReferenceDegrade = distDejaParcourue + 100;
+					distRestante = Math.min(distRestante, LONGUEUR_TANGENTE_BLANCHE);
 				} else if (typeEvenementT === 'bande') {
 					const toucheGaucheOuDroite = (cos < 0 && nextX <= minX - margeTangente + 0.5) || (cos > 0 && nextX >= maxX + margeTangente - 0.5);
 					const toucheHorizontale = (sin < 0 && nextY <= minY - margeTangente + 0.5) || (sin > 0 && nextY >= maxY + margeTangente - 0.5);
@@ -2403,30 +2394,34 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				}
 			}
 
-			// Rendu graphique de la trajectoire blanche
-			if (segments.length > 0) {
-				ctx.save();
-				ctx.setLineDash([4, 4]);
-				ctx.lineWidth = 2;
-				ctx.lineCap = "round";
 
-				const rgbTrajectoire = typeVertical === 1 ? "46, 204, 113" : (typeVertical === -1 ? "231, 76, 60" : "255, 255, 255");
-				const opaciteDepart = 0.72;
+			// 3. RENDU GRAPHIQUE AVEC COURBE DE BÉZIER + DÉGRADÉ + POINTE DE FLÈCHE
+			if (segments.length > 0) {
+				const couleurBase = typeVertical === 1 ? "#2ecc71" : (typeVertical === -1 ? "#e74c3c" : "#ffffff");
+				const distTotale = segments.reduce((acc, s) => acc + s.longueur, 0);
 				let distParcourue = 0;
 
 				segments.forEach((seg, idx) => {
-					const opDebut = opaciteDepart * Math.max(0.08, 1 - (distParcourue / longueurReferenceDegrade));
-					const opFin = opaciteDepart * Math.max(0.05, 1 - ((distParcourue + seg.longueur) / longueurReferenceDegrade));
+					const ratioDebut = distParcourue / distTotale;
+					const ratioFin = (distParcourue + seg.longueur) / distTotale;
+					const opDebut = 1 - ratioDebut * 0.75;
+					const opFin = 1 - ratioFin * 0.75;
 
-					const gradSeg = ctx.createLinearGradient(seg.x1, seg.y1, seg.x2, seg.y2);
-					gradSeg.addColorStop(0, `rgba(${rgbTrajectoire}, ${opDebut.toFixed(3)})`);
-					gradSeg.addColorStop(1, `rgba(${rgbTrajectoire}, ${opFin.toFixed(3)})`);
-
+					ctx.save();
 					ctx.beginPath();
-					ctx.strokeStyle = gradSeg;
+					ctx.setLineDash(idx > 0 ? [5, 5] : []);
+					ctx.lineWidth = 2.5;
+					ctx.lineCap = "round";
+
+					const grad = ctx.createLinearGradient(seg.x1, seg.y1, seg.x2, seg.y2);
+					grad.addColorStop(0, couleurAvecOpacite(couleurBase, opDebut));
+					grad.addColorStop(1, couleurAvecOpacite(couleurBase, opFin));
+
+					ctx.strokeStyle = grad;
 					ctx.moveTo(seg.x1, seg.y1);
 
-					if (idx === 0 && estTrajectoireCourbe && seg.longueur > 30) {
+					// Applique la courbe sur le 1er segment si Coulé ou Rétro actif
+					if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
 						const distControle = seg.longueur * 0.45;
 						const ctrlX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
 						const ctrlY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
@@ -2436,27 +2431,24 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					}
 					ctx.stroke();
 
+					// Pointe de flèche orientée dans le prolongement exact de la courbe
+					if (idx === segments.length - 1) {
+						let departFlecheX = seg.x1;
+						let departFlecheY = seg.y1;
+						if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
+							const distControle = seg.longueur * 0.45;
+							departFlecheX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
+							departFlecheY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
+						}
+						dessinerPointeFleche(departFlecheX, departFlecheY, seg.x2, seg.y2, couleurAvecOpacite(couleurBase, opFin));
+					}
+
+					ctx.restore();
 					distParcourue += seg.longueur;
 				});
-
-				ctx.restore();
 			}
 		}
-
-
-		// --- MISE À JOUR VISUELLE DES INDICATEURS DE POCHES (Bille objet + Tangente blanche) ---
-		pochesTapis.forEach(poche => {
-			const elPoche = document.querySelector(`.pocket.${poche.id}`);
-			if (!elPoche) return;
-
-			if (pochesActiveesParGhost.has(poche.id)) {
-				elPoche.style.setProperty('--pocket-color', pochesActiveesParGhost.get(poche.id));
-				elPoche.dataset.ghostAutoPocket = "true";
-			} else if (elPoche.dataset.ghostAutoPocket === "true") {
-				elPoche.style.removeProperty('--pocket-color');
-				delete elPoche.dataset.ghostAutoPocket;
-			}
-		});
+	
 
 
 
