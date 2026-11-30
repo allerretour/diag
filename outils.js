@@ -139,13 +139,15 @@ if (btnTogglePalette && paletteContainer) {
 		// Alterne la classe de réduction sur le bloc de la palette d'outils
 		paletteContainer.classList.toggle('is-collapsed');
 
+		const T = window.TRAD_OUTILS?.titles;
+
 		// Adapte le glyphe de l'œil et l'infobulle selon le nouvel état obtenu
 		if (paletteContainer.classList.contains('is-collapsed')) {
 			btnTogglePalette.innerText = '🙈';
-			btnTogglePalette.title = "Afficher les outils";
+			btnTogglePalette.title = T?.afficherOutils || "Afficher les outils";
 		} else {
 			btnTogglePalette.innerText = '👁️';
-			btnTogglePalette.title = "Masquer les outils";
+			btnTogglePalette.title = T?.masquerOutils || "Masquer les outils";
 		}
 	});
 }
@@ -198,20 +200,21 @@ function ajusterLargeurPanneaux() {
 if (btnToggleBalls && ballsSidebarContainer) {
 	btnToggleBalls.addEventListener('click', () => {
 		const estMasque = ballsSidebarContainer.style.display === 'none';
+		const T = window.TRAD_OUTILS?.titles;
 
 		if (estMasque) {
 			ballsSidebarContainer.style.display = "";
 			btnToggleBalls.innerText = '🔮';
-			btnToggleBalls.title = "Masquer la liste des billes";
+			btnToggleBalls.title = T?.masquerBilles || "Masquer la liste des billes";
 			if (chkBallsListSync) chkBallsListSync.checked = true;
 		} else {
 			ballsSidebarContainer.style.display = 'none';
 			btnToggleBalls.innerText = '🎱';
-			btnToggleBalls.title = "Afficher la liste des billes";
+			btnToggleBalls.title = T?.afficherBilles || "Afficher la liste des billes";
 			if (chkBallsListSync) chkBallsListSync.checked = false;
 		}
 
-		// NOUVEAU : Ajustement de la largeur des panneaux juste après le changement d'état
+		// Ajustement de la largeur des panneaux juste après le changement d'état
 		ajusterLargeurPanneaux();
 	});
 }
@@ -236,25 +239,26 @@ const btnToggleNotes = document.getElementById('btn-toggle-notes'); // Le bouton
 const btnShowNotes = document.getElementById('btn-show-notes'); // Le bouton "👁️ Notes" en haut à droite
 
 function rafraichirZoneNotes() {
-	let txtTitre = ""; // Déclarée ici pour être accessible partout dans la fonction
+	const T = window.TRAD_OUTILS || {};
+	const titreRepli = T.notesSansTitre || "Configuration sans titre";
+	const descRepli  = T.notesDescDefaut || "Aucune description ou note tactique saisie.";
+	let txtTitre = "";
 
 	if (inputTitle && displayTitle) {
 		txtTitre = inputTitle.value.trim();
-		displayTitle.innerText = txtTitre !== "" ? txtTitre : "Configuration sans titre";
-		// --- CONFIGURATION DYNAMIQUE DU NOM DU FICHIER PDF ---
+		displayTitle.innerText = txtTitre !== "" ? txtTitre : titreRepli;
 		document.title = txtTitre !== "" ? txtTitre : "Configuration_Billard";
 	}
 	if (inputDesc && displayDesc) {
 		const txtDesc = inputDesc.value.trim();
-		displayDesc.innerText = txtDesc !== "" ? txtDesc : "Aucune description ou note tactique saisie.";
+		displayDesc.innerText = txtDesc !== "" ? txtDesc : descRepli;
 	}
 	if (window.playlistDiag && window.playlistDiag[window.indexPlaylistCourant]) {
-		window.playlistDiag[window.indexPlaylistCourant].donnees.titre = txtTitre || "Configuration sans titre";
+		window.playlistDiag[window.indexPlaylistCourant].donnees.titre = txtTitre || titreRepli;
 		const opt = document.querySelector(`#select-diag-playlist option[value="${window.indexPlaylistCourant}"]`);
-		if (opt) opt.textContent = `${window.indexPlaylistCourant + 1}/${window.playlistDiag.length} · ${txtTitre || "Configuration sans titre"}`;
+		if (opt) opt.textContent = `${window.indexPlaylistCourant + 1}/${window.playlistDiag.length} · ${txtTitre || titreRepli}`;
 	}
 
-	// Si l'utilisateur tape du texte, on réaffiche automatiquement la zone
 	afficherLaZoneDeNotes();
 }
 
@@ -402,7 +406,7 @@ const btnToggleLockAll = document.getElementById('btn-toggle-lock-all');
 
 if (btnToggleLockAll) {
     // Fonction interne centralisant la logique pour éviter la duplication de code
-    function executerToggleLock() {
+        function executerToggleLock() {
         if (!window.billesVerrouillees) {
             window.billesVerrouillees = new Set();
         }
@@ -412,10 +416,12 @@ if (btnToggleLockAll) {
             window.billesVerrouillees.has(ball.getAttribute('data-id'))
         );
 
+        const cibleTexte = btnToggleLockAll.querySelector('[data-i18n]') || btnToggleLockAll;
+
         // 1. Logique de verrouillage / déverrouillage
         if (billesVisiblesVerrouillees.length > 0) {
             window.billesVerrouillees.clear();
-            btnToggleLockAll.innerText = "🔓 Tout Bloquer";
+            cibleTexte.textContent = window.TRAD_OUTILS.toutBloquer;
         } else {
             billesVisibles.forEach(ball => {
                 const ballId = ball.getAttribute('data-id');
@@ -426,7 +432,7 @@ if (btnToggleLockAll) {
                     window.billeSelectionneeCourante = null;
                 }
             });
-            btnToggleLockAll.innerText = "🔒 Tout Débloquer";
+            cibleTexte.textContent = window.TRAD_OUTILS.toutDebloquer;
         }
 
         // 2. FORCE LE RETOUR SUR SÉLECTION AVEC LE VISUEL ET LA LOGIQUE DE LA PALETTE
@@ -2503,7 +2509,7 @@ if (btnResetTable) {
 		});
 
 		// 6. Réinitialiser le titre et la description
-		if (titleInput) titleInput.value = "Ma configuration de billard";
+		if (titleInput) titleInput.value = window.TRAD_OUTILS?.notesTitreDefaut || "Ma configuration de billard";
 		if (descInput) descInput.value = "";
 		if (typeof rafraichirZoneNotes === "function") rafraichirZoneNotes();
 		if (typeof rafraichirTitreSurTapis === "function") rafraichirTitreSurTapis();

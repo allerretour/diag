@@ -678,21 +678,21 @@ function rafraichirListeLateraleBilles() {
 		fragment.appendChild(itemRow);
 	});
 
-	const btnToggleLockAll = document.getElementById('btn-toggle-lock-all');
+		const btnToggleLockAll = document.getElementById('btn-toggle-lock-all');
 	if (btnToggleLockAll && window.billesVerrouillees) {
 		const billesVisibles = activeBalls.filter(ball => ball.style.display !== 'none');
 		const aAuMoinsUneBilleBloquee = billesVisibles.some(ball => window.billesVerrouillees.has(ball.getAttribute('data-id')));
 
-		if (aAuMoinsUneBilleBloquee) {
-			btnToggleLockAll.innerText = "🔒 Tout Débloquer";
-		} else {
-			btnToggleLockAll.innerText = "🔓 Tout Bloquer";
-		}
+		const cibleTexte = btnToggleLockAll.querySelector('[data-i18n]') || btnToggleLockAll;
+		cibleTexte.textContent = aAuMoinsUneBilleBloquee
+			? window.TRAD_OUTILS.toutDebloquer
+			: window.TRAD_OUTILS.toutBloquer;
 		
 		if (window.isViewMode) {
 			btnToggleLockAll.style.display = 'none';
 		}
 	}
+
 
 	sidebarList.innerHTML = ""; 
 	sidebarList.appendChild(fragment); 

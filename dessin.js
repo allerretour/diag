@@ -111,7 +111,9 @@ function gererLogiquePalette(btn, e) {
 
 	if (toolSelected === 'zoneTactique') {
         // Permet d'indiquer à l'utilisateur l'état global actuel (ex: édition active)
- 	   btn.innerText = "🎲 Zone : Active";
+ 	   const elZone = btn.querySelector('[data-i18n="zoneTactique"]') || btn;
+	elZone.textContent = window.TRAD_OUTILS.zoneActive;
+		
 	}
 
 
@@ -162,10 +164,19 @@ function rgb2hex(rgb) {
 // [MODIFICATION] Remplacer le début de la fonction rafraichirTexteBoutonsPalette() par ceci :
 
 function rafraichirTexteBoutonsPalette() {
+	const T = window.TRAD_OUTILS;
+	if (!T) return;
+
+	// Fonction utilitaire pour cibler l'élément possédant le data-i18n correspondant
+	const setI18n = (key, texte) => {
+		const el = document.querySelector(`[data-i18n="${key}"]`);
+		if (el && texte) el.textContent = texte;
+	};
+
 	// --- 1. RÉCUPÉRATION DYNAMIQUE DE LA COULEUR ---
 	const colorSelect = document.getElementById('marker-color');
 
-	// NOUVEAU : Si une bille est sélectionnée, on convertit son style de couleur RGB en HEX pour mettre à jour la valeur de l'input
+	// Si une bille est sélectionnée, on convertit son style de couleur RGB en HEX pour mettre à jour la valeur de l'input
 	if (colorSelect && window.billeSelectionneeCourante) {
 		const rgbCouleur = window.billeSelectionneeCourante.style.backgroundColor;
 		const hexCouleur = rgb2hex(rgbCouleur);
@@ -174,13 +185,9 @@ function rafraichirTexteBoutonsPalette() {
 		}
 	}
 
-
-	const btnPocket = document.querySelector('.tool-btn[data-tool="paintPocket"]');
-	if (btnPocket && window.outilTraceActif !== 'paintPocket') {
-		btnPocket.innerText = "💧 Poches";
+	if (window.outilTraceActif !== 'paintPocket') {
+		setI18n('paintPocket', T.paintPocket);
 	}
-
-
 
 	let couleurSelectionnee = colorSelect ? colorSelect.value : '#ffffff';
 
@@ -193,74 +200,50 @@ function rafraichirTexteBoutonsPalette() {
 	if (boutonCouleur) {
 		const previewBox = boutonCouleur.querySelector('.color-preview-box');
 		if (previewBox) {
-			// Animation fluide sur le changement de couleur de fond et d'ombre
 			previewBox.style.transition = "background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s ease";
-
 			previewBox.style.backgroundColor = couleurSelectionnee;
 			previewBox.style.boxShadow = `0 0 6px ${couleurSelectionnee}`;
 		}
 	}
 
-	// --- 3. LOGIQUE DES AUTRES BOUTONS DE LA PALETTE ---
-	const btnRepere = document.querySelector('.tool-btn[data-tool="repereX"]');
-	if (btnRepere) {
-		if (window.repereXTexte) {
-			btnRepere.innerText = `❌ Repère : ${window.repereXTexte}`;
-		} else if (window.repereXEstUnCercle) {
-			btnRepere.innerText = "❌ Repère : Cercle";
-		} else {
-			btnRepere.innerText = `❌ Repère : ${window.nombreBranchesRepereX} Br.`;
-		}
+	// --- 3. LOGIQUE DES AUTRES BOUTONS DE LA PALETTE (VIA DATA-I18N) ---
+	if (window.repereXTexte) {
+		setI18n('repereX', T.repereXTxt.replace('{t}', window.repereXTexte));
+	} else if (window.repereXEstUnCercle) {
+		setI18n('repereX', T.repereXCercle);
+	} else {
+		setI18n('repereX', T.repereXBr.replace('{n}', window.nombreBranchesRepereX));
 	}
 
-	const btnCible = document.querySelector('.tool-btn[data-tool="cible"]');
-	if (btnCible) {
-		const correspondanceQuadrants = {
-			0: "BD",
-			1: "BG",
-			2: "HG",
-			3: "HD"
-		};
-		const labelQuadrant = correspondanceQuadrants[window.quadrantCibleCourant] || "BD";
-		btnCible.innerText = `🎯 Cible : ${labelQuadrant}`;
+	const labelQuadrant = T.quadrants[window.quadrantCibleCourant] || T.quadrants[0];
+	setI18n('cible', T.cibleQuad.replace('{q}', labelQuadrant));
+
+	const labelTaille = T.tailles[window.tailleCarreCourante] || T.tailles[95];
+	setI18n('carre', T.carreTaille.replace('{s}', labelTaille));
+
+	if (window.pourcentageContactCourant === 100) {
+		setI18n('pointContact', T.contactPlein);
+	} else {
+		const coteStr = window.coteContactCourant === 1 ? T.coteG : T.coteD;
+		setI18n('pointContact', T.contactPct
+			.replace('{p}', window.pourcentageContactCourant)
+			.replace('{c}', coteStr)
+		);
 	}
 
-	const btnCarre = document.querySelector('.tool-btn[data-tool="carre"]');
-	if (btnCarre) {
-		let labelTaille = "P";
-		if (window.tailleCarreCourante === 135) labelTaille = "M";
-		if (window.tailleCarreCourante === 180) labelTaille = "G";
-		btnCarre.innerText = `🔲 Carré : ${labelTaille}`;
+	if (window.niveauForceCourant === 0) {
+		setI18n('effetBlanche', T.effetAucun);
+	} else {
+		const pourcentageForce = window.niveauForceCourant * 10;
+		setI18n('effetBlanche', T.effetPct.replace('{p}', pourcentageForce));
 	}
 
-	const btnContact = document.querySelector('.tool-btn[data-tool="pointContact"]');
-	if (btnContact) {
-		if (window.pourcentageContactCourant === 100) {
-			btnContact.innerText = "🎯 Contact : Plein";
-		} else {
-			const coteStr = window.coteContactCourant === 1 ? "G" : "D";
-			btnContact.innerText = `🎯 Contact : ${window.pourcentageContactCourant}% (${coteStr})`;
-		}
+	if (window.outilTraceActif !== 'zoneTactique') {
+		setI18n('zoneTactique', T.zoneTactique);
 	}
-
-		const btnEffet = document.querySelector('.tool-btn[data-tool="effetBlanche"]');
-	if (btnEffet) {
-		if (window.niveauForceCourant === 0) {
-			btnEffet.innerText = "🔮 Effet : Aucun";
-		} else {
-			const pourcentageForce = window.niveauForceCourant * 10;
-			btnEffet.innerText = `🔮 Effet : ${pourcentageForce}%`;
-		}
-	}
-
-
-        const btnZone = document.querySelector('.tool-btn[data-tool="zoneTactique"]');
-	if (btnZone && window.outilTraceActif !== 'zoneTactique') {
-    		btnZone.innerText = "🎲 Zone";
-	}
-
-
 }
+
+
 
 // Fonction universelle pour cycler dans un tableau d'options
 function cyclerOption(valeurActuelle, tableauOptions) {

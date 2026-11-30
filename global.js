@@ -38,6 +38,187 @@ window.LBL_SIDEBAR_TITRE  = estAnglais ? "Balls on the table" : "Billes sur la t
 window.LBL_BILLE_ENLEVEE  = estAnglais ? "(removed)" : "(enlevée)";
 
 
+
+window.TRAD_OUTILS = estAnglais ? {
+
+	titreApp: "Diagram Designer",
+	
+
+	chkGrille:  "📏 Grid",
+	chkHD:      "🧮 HD 16x8",
+	chkDessins: "✒️ Drawings/Lines",
+
+	titrePalette: "Drawing & Tactical Tools",
+
+	notesTitreDefaut: "My pool configuration",
+	notesSansTitre:   "Untitled configuration",
+	notesDescDefaut:  "No description or tactical note entered.",
+	notesFermer:      "❌",
+
+
+	select:        "🖱 Select",
+	dashed:        "Dashed",
+	magnetism:     "Magnetism",
+	pencil:        "✏️ Pencil",
+	line:          "📏 Line",
+	arrow:         "🏹 Arrow",
+	repereX:       "❌ Marker (9)",
+	repereXBr:     "❌ Marker: {n} Br.",
+	repereXCercle: "❌ Marker: Circle",
+	repereXTxt:    "❌ Marker: {t}",
+	pointContact:  "🎯 Hit (P)",
+	contactPlein:  "🎯 Hit: Full",
+	contactPct:    "🎯 Hit: {p}% ({c})",
+	coteG:         "L",
+	coteD:         "R",
+	effetBlanche:  "🔄️ Spin (0)",
+	effetAucun:    "🔮 Spin: None",
+	effetPct:      "🔮 Spin: {p}%",
+	cible:         "🎯 Target (T)",
+	cibleQuad:     "🎯 Target: {q}",
+	quadrants:     { 0: "BR", 1: "BL", 2: "TL", 3: "TR" },
+	carre:         "🔲 Square (Z)",
+	carreTaille:   "🔲 Square: {s}",
+	tailles:       { 95: "S", 135: "M", 180: "L" },
+	zoneTactique:  "⏹️ Zone",
+	zoneActive:    "🎲 Zone: Active",
+	couleur:       "Color",
+	aleatoire:     "🎲 Random",
+	toutBloquer:   "🔓 Lock All",
+	toutDebloquer: "🔒 Unlock All",
+	annuler:       "↩️ Undo",
+	effacer:       "🗑️ Clear",
+	erase:         "🧼 Eraser",
+	paintPocket:   "💧 Pockets",
+	ghostBall:     "👻 Ghost",
+	serie:         "➕ Series",
+	postit:        "📝 Note",
+	postitApercu:  "New note...",
+	ghostPlein:    "100% (Full) · 0.0°",
+	ghostFinesse:  "0% · Thin ({c}) · {a}°",
+	ghostImp:      "Impossible angle (>90°)",
+	titles: {
+		select:        "Selection mode",
+		pencil:        "Freehand drawing",
+		line:          "Straight line",
+		arrow:         "Straight arrow",
+		repereX:       "Visual marker X (9)",
+		pointContact:  "Contact point (P)",
+		effetBlanche:  "Cue ball spin (0)",
+		cible:         "Aiming target (T)",
+		carre:         "Zone square (Z)",
+		zoneTactique:  "Tactical filters (Zones 1 to 8). Multi-click to switch from Start (ZD) to Arrival (ZA) then Anonymous. (Shortcut: Keys 1 to 8)",
+		couleur:       "Change line color (Colorpicker)",
+		aleatoire:     "Generate an HD Random table",
+		toutBloquer:   "Lock / Unlock all balls",
+		annuler:       "Undo last drawing",
+		effacer:       "Clear all",
+		erase:         "Erase an element (Eraser)",
+		paintPocket:   "Color a pocket on click with the active marker color",
+		ghostBall:     "Ghost Ball (Shortcut: G)",
+		serie:         "Start a series from this diagram",
+		postit:        "Add a tactical note",
+		
+		options:        "Open Options",
+		importer:       "Import a configuration (.diag)",
+		afficherOutils: "Show tools",
+		masquerOutils:  "Hide tools",
+		afficherBilles: "Show ball list",
+		masquerBilles:  "Hide ball list",
+		guide:          "Shortcut Guide",
+		resetTable:     "Reset table"
+		}
+} : {
+	titreApp: "Concepteur de diagramme",
+
+
+	chkGrille:  "📏 Grille",
+	chkHD:      "🧮 HD 16x8",
+	chkDessins: "✒️ Dessins/tracés",
+
+	titrePalette: "Outils de Tracé & Tactique",
+
+	notesTitreDefaut: "Ma configuration de billard",
+	notesSansTitre:   "Configuration sans titre",
+	notesDescDefaut:  "Aucune description ou note tactique saisie.",
+	notesFermer:      "❌",
+
+
+	select:        "🖱 Sélection",
+	dashed:        "Pointillés",
+	magnetism:     "Magnétisme",
+	pencil:        "✏️ Crayon",
+	line:          "📏 Ligne",
+	arrow:         "🏹 Flèche",
+	repereX:       "❌ Repère (9)",
+	repereXBr:     "❌ Repère : {n} Br.",
+	repereXCercle: "❌ Repère : Cercle",
+	repereXTxt:    "❌ Repère : {t}",
+	pointContact:  "🎯 Contact (P)",
+	contactPlein:  "🎯 Contact : Plein",
+	contactPct:    "🎯 Contact : {p}% ({c})",
+	coteG:         "G",
+	coteD:         "D",
+	effetBlanche:  "🔄️ Effet (0)",
+	effetAucun:    "🔮 Effet : Aucun",
+	effetPct:      "🔮 Effet : {p}%",
+	cible:         "🎯 Cible (T)",
+	cibleQuad:     "🎯 Cible : {q}",
+	quadrants:     { 0: "BD", 1: "BG", 2: "HG", 3: "HD" },
+	carre:         "🔲 Carré (Z)",
+	carreTaille:   "🔲 Carré : {s}",
+	tailles:       { 95: "P", 135: "M", 180: "G" },
+	zoneTactique:  "⏹️ Zone",
+	zoneActive:    "🎲 Zone : Active",
+	couleur:       "Couleur",
+	aleatoire:     "🎲 Aléatoire",
+	toutBloquer:   "🔓 Tout Bloquer",
+	toutDebloquer: "🔒 Tout Débloquer",
+	annuler:       "↩️ Annuler",
+	effacer:       "🗑️ Effacer",
+	erase:         "🧼 Gomme",
+	paintPocket:   "💧 Poches",
+	ghostBall:     "👻 Fantôme",
+	serie:         "➕ Série",
+	postit:        "📝 Note",
+	postitApercu:  "Nouvelle note...",
+	ghostPlein:    "100% (Plein) · 0.0°",
+	ghostFinesse:  "0% · Finesse ({c}) · {a}°",
+	ghostImp:      "Angle impossible (>90°)",
+	titles: {
+		select:        "Mode sélection",
+		pencil:        "Dessin libre",
+		line:          "Ligne droite",
+		arrow:         "Flèche droite",
+		repereX:       "Repère visuel X (9)",
+		pointContact:  "Point de contact (P)",
+		effetBlanche:  "Effets Bille Blanche (0)",
+		cible:         "Cible de visée (T)",
+		carre:         "Carré de zone (Z)",
+		zoneTactique:  "Filtres tactiques (Zones 1 à 8). Multi-clics pour passer de ZD (Départ) à ZA (Arrivée) puis Anonyme. (Raccourci : Touches 1 à 8)",
+		couleur:       "Changer la couleur du tracé (Colorpicker)",
+		aleatoire:     "Générer un tapis Aléatoire HD",
+		toutBloquer:   "Verrouiller / Déverrouiller toutes les billes",
+		annuler:       "Annuler le dernier tracé",
+		effacer:       "Tout effacer",
+		erase:         "Effacer un élément (Gomme)",
+		paintPocket:   "Colorer une poche au clic avec la couleur active du marqueur",
+		ghostBall:     "Bille Fantôme (Raccourci : G)",
+		serie:         "Démarrer une série à partir de ce diagramme",
+		postit:        "Ajouter une note tactique",
+
+		options:        "Ouvrir les Options",
+		importer:       "Importer une configuration (.diag)",
+		afficherOutils: "Afficher les outils",
+		masquerOutils:  "Masquer les outils",
+		afficherBilles: "Afficher la liste des billes",
+		masquerBilles:  "Masquer la liste des billes",
+		guide:          "Guide des Raccourcis",
+		resetTable:     "Réinitialiser la table"
+		}
+};
+
+
 // --- Nuancier Officiel des Billes de Billard ---
 const ballColors = {
 	1: '#f1c40f', // Jaune
@@ -117,6 +298,7 @@ window.COULEUR_CIBLE_TACTIQUE = '#cbd5e1'; // Gris pâle
 window.COULEUR_CARRE_TACTIQUE = '#cbd5e1'; // Gris pâle pour le carré
 
 document.addEventListener("DOMContentLoaded", () => {
+	// --- 1. Titre du panneau latéral des billes ---
 	const sidebarTitre = document.querySelector('#balls-sidebar h3');
 	if (sidebarTitre) {
 		const noeudTexte = Array.from(sidebarTitre.childNodes).find(
@@ -128,5 +310,24 @@ document.addEventListener("DOMContentLoaded", () => {
 			sidebarTitre.textContent = window.LBL_SIDEBAR_TITRE;
 		}
 	}
+
+	const T = window.TRAD_OUTILS;
+	if (!T) return;
+
+	// --- 2. Traduction automatique de tous les libellés via [data-i18n] ---
+	document.querySelectorAll('[data-i18n]').forEach(el => {
+		const key = el.getAttribute('data-i18n');
+		if (T[key]) {
+			el.textContent = T[key];
+		}
+	});
+
+	// --- 3. Traduction automatique de toutes les infobulles via [data-i18n-title] ---
+	document.querySelectorAll('[data-i18n-title]').forEach(el => {
+		const key = el.getAttribute('data-i18n-title');
+		if (T.titles && T.titles[key]) {
+			el.title = T.titles[key];
+		}
+	});
 });
 

@@ -6,7 +6,7 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-	<title>Concepteur de diagramme</title>
+	<title data-i18n="titreApp">Concepteur de diagramme</title>
 	
 	<!-- Feuille de style principale -->
     <link rel="stylesheet" href="style.css">
@@ -18,52 +18,45 @@
 <body>
 
 	<div class="header-container" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-		<h1 style="margin: 0; font-size: 1.8rem;">Concepteur de diagramme</h1>
+		<h1 id="main-app-title" data-i18n="titreApp">Concepteur de diagramme</h1>
 
-		<!-- Zone des boutons d'outils isolée en POSITION FIXE en haut à droite (Boutons alignés verticalement) -->
+	<!-- Zone des boutons d'outils isolée en POSITION FIXE en haut à droite (Boutons alignés verticalement) -->
 <div class="top-tools-actions" style="position: fixed; top: 15px; right: 15px; z-index: 9999; display: flex; flex-direction: column; gap: 12px; align-items: center; background-color: rgba(0, 0, 0, 0.5); padding: 12px 6px; border-radius: 20px; backdrop-filter: blur(4px); border: 1px solid rgba(255, 255, 255, 0.1);">
 
 	<!-- Bouton engrenage Options -->
-	<button id="btn-ouvrir-options" class="btn-top-tool" title="Ouvrir les Options" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
+	<button id="btn-ouvrir-options" class="btn-top-tool" data-i18n-title="options" title="Ouvrir les Options" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
 		⚙️
 	</button>
 
-	
-
 	<!-- BOUTON IMPORTER (Intégré dans le flux vertical) -->
-	<button id="btn-import-trigger" class="btn-top-tool" title="Importer une configuration (.diag)" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
+	<button id="btn-import-trigger" class="btn-top-tool" data-i18n-title="importer" title="Importer une configuration (.diag)" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
 		📂
 	</button>
 	<!-- Input masqué lié au bouton d'importation -->
 	<input type="file" id="file-import" multiple style="display: none;">
 
-
-
-
-
-
 	<!-- 3ème bouton pour afficher/cacher la boîte d'outils tactiques -->
-	<button id="btn-toggle-palette" class="btn-top-tool" title="Afficher les outils" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
+	<button id="btn-toggle-palette" class="btn-top-tool" data-i18n-title="afficherOutils" title="Afficher les outils" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
 		🙈
 	</button>
 
 	<!-- Bouton pour la barre latérale des billes -->
-	<button id="btn-toggle-balls-sidebar" class="btn-top-tool" title="Masquer la liste des billes" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
+	<button id="btn-toggle-balls-sidebar" class="btn-top-tool" data-i18n-title="masquerBilles" title="Masquer la liste des billes" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
 		🎱
 	</button>
 
 	<!-- Bouton Guide (point d'interrogation) -->
-	<button id="btn-ouvrir-guide" class="btn-top-tool" title="Guide des Raccourcis" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; 		color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
+	<button id="btn-ouvrir-guide" class="btn-top-tool" data-i18n-title="guide" title="Guide des Raccourcis" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
 		❓
 	</button>
 	
-		<!-- Bouton Réinitialiser la table -->
-	<button type="button" id="btn-reset-table" class="btn-top-tool" title="Réinitialiser la table" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
+	<!-- Bouton Réinitialiser la table -->
+	<button type="button" id="btn-reset-table" class="btn-top-tool" data-i18n-title="resetTable" title="Réinitialiser la table" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #ffffff; padding: 5px; line-height: 1; transition: transform 0.2s;">
 		🔄
 	</button>
 
-
 </div>
+
 
 
 	</div>
@@ -123,67 +116,83 @@
 
 	<!-- Palette d'outils de tracé & Formes tactiques complète -->
 	<div class="drawing-tools-palette is-collapsed" id="drawing-tools-palette">
-		<h4>Outils de Tracé & Tactique</h4>
+		<h4 data-i18n="titrePalette">Outils de Tracé & Tactique</h4>
+
 
 
 		<div class="tools-grid-container">
 
 
 			<!-- Ligne 1 -->
-			<button type="button" class="tool-btn active" data-tool="select" title="Sélection et déplacement des billes"><span class="btn-text">🖱️ Sélection</span></button>
-
-			<!-- NOUVEAU CONTENEUR POUR L'ALIGNEMENT VERTICAL -->
-			<div class="options-verticales-palette">
-				<label class="control-item" for="chk-dashed-lines">
-					<input type="checkbox" id="chk-dashed-lines"> Pointillés
-				</label>
-
-				<label class="control-item">
-					<input type="checkbox" id="chk-magnetism"> Magnétisme
-				</label>
-			</div>
-
-			<button type="button" class="tool-btn" data-tool="pencil" title="Dessin libre"><span class="btn-text">✏️ Crayon</span></button>
-			<button type="button" class="tool-btn" data-tool="line" title="Ligne droite"><span class="btn-text">📏 Ligne</span></button>
-			<button type="button" class="tool-btn" data-tool="arrow" title="Flèche droite"><span class="btn-text">🏹 Flèche</span></button>
-			<button type="button" class="tool-btn tool-shape" data-tool="repereX" title="Repère visuel X (9)"><span class="btn-text">❌ Repère (9)</span></button>
-			<button type="button" class="tool-btn tool-shape" data-tool="pointContact" title="Point de contact (P)"><span class="btn-text">🎯 Contact (P)</span></button>
-			<button type="button" class="tool-btn tool-shape" data-tool="effetBlanche" title="Effets Bille Blanche (0)"><span class="btn-text">🔄️ Effet (0)</span></button>
-			<button type="button" class="tool-btn tool-shape" data-tool="cible" title="Cible de visée (T)"><span class="btn-text">🎯 Cible (T)</span></button>
-			<button type="button" class="tool-btn tool-shape" data-tool="carre" title="Carré de zone (Z)"><span class="btn-text">🔲 Carré (Z)</span></button>
-			<button class="tool-btn tool-shape" data-tool="zoneTactique" title="Filtres tactiques (Zones 1 à 8). Multi-clics pour passer de ZD (Départ) à ZA (Arrivée) puis Anonyme. (Raccourci : Touches 1 à 8)">⏹️ Zone</button>
-
-			<!-- Bouton Unique fusionné (Colorpicker natif + Design personnalisé) -->
-			<button type="button" class="tool-btn tool-shape" id="indicateur-couleur-tactique" title="Changer la couleur du tracé (Colorpicker)" style="position: relative; overflow: hidden;">
-				<span class="btn-text" style="display: flex; align-items: center; gap: 6px; pointer-events: none;">
-					<span class="color-preview-box" style="display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); pointer-events: none;"></span>
-					Couleur
-				</span>
-				<!-- L'input unique est étiré sur tout le bouton mais rendu invisible. Un clic sur le bouton cliquera obligatoirement sur l'input. -->
-				<input type="color" id="marker-color" value="#ffffff" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: none;">
-			</button>
-			<button id="btn-random-hd" class="tool-btn tool-shape" title="Générer un tapis Aléatoire HD">🎲 Aléatoire</button>
-			<button id="btn-toggle-lock-all" class="tool-btn" title="Verrouiller / Déverrouiller toutes les billes">🔓 Tout Bloquer</button>
-			<button type="button" class="tool-btn tool-shape" id="btn-undo-lines" title="Annuler le dernier tracé">
-				<span>↩️ Annuler</span>
-			</button>
-			<button type="button" class="tool-btn tool-shape" id="btn-clear-lines" title="Tout effacer">
-				<span>🗑️ Effacer</span>
-			</button>
-           
-			<button type="button" class="tool-btn tool-eraser" data-tool="erase" title="Effacer un élément (Gomme)"><span class="btn-text">🧼 Gomme</span></button>
-
-			<!-- NOUEAU BOUTON : COLORATION DES POCHES -->
-			<button type="button" class="tool-btn" data-tool="paintPocket" title="Colorer une poche au clic avec la couleur active du marqueur">💧 Poches</button>
-
-			<button type="button" class="tool-btn" data-tool="ghostBall" title="Bille Fantôme (Raccourci : G)">👻 Fantôme</button>
+			<button type="button" class="tool-btn active" data-tool="select" data-i18n-title="select" title="Sélection et déplacement des billes">
+	<span class="btn-text" data-i18n="select">🖱️ Sélection</span>
+</button>
 
 
-			<button type="button" class="tool-btn" id="btn-start-playlist" title="Démarrer une série à partir de ce diagramme">➕ Série</button>
-			
-			<button class="tool-btn" data-tool="postit">
-				<span class="btn-text">📝 Note</span>
-			</button>
+<div class="options-verticales-palette">
+	<label class="control-item" for="chk-dashed-lines">
+		<input type="checkbox" id="chk-dashed-lines"> <span data-i18n="dashed">Pointillés</span>
+	</label>
+
+	<label class="control-item">
+		<input type="checkbox" id="chk-magnetism"> <span data-i18n="magnetism">Magnétisme</span>
+	</label>
+</div>
+
+<button type="button" class="tool-btn" data-tool="pencil" data-i18n-title="pencil" title="Dessin libre">
+	<span class="btn-text" data-i18n="pencil">✏️ Crayon</span>
+</button>
+<button type="button" class="tool-btn" data-tool="line" data-i18n-title="line" title="Ligne droite">
+	<span class="btn-text" data-i18n="line">📏 Ligne</span>
+</button>
+<button type="button" class="tool-btn" data-tool="arrow" data-i18n-title="arrow" title="Flèche droite">
+	<span class="btn-text" data-i18n="arrow">🏹 Flèche</span>
+</button>
+<button type="button" class="tool-btn tool-shape" data-tool="repereX" data-i18n-title="repereX" title="Repère visuel X (9)">
+	<span class="btn-text" data-i18n="repereX">❌ Repère (9)</span>
+</button>
+<button type="button" class="tool-btn tool-shape" data-tool="pointContact" data-i18n-title="pointContact" title="Point de contact (P)">
+	<span class="btn-text" data-i18n="pointContact">🎯 Contact (P)</span>
+</button>
+<button type="button" class="tool-btn tool-shape" data-tool="effetBlanche" data-i18n-title="effetBlanche" title="Effets Bille Blanche (0)">
+	<span class="btn-text" data-i18n="effetBlanche">🔄️ Effet (0)</span>
+</button>
+<button type="button" class="tool-btn tool-shape" data-tool="cible" data-i18n-title="cible" title="Cible de visée (T)">
+	<span class="btn-text" data-i18n="cible">🎯 Cible (T)</span>
+</button>
+<button type="button" class="tool-btn tool-shape" data-tool="carre" data-i18n-title="carre" title="Carré de zone (Z)">
+	<span class="btn-text" data-i18n="carre">🔲 Carré (Z)</span>
+</button>
+<button type="button" class="tool-btn tool-shape" data-tool="zoneTactique" data-i18n="zoneTactique" data-i18n-title="zoneTactique" title="Filtres tactiques...">⏹️ Zone</button>
+
+<button type="button" class="tool-btn tool-shape" id="indicateur-couleur-tactique" data-i18n-title="couleur" title="Changer la couleur du tracé (Colorpicker)" style="position: relative; overflow: hidden;">
+	<span class="btn-text" style="display: flex; align-items: center; gap: 6px; pointer-events: none;">
+		<span class="color-preview-box" style="display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); pointer-events: none;"></span>
+		<span data-i18n="couleur">Couleur</span>
+	</span>
+	<input type="color" id="marker-color" value="#ffffff" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: none;">
+</button>
+
+<button id="btn-random-hd" class="tool-btn tool-shape" data-i18n="aleatoire" data-i18n-title="aleatoire" title="Générer un tapis Aléatoire HD">🎲 Aléatoire</button>
+<button id="btn-toggle-lock-all" class="tool-btn" data-i18n="toutBloquer" data-i18n-title="toutBloquer" title="Verrouiller / Déverrouiller toutes les billes">🔓 Tout Bloquer</button>
+
+<button type="button" class="tool-btn tool-shape" id="btn-undo-lines" data-i18n-title="annuler" title="Annuler le dernier tracé">
+	<span data-i18n="annuler">↩️ Annuler</span>
+</button>
+<button type="button" class="tool-btn tool-shape" id="btn-clear-lines" data-i18n-title="effacer" title="Tout effacer">
+	<span data-i18n="effacer">🗑️ Effacer</span>
+</button>
+
+<button type="button" class="tool-btn tool-eraser" data-tool="erase" data-i18n-title="erase" title="Effacer un élément (Gomme)">
+	<span class="btn-text" data-i18n="erase">🧼 Gomme</span>
+</button>
+<button type="button" class="tool-btn" data-tool="paintPocket" data-i18n="paintPocket" data-i18n-title="paintPocket" title="Colorer une poche au clic...">💧 Poches</button>
+<button type="button" class="tool-btn" data-tool="ghostBall" data-i18n="ghostBall" data-i18n-title="ghostBall" title="Bille Fantôme (Raccourci : G)">👻 Fantôme</button>
+<button type="button" class="tool-btn" id="btn-start-playlist" data-i18n="serie" data-i18n-title="serie" title="Démarrer une série...">➕ Série</button>
+<button class="tool-btn" data-tool="postit" data-i18n-title="postit">
+	<span class="btn-text" data-i18n="postit">📝 Note</span>
+</button>
+
 
 
 
@@ -286,30 +295,32 @@
 
 	<!-- Zone de notes tactiques masquable sous la table -->
 	<div id="tactical-notes-area" class="tactical-panel-full">
-		<div class="panel-header-full">
-			<h3 id="display-title">Ma configuration de billard</h3>
-			<button id="btn-toggle-notes" title="Masquer complètement les notes">❌</button>
-		</div>
-		<div class="panel-content-full">
-			<p id="display-desc">Aucune description ou note tactique saisie.</p>
-		</div>
+	<div class="panel-header-full">
+		<h3 id="display-title" data-i18n="notesTitreDefaut">Ma configuration de billard</h3>
+		<button type="button" id="btn-toggle-notes" data-i18n="notesFermer">❌</button>
 	</div>
-
-
-	<div class="table-controls">
-
-		<label class="control-item">
-			<input type="checkbox" id="chk-toggle-grid">📏 Grille
-		</label>
-
-		<label class="control-item">
-			<input type="checkbox" id="chk-high-density-grid">🧮 HD 16x8
-		</label>
-
-		<label class="control-item">
-			<input type="checkbox" id="chk-toggle-drawings" checked>✒️ Dessins/tracés
-		</label>
+	<div id="display-desc" class="panel-content-full" data-i18n="notesDescDefaut">Aucune description ou note tactique saisie.</div>
 	</div>
+	
+
+
+<div class="table-controls">
+	<label class="control-item">
+		<input type="checkbox" id="chk-toggle-grid">
+		<span data-i18n="chkGrille">📏 Grille</span>
+	</label>
+
+	<label class="control-item">
+		<input type="checkbox" id="chk-high-density-grid">
+		<span data-i18n="chkHD">🧮 HD 16x8</span>
+	</label>
+
+	<label class="control-item">
+		<input type="checkbox" id="chk-toggle-drawings" checked>
+		<span data-i18n="chkDessins">✒️ Dessins/tracés</span>
+	</label>
+</div>
+
 
 
 	<!-- Fenêtre Modale des Options -->
