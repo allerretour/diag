@@ -2449,7 +2449,21 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 	
+// --- MISE À JOUR VISUELLE DES INDICATEURS DE POCHES (À REMETTRE ICI) ---
+		pochesTapis.forEach(poche => {
+			const elPoche = document.querySelector(`.pocket.${poche.id}`);
+			if (!elPoche) return;
 
+			if (pochesActiveesParGhost.has(poche.id)) {
+				elPoche.style.setProperty('--pocket-color', pochesActiveesParGhost.get(poche.id));
+				elPoche.dataset.ghostAutoPocket = "true";
+			} else if (elPoche.dataset.ghostAutoPocket === "true") {
+				elPoche.style.removeProperty('--pocket-color');
+				delete elPoche.dataset.ghostAutoPocket;
+			}
+		});
+
+	
 
 
 
