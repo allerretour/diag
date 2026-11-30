@@ -13,6 +13,25 @@ const urlParams = new URLSearchParams(window.location.search);
 
 window.isViewMode = (urlParams.get('mode') === 'view' || urlParams.get('view') === 'true');
 
+/**
+ * ====================================================================
+ * LABELS DES PANNEAUX TACTIQUES (FRANÇAIS PAR DÉFAUT / ?lang=en)
+ * ====================================================================
+ */
+const estAnglais = (urlParams.get('lang') || '').toLowerCase() === 'en';
+
+// --- Panneau Quantité d'Impact (Contact) ---
+window.LBL_CONTACT_TITRE  = estAnglais ? "CUT ANGLE / HIT" : "QUANTITÉ D'IMPACT";
+window.LBL_CONTACT_PLEIN  = estAnglais ? "FULL BALL HIT"   : "IMPACT PLEIN";
+window.LBL_CONTACT_GAUCHE = estAnglais ? "LEFT"            : "GAUCHE";
+window.LBL_CONTACT_DROITE = estAnglais ? "RIGHT"           : "DROITE";
+
+// --- Panneau Effets Bille Blanche ---
+window.LBL_EFFET_TITRE    = estAnglais ? "SPIN"  : "EFFET";
+window.LBL_EFFET_FORCE    = estAnglais ? "SPEED" : "FORCE";
+window.LBL_EFFETS_LISTE   = estAnglais
+	? ["NONE", "FOLLOW", "DRAW", "LEFT", "RIGHT", "FOLLOW L.", "FOLLOW R.", "DRAW L.", "DRAW R."]
+	: ["AUCUN", "COULÉ", "RÉTRO", "GAUCHE", "DROITE", "COULÉ G.", "COULÉ D.", "RÉTRO G.", "RÉTRO D."];
 
 
 // --- Nuancier Officiel des Billes de Billard ---

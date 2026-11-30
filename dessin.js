@@ -1049,22 +1049,23 @@ function dessinerPointContact(x, y, couleur, pctFige, coteFige) {
 	ctx.stroke();
 	ctx.restore();
 
-	// --- 3. LABELS ET TEXTES EXPLICATIFS ---
+		// --- 3. LABELS ET TEXTES EXPLICATIFS ---
 	ctx.fillStyle = "rgba(150, 165, 185, 0.85)";
 	ctx.font = "600 10px system-ui, -apple-system, sans-serif";
 	ctx.textAlign = "center";
 	ctx.textBaseline = "bottom";
-	ctx.fillText("QUANTITÉ D'IMPACT", centreCadreX, centreCadreY - rayonBille - 21);
+	ctx.fillText(window.LBL_CONTACT_TITRE, centreCadreX, centreCadreY - rayonBille - 21);
 
 	ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
 	ctx.textBaseline = "top";
 	ctx.fillStyle = "#ffffff";
 	if (pct === 100) {
-		ctx.fillText("IMPACT PLEIN", centreCadreX, centreCadreY + rayonBille + 18);
+		ctx.fillText(window.LBL_CONTACT_PLEIN, centreCadreX, centreCadreY + rayonBille + 18);
 	} else {
-		const coteTexte = cote === 1 ? "GAUCHE" : "DROITE";
+		const coteTexte = cote === 1 ? window.LBL_CONTACT_GAUCHE : window.LBL_CONTACT_DROITE;
 		ctx.fillText(`${pct}% - ${coteTexte}`, centreCadreX, centreCadreY + rayonBille + 18);
 	}
+
 
 	ctx.restore();
 }
@@ -2772,21 +2773,10 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	ctx.font = "600 10px system-ui, -apple-system, sans-serif";
 	ctx.textAlign = "center";
 	ctx.textBaseline = "bottom";
-	ctx.fillText("EFFET", billeX, billeY - rayonBille - 8);
+	ctx.fillText(window.LBL_EFFET_TITRE, billeX, billeY - rayonBille - 8);
 
-	// --- NOUVEAU : LIBELLÉ DE L'EFFET SOUS LA BILLE BLANCHE ---
-	const nomsEffets = [
-		"AUCUN",       // 0
-		"COULÉ",        // 1
-		"RÉTRO",        // 2
-		"GAUCHE",       // 3
-		"DROITE",       // 4
-		"COULÉ G.",     // 5
-		"COULÉ D.",     // 6
-		"RÉTRO G.",     // 7
-		"RÉTRO D."      // 8
-	];
-	const texteEffet = nomsEffets[pointActif] || "CENTRE";
+	// --- LIBELLÉ DE L'EFFET SOUS LA BILLE BLANCHE ---
+	const texteEffet = window.LBL_EFFETS_LISTE[pointActif] || window.LBL_EFFETS_LISTE;
 
 	ctx.fillStyle = couleurPointActif;
 	ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
@@ -2795,13 +2785,15 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	ctx.fillText(texteEffet, billeX, billeY + rayonBille + 8);
 
 
+
 	// --- JAUGE DE PUISSANCE COMPACTE ET CENTRÉE VERTICALEMENT ---
 	if (jaugeActive) {
 		const jaugeHeight = rayonBille * 2;
 
 		ctx.fillStyle = "rgba(150, 165, 185, 0.85)";
 		ctx.textBaseline = "bottom";
-		ctx.fillText("FORCE", jaugeX + (jaugeWidth / 2), billeY - rayonBille - 8);
+		ctx.fillText(window.LBL_EFFET_FORCE, jaugeX + (jaugeWidth / 2), billeY - rayonBille - 8);
+
 
 		const grad = ctx.createLinearGradient(jaugeX, billeY + rayonBille, jaugeX, billeY - rayonBille);
 		grad.addColorStop(0, "#2ecc71");
