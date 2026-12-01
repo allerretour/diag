@@ -526,6 +526,8 @@ document.addEventListener("DOMContentLoaded", () => {
 	function gererDebutDeplacementForme(e) {
 		if (window.isViewMode || window.outilTraceActif !== "select") return;
 		if (e.type === 'mousedown' && e.button !== 0) return;
+		// CORRECTIF IPAD : Ignore le mousedown simulé par Safari après un touchstart
+		if (e.type === 'mousedown' && isDraggingForme) return;
 
 		if (e.target.closest('.ball')) {
 			window.formeTactiqueSelectionnee = null;
@@ -867,33 +869,373 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
 		window.redessinerToutesLesLignes();
 	}
+	
+		let dernierTouchTimestamp = 0;
 
+	// 1. DÉBUT DU DÉPLACEMENT D'UNE FORME OU LIGNE (Souris & Tactile)
+	function gererDebutDeplacementForme(e) {
+		if (e.type === 'touchstart') {
+			dernierTouchTimestamp = Date.now();
+		} else if (e.type === 'mousedown' && (Date.now() - dernierTouchTimestamp < 500)) {
+			return; // Bloque le mousedown fantôme d'iPadOS
+		}
 
-		// 3. FIN DU DÉPLACEMENT
-	function gererFinDeplacementForme() {
-	if (isDraggingForme) {
-		isDraggingForme = false;
-		if (window.formeTactiqueSelectionnee) {
-	const f = window.formeTactiqueSelectionnee;
-	const mode = f._modeEditionLigne;
+		if (window.isViewMode || window.outilTraceActif !== "select") return;
+		if (e.type === 'mousedown' && e.button !== 0) return;
 
-	if (mode === 'end-freehand' && f.points.length > 0) {
-		const dernier = f.points[f.points.length - 1];
-		f.points[f.points.length - 1] = calculerAimantationExtremiteLigne(dernier.x, dernier.y);
-		window.redessinerToutesLesLignes();
-		} else if (mode === 'start-freehand' && f.points.length > 0) {
-		const premier = f.points[0];
-		f.points[0] = calculerAimantationExtremiteLigne(premier.x, premier.y);
+		if (e.target.closest('.ball')) {
+			window.formeTactiqueSelectionnee = null;
+			window.redessinerToutesLesLignes();
+			return;
+		}
+		if (e.target.closest('#ghost-angle-tuner')) {
+			return;
+		}
+
+		const coords = obtenirCoordonneesEvenement(e, table);
+		const formeTrouvee = window.trouverFormeTactiqueProche(coords.x, coords.y);
+
+		if (formeTrouvee) {
+			if (e.cancelable) e.preventDefault();
+
+			// --- DÉTECTION CLIC PANNEAU EFFET BLANCHE ---
+			if (formeTrouvee.estEffetBlanche && formeTrouvee.points && formeTrouvee.points.length > 0) {
+				const centreForme = formeTrouvee.points[0];
+				const jaugeActive = (formeTrouvee.force || 0) > 0;
+				const demiLargeur = (jaugeActive ? 150 : 110) / 2;
+				const cadreX = centreForme.x - demiLargeur;
+				const billeX = jaugeActive ? (cadreX + 48) : centreForme.x;
+				const billeY = centreForme.y;
+				const rayonBille = 36;
+
+				if (jaugeActive) {
+					const jaugeCentreX = cadreX + 122;
+					if (Math.abs(coords.x - jaugeCentreX) <= 28 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
+						e.stopPropagation();
+						formeTrouvee._modeEditionLigne = 'scrub-force';
+						isDraggingForme = true;
+
+						const basJaugeY = billeY + rayonBille;
+						if (coords.y > basJaugeY + 6) {
+							formeTrouvee.force = 0; // Clic en bas = désactive la jauge (0%)
+						} else {
+							const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
+							formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+						}
+
+						window.niveauForceCourant = formeTrouvee.force;
+						window.formeTactiqueSelectionnee = formeTrouvee;
+						if (window.billeSelectionneeCourante) {
+							window.billeSelectionneeCourante.style.outline = 'none';
+							window.billeSelectionneeCourante = null;
+							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						}
+						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+						window.redessinerToutesLesLignes();
+						return;
+					}
+				} else {
+					// Réactivation de la jauge lorsqu'elle est à 0%
+					if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 125 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
+						e.stopPropagation();
+						formeTrouvee._modeEditionLigne = 'scrub-force';
+						isDraggingForme = true;
+
+						formeTrouvee.force = 1;
+						window.niveauForceCourant = 1;
+						window.formeTactiqueSelectionnee = formeTrouvee;
+						if (window.billeSelectionneeCourante) {
+							window.billeSelectionneeCourante.style.outline = 'none';
+							window.billeSelectionneeCourante = null;
+							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						}
+						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+						window.redessinerToutesLesLignes();
+						return;
+					}
+				}
+
+				const d = 24;
+				const diag = d * Math.cos(Math.PI / 4);
+				const offsets = [
+					{ dx: 0, dy: 0 }, { dx: 0, dy: -d }, { dx: 0, dy: d },
+					{ dx: -d, dy: 0 }, { dx: d, dy: 0 }, { dx: -diag, dy: -diag },
+					{ dx: diag, dy: -diag }, { dx: -diag, dy: diag }, { dx: diag, dy: diag }
+				];
+
+				for (let i = 0; i < offsets.length; i++) {
+					const px = billeX + offsets[i].dx;
+					const py = billeY + offsets[i].dy;
+					if (Math.hypot(coords.x - px, coords.y - py) <= 13) {
+						formeTrouvee.pointEffet = i;
+						window.indexPointEffetCourant = i;
+						window.formeTactiqueSelectionnee = formeTrouvee;
+						if (window.billeSelectionneeCourante) {
+							window.billeSelectionneeCourante.style.outline = 'none';
+							window.billeSelectionneeCourante = null;
+							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						}
+						window.redessinerToutesLesLignes();
+						return;
+					}
+				}
+			}
+
+			window.formeTactiqueSelectionnee = formeTrouvee;
+			isDraggingForme = true;
+
+			if (window.billeSelectionneeCourante) {
+				window.billeSelectionneeCourante.style.outline = 'none';
+				window.billeSelectionneeCourante = null;
+				if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+			}
+
+			if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
+				const p1 = formeTrouvee.points[0];
+				const p2 = formeTrouvee.points[formeTrouvee.points.length - 1];
+				formeTrouvee._dragOrigin = {
+					clicX: coords.x,
+					clicY: coords.y,
+					p1: { x: p1.x, y: p1.y },
+					p2: { x: p2.x, y: p2.y }
+				};
+			} else if (formeTrouvee._modeEditionLigne === 'move-freehand') {
+				formeTrouvee._dragOrigin = {
+					clicX: coords.x,
+					clicY: coords.y,
+					points: formeTrouvee.points.map(pt => ({ x: pt.x, y: pt.y }))
+				};
+			} else if (formeTrouvee.estPostIt && formeTrouvee._modeEditionLigne === 'resize-postit') {
+				const lActuelle = formeTrouvee._largeurActuelle || 165;
+				const hActuelle = formeTrouvee._hauteurActuelle || 46;
+				formeTrouvee._resizeOrigin = {
+					topLeftX: formeTrouvee.points[0].x - (lActuelle / 2),
+					topLeftY: formeTrouvee.points[0].y - (hActuelle / 2)
+				};
+			} else {
+				dragOffsetFormeX = coords.x - formeTrouvee.points[0].x;
+				dragOffsetFormeY = coords.y - formeTrouvee.points[0].y;
+			}
+
+			window.redessinerToutesLesLignes();
+		} else if (window.formeTactiqueSelectionnee) {
+			window.formeTactiqueSelectionnee = null;
+			window.redessinerToutesLesLignes();
+		}
+	}
+	// 2. MOUVEMENT DE LA FORME OU LIGNE
+	function gererMouvementDeplacementForme(e) {
+		if (!isDraggingForme || !window.formeTactiqueSelectionnee) return;
+		if (e.cancelable) e.preventDefault();
+
+		const coords = obtenirCoordonneesEvenement(e, table);
+
+		if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
+			const f = window.formeTactiqueSelectionnee;
+			const billeY = f.points[0].y;
+			const rayonBille = 36;
+			const basJaugeY = billeY + rayonBille;
+
+			const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
+			f.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+
+			window.niveauForceCourant = f.force;
+			if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+		// --- REDIMENSIONNEMENT D'UN POST-IT VERS LE BAS-DROIT ---
+		if (window.formeTactiqueSelectionnee.estPostIt && window.formeTactiqueSelectionnee._modeEditionLigne === 'resize-postit') {
+			const f = window.formeTactiqueSelectionnee;
+			const orig = f._resizeOrigin;
+
+			if (orig) {
+				const largeurSouhaitee = coords.x - orig.topLeftX;
+				const hauteurSouhaitee = coords.y - orig.topLeftY;
+
+				f.largeurMax = Math.max(110, Math.min(380, Math.round(largeurSouhaitee)));
+				f.hauteurMin = Math.max(46, Math.min(260, Math.round(hauteurSouhaitee)));
+
+				const dimsReelles = dessinerPostIt(
+					0, 0, f.texte, f.couleurFond || "#fef08a", f.largeurMax, f.hauteurMin,
+					{ taillePolice: f.taillePolice, alignement: f.alignement, transparent: f.transparent, gras: f.gras }
+				);
+
+				f.points[0] = {
+					x: Math.round(orig.topLeftX + (dimsReelles.largeur / 2)),
+					y: Math.round(orig.topLeftY + (dimsReelles.hauteur / 2))
+				};
+			}
+
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+		// --- DÉPLACEMENT D'UN TRACÉ LIBRE EN BLOC ---
+		if (window.formeTactiqueSelectionnee._modeEditionLigne === 'move-freehand') {
+			const f = window.formeTactiqueSelectionnee;
+			const orig = f._dragOrigin;
+
+			if (orig && orig.points) {
+				const dx = coords.x - orig.clicX;
+				const dy = coords.y - orig.clicY;
+				f.points = orig.points.map(pt => clampPositionDessin(pt.x + dx, pt.y + dy));
+			}
+
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+		// --- PROLONGER OU RACCOURCIR UN TRACÉ LIBRE ---
+		if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee._modeEditionLigne)) {
+			const f = window.formeTactiqueSelectionnee;
+			const mode = f._modeEditionLigne;
+			const ptClampe = clampPositionDessin(coords.x, coords.y);
+
+			if (mode === 'end-freehand') {
+				if (f.points.length > 2) {
+					const avantDernier = f.points[f.points.length - 2];
+					const dernier = f.points[f.points.length - 1];
+					if (Math.hypot(ptClampe.x - avantDernier.x, ptClampe.y - avantDernier.y) < Math.hypot(dernier.x - avantDernier.x, dernier.y - avantDernier.y) * 0.6) {
+						f.points.pop();
+					}
+				}
+				const dernier = f.points[f.points.length - 1];
+				if (Math.hypot(ptClampe.x - dernier.x, ptClampe.y - dernier.y) >= 5) {
+					f.points.push(ptClampe);
+				}
+			} else if (mode === 'start-freehand') {
+				if (f.points.length > 2) {
+					const deuxieme = f.points[1];
+					const premier = f.points[0];
+					if (Math.hypot(ptClampe.x - deuxieme.x, ptClampe.y - deuxieme.y) < Math.hypot(premier.x - deuxieme.x, premier.y - deuxieme.y) * 0.6) {
+						f.points.shift();
+					}
+				}
+				const premier = f.points[0];
+				if (Math.hypot(ptClampe.x - premier.x, ptClampe.y - premier.y) >= 5) {
+					f.points.unshift(ptClampe);
+				}
+			}
+
+			if (!animationFrameId) {
+				animationFrameId = requestAnimationFrame(() => {
+					window.redessinerToutesLesLignes();
+					animationFrameId = null;
+				});
+			}
+			return;
+		}
+
+		// --- ÉDITION D'UNE LIGNE DROITE OU D'UNE FLÈCHE ---
+		if (window.formeTactiqueSelectionnee.estDroite || window.formeTactiqueSelectionnee.avecFleche) {
+			const f = window.formeTactiqueSelectionnee;
+			const mode = f._modeEditionLigne || 'move';
+			const orig = f._dragOrigin;
+
+			if (mode === 'start') {
+				const nouveauDepart = calculerAimantationExtremiteLigne(coords.x, coords.y, e.shiftKey);
+				f.points = [nouveauDepart, { x: orig.p2.x, y: orig.p2.y }];
+			} else if (mode === 'end') {
+				const nouvelleArrivee = calculerAimantationExtremiteLigne(coords.x, coords.y, e.shiftKey);
+				f.points = [{ x: orig.p1.x, y: orig.p1.y }, nouvelleArrivee];
+			} else if (mode === 'move' && orig) {
+				const dx = coords.x - orig.clicX;
+				const dy = coords.y - orig.clicY;
+				const p1Clampe = clampPositionDessin(orig.p1.x + dx, orig.p1.y + dy);
+				const p2Clampe = clampPositionDessin(orig.p2.x + dx, orig.p2.y + dy);
+				f.points = [p1Clampe, p2Clampe];
+			}
+
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+		let newX = coords.x - dragOffsetFormeX;
+		let newY = coords.y - dragOffsetFormeY;
+
+		if (window.formeTactiqueSelectionnee.estPostIt) {
+			window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+		const posClampee = clampPositionDessin(newX, newY);
+		newX = posClampee.x;
+		newY = posClampee.y;
+
+		if (window.formeTactiqueSelectionnee.estGhostBall) {
+			const f = window.formeTactiqueSelectionnee;
+			const estRotationCentre = (f._modeEditionLigne === 'rotate-ghost');
+
+			const resultatGhost = estRotationCentre
+				? dessinerBilleFantome(coords.x, coords.y, f.couleur, f, 'verrouillerCible')
+				: dessinerBilleFantome(coords.x, coords.y, f.couleur);
+
+			f.points = [{ x: resultatGhost.x, y: resultatGhost.y }];
+			f.cibleCentre = resultatGhost.cibleCentre;
+			f.blancheCentre = resultatGhost.blancheCentre;
+			f.couleurCible = resultatGhost.couleurCible;
+			f.enDeplacement = true;
+			f.curseurLevier = estRotationCentre ? { x: coords.x, y: coords.y } : null;
+
+			if (resultatGhost.pctImpact !== null) {
+				let panneauImpact = window.dessinsSauvegardes.find(
+					d => d.estPointContact && d.lieAGhostId === f.ghostId
+				);
+				if (!panneauImpact) {
+					const panneaux = window.dessinsSauvegardes.filter(d => d.estPointContact);
+					if (panneaux.length > 0) panneauImpact = panneaux[panneaux.length - 1];
+				}
+				if (panneauImpact) {
+					panneauImpact.pourcentage = resultatGhost.pctImpact;
+					panneauImpact.cote = resultatGhost.coteImpact;
+					if (resultatGhost.couleurCible) {
+						panneauImpact.couleur = resultatGhost.couleurCible;
+					}
+				}
+			}
+
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+		if (typeof calculerSnapGrille === "function" && !e.shiftKey) {
+			const snap = calculerSnapGrille(newX - 12, newY - 12, null, true);
+			newX = snap.x + 12;
+			newY = snap.y + 12;
+		}
+
+		window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
 		window.redessinerToutesLesLignes();
 	}
 
+	// 3. FIN DU DÉPLACEMENT
+	function gererFinDeplacementForme(e) {
+		if (e && e.type === 'mouseup' && (Date.now() - dernierTouchTimestamp < 500)) {
+			return;
+		}
 
-	f._modeEditionLigne = null;
-}
+		if (isDraggingForme) {
+			isDraggingForme = false;
+			if (window.formeTactiqueSelectionnee) {
+				const f = window.formeTactiqueSelectionnee;
+				const mode = f._modeEditionLigne;
 
+				if (mode === 'end-freehand' && f.points.length > 0) {
+					const dernier = f.points[f.points.length - 1];
+					f.points[f.points.length - 1] = calculerAimantationExtremiteLigne(dernier.x, dernier.y);
+					window.redessinerToutesLesLignes();
+				} else if (mode === 'start-freehand' && f.points.length > 0) {
+					const premier = f.points[0];
+					f.points[0] = calculerAimantationExtremiteLigne(premier.x, premier.y);
+					window.redessinerToutesLesLignes();
+				}
 
+				f._modeEditionLigne = null;
+			}
 
-			// --- NOUVEAU : RELANCE LE COMPTE À REBOURS DU BADGE POUR LA BILLE FANTÔME ---
 			if (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall) {
 				const formeGhost = window.formeTactiqueSelectionnee;
 				formeGhost.enDeplacement = false;
@@ -917,7 +1259,6 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			}
 		}
 	}
-
 
 	// Attachement des écouteurs hybrides sur la table
 	table.addEventListener('mousedown', gererDebutDeplacementForme);
