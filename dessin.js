@@ -870,7 +870,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		window.redessinerToutesLesLignes();
 	}
 	
-	let dernierTouchTimestamp = 0;
+		let dernierTouchTimestamp = 0;
 
 	// 1. DÉBUT DU DÉPLACEMENT D'UNE FORME OU LIGNE (Souris & Tactile)
 	function gererDebutDeplacementForme(e) {
@@ -900,7 +900,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 			// --- DÉTECTION CLIC PANNEAU EFFET BLANCHE ---
 			if (formeTrouvee.estEffetBlanche && formeTrouvee.points && formeTrouvee.points.length > 0) {
-				const centreForme = formeTrouvee.points[0];
+				const centreForme = formeTrouvee.points.at(0);
 				const jaugeActive = (formeTrouvee.force || 0) > 0;
 				const demiLargeur = (jaugeActive ? 150 : 110) / 2;
 				const cadreX = centreForme.x - demiLargeur;
@@ -910,7 +910,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 				if (jaugeActive) {
 					const jaugeCentreX = cadreX + 122;
-					if (Math.abs(coords.x - jaugeCentreX) <= 28 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
+					if (Math.abs(coords.x - jaugeCentreX) <= 30 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
 						e.stopPropagation();
 						formeTrouvee._modeEditionLigne = 'scrub-force';
 						isDraggingForme = true;
@@ -990,8 +990,8 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			}
 
 			if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
-				const p1 = formeTrouvee.points[0];
-				const p2 = formeTrouvee.points[formeTrouvee.points.length - 1];
+				const p1 = formeTrouvee.points.at(0);
+				const p2 = formeTrouvee.points.at(-1);
 				formeTrouvee._dragOrigin = {
 					clicX: coords.x,
 					clicY: coords.y,
@@ -1008,12 +1008,12 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				const lActuelle = formeTrouvee._largeurActuelle || 165;
 				const hActuelle = formeTrouvee._hauteurActuelle || 46;
 				formeTrouvee._resizeOrigin = {
-					topLeftX: formeTrouvee.points[0].x - (lActuelle / 2),
-					topLeftY: formeTrouvee.points[0].y - (hActuelle / 2)
+					topLeftX: formeTrouvee.points.at(0).x - (lActuelle / 2),
+					topLeftY: formeTrouvee.points.at(0).y - (hActuelle / 2)
 				};
 			} else {
-				dragOffsetFormeX = coords.x - formeTrouvee.points[0].x;
-				dragOffsetFormeY = coords.y - formeTrouvee.points[0].y;
+				dragOffsetFormeX = coords.x - formeTrouvee.points.at(0).x;
+				dragOffsetFormeY = coords.y - formeTrouvee.points.at(0).y;
 			}
 
 			window.redessinerToutesLesLignes();
@@ -1022,8 +1022,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			window.redessinerToutesLesLignes();
 		}
 	}
-
-		// 2. MOUVEMENT DE LA FORME OU LIGNE
+	// 2. MOUVEMENT DE LA FORME OU LIGNE
 	function gererMouvementDeplacementForme(e) {
 		if (!isDraggingForme || !window.formeTactiqueSelectionnee) return;
 		if (e.cancelable) e.preventDefault();
@@ -1032,7 +1031,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 		if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
 			const f = window.formeTactiqueSelectionnee;
-			const billeY = f.points[0].y;
+			const billeY = f.points.at(0).y;
 			const rayonBille = 36;
 			const basJaugeY = billeY + rayonBille;
 
@@ -1095,25 +1094,25 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 			if (mode === 'end-freehand') {
 				if (f.points.length > 2) {
-					const avantDernier = f.points[f.points.length - 2];
-					const dernier = f.points[f.points.length - 1];
+					const avantDernier = f.points.at(-2);
+					const dernier = f.points.at(-1);
 					if (Math.hypot(ptClampe.x - avantDernier.x, ptClampe.y - avantDernier.y) < Math.hypot(dernier.x - avantDernier.x, dernier.y - avantDernier.y) * 0.6) {
 						f.points.pop();
 					}
 				}
-				const dernier = f.points[f.points.length - 1];
+				const dernier = f.points.at(-1);
 				if (Math.hypot(ptClampe.x - dernier.x, ptClampe.y - dernier.y) >= 5) {
 					f.points.push(ptClampe);
 				}
 			} else if (mode === 'start-freehand') {
 				if (f.points.length > 2) {
-					const deuxieme = f.points[1];
-					const premier = f.points[0];
+					const deuxieme = f.points.at(1);
+					const premier = f.points.at(0);
 					if (Math.hypot(ptClampe.x - deuxieme.x, ptClampe.y - deuxieme.y) < Math.hypot(premier.x - deuxieme.x, premier.y - deuxieme.y) * 0.6) {
 						f.points.shift();
 					}
 				}
-				const premier = f.points[0];
+				const premier = f.points.at(0);
 				if (Math.hypot(ptClampe.x - premier.x, ptClampe.y - premier.y) >= 5) {
 					f.points.unshift(ptClampe);
 				}
@@ -1186,7 +1185,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				);
 				if (!panneauImpact) {
 					const panneaux = window.dessinsSauvegardes.filter(d => d.estPointContact);
-					if (panneaux.length > 0) panneauImpact = panneaux[panneaux.length - 1];
+					if (panneaux.length > 0) panneauImpact = panneaux.at(-1);
 				}
 				if (panneauImpact) {
 					panneauImpact.pourcentage = resultatGhost.pctImpact;
@@ -1224,11 +1223,11 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				const mode = f._modeEditionLigne;
 
 				if (mode === 'end-freehand' && f.points.length > 0) {
-					const dernier = f.points[f.points.length - 1];
+					const dernier = f.points.at(-1);
 					f.points[f.points.length - 1] = calculerAimantationExtremiteLigne(dernier.x, dernier.y);
 					window.redessinerToutesLesLignes();
 				} else if (mode === 'start-freehand' && f.points.length > 0) {
-					const premier = f.points[0];
+					const premier = f.points.at(0);
 					f.points[0] = calculerAimantationExtremiteLigne(premier.x, premier.y);
 					window.redessinerToutesLesLignes();
 				}
@@ -1259,6 +1258,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			}
 		}
 	}
+
 
 
 	// Attachement des écouteurs hybrides sur la table
