@@ -870,14 +870,14 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		window.redessinerToutesLesLignes();
 	}
 	
-		let dernierTouchTimestamp = 0;
+	let dernierTouchTimestamp = 0;
 
 	// 1. DÉBUT DU DÉPLACEMENT D'UNE FORME OU LIGNE (Souris & Tactile)
 	function gererDebutDeplacementForme(e) {
 		if (e.type === 'touchstart') {
 			dernierTouchTimestamp = Date.now();
 		} else if (e.type === 'mousedown' && (Date.now() - dernierTouchTimestamp < 500)) {
-			return; // Bloque le mousedown fantôme d'iPadOS
+			return;
 		}
 
 		if (window.isViewMode || window.outilTraceActif !== "select") return;
@@ -917,7 +917,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 						const basJaugeY = billeY + rayonBille;
 						if (coords.y > basJaugeY + 6) {
-							formeTrouvee.force = 0; // Clic en bas = désactive la jauge (0%)
+							formeTrouvee.force = 0;
 						} else {
 							const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
 							formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
@@ -935,7 +935,6 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 						return;
 					}
 				} else {
-					// Réactivation de la jauge lorsqu'elle est à 0%
 					if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 125 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
 						e.stopPropagation();
 						formeTrouvee._modeEditionLigne = 'scrub-force';
@@ -1023,7 +1022,8 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			window.redessinerToutesLesLignes();
 		}
 	}
-	// 2. MOUVEMENT DE LA FORME OU LIGNE
+
+		// 2. MOUVEMENT DE LA FORME OU LIGNE
 	function gererMouvementDeplacementForme(e) {
 		if (!isDraggingForme || !window.formeTactiqueSelectionnee) return;
 		if (e.cancelable) e.preventDefault();
@@ -1259,6 +1259,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			}
 		}
 	}
+
 
 	// Attachement des écouteurs hybrides sur la table
 	table.addEventListener('mousedown', gererDebutDeplacementForme);
