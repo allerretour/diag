@@ -928,7 +928,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 	document.addEventListener('mouseup', gererFinDeplacementForme);
 	document.addEventListener('touchend', gererFinDeplacementForme);
-
+	document.addEventListener('touchcancel', gererFinDeplacementForme);
 
 
 
