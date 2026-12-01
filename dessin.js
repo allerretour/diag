@@ -552,9 +552,25 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 			btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
 			btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 		}
+		// --- POSITIONNEMENT INTELLIGENT (EN HAUT SI LE GHOST EST EN BAS DU TAPIS) ---
+		const ghostY = (f.points && f.points[0]) ? f.points[0].y : 0;
+		const cibleY = f.cibleCentre ? f.cibleCentre.y : ghostY;
+		// On prend le point le plus bas entre le Ghost et la bille cible (la table fait 400px de haut)
+		const pointLePlusBas = Math.max(ghostY, cibleY);
+
+		if (pointLePlusBas > 220) {
+			// Le Ghost est dans la moitié inférieure -> on place la barre en HAUT
+			barre.style.bottom = 'auto';
+			barre.style.top = '10px';
+		} else {
+			// Le Ghost est dans la moitié supérieure -> on place la barre en BAS
+			barre.style.top = 'auto';
+			barre.style.bottom = '10px';
+		}
 
 		barre.style.display = 'flex';
 	}
+
 
 
 
@@ -1968,15 +1984,17 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	// +1 = Effet Gauche, -1 = Effet Droite
 	const effetLateral = [3, 5, 7].includes(pointEffetRebond) ? 1 : ([4, 6, 8].includes(pointEffetRebond) ? -1 : 0);
 
-	// Placement initial du point de rebond par méthode du miroir à l'activation du mode bande
+		// Placement initial du point de rebond par méthode du miroir vers la cible
 	if (donneeFigee && donneeFigee.modeBandeAvant && !pointRebondBande && blancheCentre) {
-		const bandeY = ((blancheCentre.y + ghostY) / 2 > 200) ? minY : maxY;
-		const mirrorY = 2 * bandeY - ghostY;
+		const cibleRef = cibleCentre || { x: ghostX, y: ghostY };
+		const bandeY = ((blancheCentre.y + cibleRef.y) / 2 > 200) ? minY : maxY;
+		const mirrorY = 2 * bandeY - cibleRef.y;
 		const t = (bandeY - blancheCentre.y) / ((mirrorY - blancheCentre.y) || 1);
-		const rebondX = Math.max(minX, Math.min(maxX, blancheCentre.x + t * (ghostX - blancheCentre.x)));
+		const rebondX = Math.max(minX, Math.min(maxX, blancheCentre.x + t * (cibleRef.x - blancheCentre.x)));
 		pointRebondBande = { x: rebondX, y: bandeY };
 		donneeFigee.pointRebond = pointRebondBande;
 	}
+
 
 	// --- CALCUL PHYSIQUE DE L'ANGLE DE SORTIE SUR LA BANDE ---
 	if (pointRebondBande && blancheCentre) {
@@ -2160,17 +2178,18 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.lineTo(ghostX, ghostY);
 		ctx.stroke();
 
-		// 3. Poignée interactive du point de rebond sur la bande
+			// 3. Poignée interactive du point de rebond sur la bande (version discrète)
 		if (pointRebondBande) {
 			ctx.setLineDash([]);
 			ctx.beginPath();
-			ctx.arc(pointRebondBande.x, pointRebondBande.y, 7, 0, 2 * Math.PI);
-			ctx.fillStyle = "#38bdf8";
+			ctx.arc(pointRebondBande.x, pointRebondBande.y, 4, 0, 2 * Math.PI);
+			ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
 			ctx.fill();
-			ctx.lineWidth = 2;
-			ctx.strokeStyle = "#ffffff";
+			ctx.lineWidth = 1.2;
+			ctx.strokeStyle = "rgba(11, 15, 23, 0.65)";
 			ctx.stroke();
 		}
+
 
 		ctx.restore();
 	}
@@ -2819,6 +2838,11 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	}
 
 	ctx.restore();
+	
+	// Synchronise la position du cadre de sélection avec la position physique du Ghost
+	if (donneeFigee && Array.isArray(donneeFigee.points)) {
+		donneeFigee.points = [{ x: ghostX, y: ghostY }];
+	}
 
 	return {
 		x: ghostX,
