@@ -2257,10 +2257,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 			ctx.restore();
 
-			// 3. Dessin du bout de la queue de billard alignée derrière la bille blanche
-			if (!estCoupImpossible) {
-				dessinerQueueBillard(blancheCentre.x, blancheCentre.y, ghostX, ghostY);
-			}
+			
 
 			ctx.restore();
 
@@ -2914,7 +2911,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		blancheCentre: blancheCentre,
 		couleurCible: couleurCible,
 		pctImpact: pctCalcule,
-		coteImpact: coteCalcule
+		coteImpact: coteCalcule,
+		estCoupImpossible: estCoupImpossible
 	};
 }
 
@@ -4019,7 +4017,61 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 
 			ctx.restore();
 		}
-		
+				// === DESSIN DE LA BAGUETTE AU PREMIER PLAN DU CANVAS (JUSTE SOUS LES BILLES) ===
+		let infosBaguette = null;
+
+		// 1. Si un Ghost est en train d'être placé (aperçu en direct sous le doigt/curseur)
+		if (formeActive === 'ghostBall') {
+			const resApercu = dessinerBilleFantome(mouseX, mouseY, '#ffffff');
+			if (resApercu && resApercu.blancheCentre && resApercu.cibleCentre && !resApercu.estCoupImpossible) {
+				infosBaguette = {
+					bx: resApercu.blancheCentre.x,
+					by: resApercu.blancheCentre.y,
+					gx: resApercu.x,
+					gy: resApercu.y
+				};
+			}
+		}
+
+		// 2. Sinon, on récupère le Ghost enregistré sur le tapis (sélectionné en priorité, ou le dernier)
+		if (!infosBaguette) {
+			const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+				? window.formeTactiqueSelectionnee
+				: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+
+			if (ghostCible && ghostCible.cibleCentre && ghostCible.points && ghostCible.points.length > 0) {
+				let blanchePos = ghostCible.blancheCentre;
+				if (Array.isArray(activeBalls)) {
+					const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
+					if (cueBall && cueBall.style.display !== 'none') {
+						blanchePos = {
+							x: (parseFloat(cueBall.style.left) || 0) + 12,
+							y: (parseFloat(cueBall.style.top) || 0) + 12
+						};
+					}
+				}
+
+				if (blanchePos) {
+					const gx = ghostCible.points[0].x;
+					const gy = ghostCible.points[0].y;
+					const dirTirX = gx - blanchePos.x;
+					const dirTirY = gy - blanchePos.y;
+					const vecCibleX = ghostCible.cibleCentre.x - gx;
+					const vecCibleY = ghostCible.cibleCentre.y - gy;
+
+					// Vérifie que l'angle de coupe n'est pas impossible (> 90°)
+					if ((vecCibleX * dirTirX + vecCibleY * dirTirY) >= -0.5) {
+						infosBaguette = { bx: blanchePos.x, by: blanchePos.y, gx, gy };
+					}
+				}
+			}
+		}
+
+		// Rendu final de la baguette par-dessus tous les tracés, zones, panneaux et post-its
+		if (infosBaguette) {
+			dessinerQueueBillard(infosBaguette.bx, infosBaguette.by, infosBaguette.gx, infosBaguette.gy);
+		}
+
 		if (typeof majBarreReglageGhost === "function") majBarreReglageGhost();
 
 
