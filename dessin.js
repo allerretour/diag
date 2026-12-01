@@ -1031,17 +1031,7 @@ function majBarreReglageGhost() {
 				const DUREE_AFFICHAGE_MS = 2500;
 				formeGhost.expireBadgeLe = Date.now() + DUREE_AFFICHAGE_MS;
 
-				setTimeout(() => {
-					const animerFondu = () => {
-						if (typeof window.redessinerToutesLesLignes === "function") {
-							window.redessinerToutesLesLignes();
-						}
-						if (Date.now() < formeGhost.expireBadgeLe || formeGhost.enDeplacement) {
-							requestAnimationFrame(animerFondu);
-						}
-					};
-					requestAnimationFrame(animerFondu);
-				}, DUREE_AFFICHAGE_MS - 400);
+				
 
 				window.redessinerToutesLesLignes();
 			}
@@ -2729,7 +2719,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 
 
-	// 5. Affichage du badge de pourcentage d'impact
+		// 5. Affichage du badge de pourcentage d'impact
 	const maintenant = Date.now();
 	const estApercuEnDirect = !donneeFigee || donneeFigee.enDeplacement;
 	const badgeEncoreVisible = estApercuEnDirect || (donneeFigee.expireBadgeLe && maintenant < donneeFigee.expireBadgeLe);
@@ -2740,7 +2730,32 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		if (!estApercuEnDirect && donneeFigee.expireBadgeLe) {
 			const tempsRestant = donneeFigee.expireBadgeLe - maintenant;
 			if (tempsRestant < 400) ctx.globalAlpha = Math.max(0, tempsRestant / 400);
+
+			// Si la date d'expiration a changé (nouveau clic), on annule l'ancien timer
+			if (donneeFigee._timerFonduBadge && donneeFigee._cibleTimerBadge !== donneeFigee.expireBadgeLe) {
+				clearTimeout(donneeFigee._timerFonduBadge);
+				donneeFigee._timerFonduBadge = null;
+			}
+
+			// Planifie le rafraîchissement jusqu'à la disparition complète du badge
+			if (!donneeFigee._timerFonduBadge) {
+				donneeFigee._cibleTimerBadge = donneeFigee.expireBadgeLe;
+				const delaiAvantFondu = Math.max(16, tempsRestant - 400);
+				donneeFigee._timerFonduBadge = setTimeout(() => {
+					donneeFigee._timerFonduBadge = null;
+					const animerDisparition = () => {
+						if (typeof window.redessinerToutesLesLignes === "function") {
+							window.redessinerToutesLesLignes();
+						}
+						if (donneeFigee.expireBadgeLe && Date.now() < donneeFigee.expireBadgeLe + 50) {
+							requestAnimationFrame(animerDisparition);
+						}
+					};
+					requestAnimationFrame(animerDisparition);
+				}, delaiAvantFondu);
+			}
 		}
+
 
 		ctx.setLineDash([]);
 		ctx.font = "bold 16px system-ui, -apple-system, sans-serif";
@@ -2771,6 +2786,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.fillText(texteBadgeImpact, badgeX + largeurBadge / 2, badgeY + hauteurBadge / 2 + 1);
 		ctx.restore();
 	}
+
 
 	ctx.restore();
 	
@@ -4497,27 +4513,26 @@ document.addEventListener('keydown', (e) => {
 		}
 		
 		// MODIFIÉ : Lance un fondu (fadeout) fluide après un léger délai au relâchement des flèches
+				// Lance un fondu (fadeout) fluide après un léger délai au relâchement des flèches
 		if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
 			if (timerMasquageBadgeClavier) clearTimeout(timerMasquageBadgeClavier);
 			
 			timerMasquageBadgeClavier = setTimeout(() => {
 				const badge = document.getElementById('ball-drag-live-badge');
 				if (badge) {
-					// 1. Déclenche la transition CSS d'opacité (300ms)
 					badge.style.transition = "opacity 0.3s ease";
 					badge.style.opacity = "0";
 					
-					// 2. Supprime physiquement l'élément du DOM à la fin du fondu
 					setTimeout(() => {
-						// Sécurité : s'assure que l'utilisateur n'a pas réappuyé entre-temps
 						if (badge.style.opacity === "0") {
 							badge.remove();
 						}
 					}, 300);
 				}
 				timerMasquageBadgeClavier = null;
-			}, 400); // Délai de 400ms avant d'amorcer le fondu
+			}, 400);
 		}
+
 	});
 
 
@@ -4819,17 +4834,7 @@ if (outilTactiqueActif === 'ghostBall') {
 	const DUREE_AFFICHAGE_MS = 2500;
 	nouvelElement.expireBadgeLe = Date.now() + DUREE_AFFICHAGE_MS;
 
-	setTimeout(() => {
-		const animerFondu = () => {
-			if (typeof window.redessinerToutesLesLignes === "function") {
-				window.redessinerToutesLesLignes();
-			}
-			if (Date.now() < nouvelElement.expireBadgeLe) {
-				requestAnimationFrame(animerFondu);
-			}
-		};
-		requestAnimationFrame(animerFondu);
-	}, DUREE_AFFICHAGE_MS - 400);
+	
 }
 
 
