@@ -936,19 +936,24 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 
 			let tolerance = 25;
 			
-			if (dessin.estGhostBall) {
+				if (dessin.estGhostBall) {
+				// 1. Détection prioritaire du point bleu de rebond sur la bande
+				if (dessin.pointRebond && estProchePoint(clicX, clicY, dessin.pointRebond.x, dessin.pointRebond.y, 22)) {
+					dessin._modeEditionLigne = 'move-rebond-ghost';
+					return dessin;
+				}
+
 				const distAuCentre = Math.hypot(clicX - pt.x, clicY - pt.y);
 				if (distAuCentre <= 8) {
-					// Clic au milieu du Ghost : mode rotation verrouillée autour de la cible
 					dessin._modeEditionLigne = 'rotate-ghost';
 					return dessin;
 				} else if (distAuCentre <= 24) {
-					// Clic sur le bord du Ghost : mode déplacement libre vers une autre bille
 					dessin._modeEditionLigne = 'move-ghost';
 					return dessin;
 				}
 				continue;
 			}
+
 
 			if (dessin.estCible || dessin.estCarre) tolerance = 55;
 			if (dessin.estPointContact || dessin.estEffetBlanche) tolerance = 60;

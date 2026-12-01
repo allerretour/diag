@@ -328,56 +328,102 @@ document.addEventListener("DOMContentLoaded", () => {
 		});
 	});
 
-		// === BARRE DE RÉGLAGE TACTILE POUR L'ANGLE DU GHOST ===
-	function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
-		const formeGhost = window.formeTactiqueSelectionnee;
-		if (!formeGhost || !formeGhost.estGhostBall || !formeGhost.cibleCentre || !formeGhost.points || !formeGhost.points.length) return;
+function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
+	const formeGhost = window.formeTactiqueSelectionnee;
+	if (!formeGhost || !formeGhost.estGhostBall || !formeGhost.points || !formeGhost.points.length) return;
 
-		let angleCible;
+	// --- CAS 1 BANDE : Déplace le point de visée bleu sur la bande ---
+	if (formeGhost.modeBandeAvant && formeGhost.pointRebond) {
+		const minX = 31, maxX = 761, minY = 30, maxY = 370;
+		const rb = formeGhost.pointRebond;
 
-		if (reinitialiserPlein) {
-			// Récupère la position actuelle de la bille blanche sur le tapis
-			let blanchePos = formeGhost.blancheCentre;
-			if (Array.isArray(activeBalls)) {
-				const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
-				if (cueBall && cueBall.style.display !== 'none') {
-					blanchePos = {
-						x: (parseFloat(cueBall.style.left) || 0) + 12,
-						y: (parseFloat(cueBall.style.top) || 0) + 12
-					};
-				}
+		if (reinitialiserPlein && formeGhost.cibleCentre && formeGhost.blancheCentre) {
+			if (Math.abs(rb.y - minY) < 2 || Math.abs(rb.y - maxY) < 2) {
+				const bandeY = (Math.abs(rb.y - minY) < 2) ? minY : maxY;
+				const mirrorY = 2 * bandeY - formeGhost.cibleCentre.y;
+				const t = (bandeY - formeGhost.blancheCentre.y) / ((mirrorY - formeGhost.blancheCentre.y) || 1);
+				rb.x = Math.max(minX, Math.min(maxX, formeGhost.blancheCentre.x + t * (formeGhost.cibleCentre.x - formeGhost.blancheCentre.x)));
+			} else {
+				const bandeX = (Math.abs(rb.x - minX) < 2) ? minX : maxX;
+				const mirrorX = 2 * bandeX - formeGhost.cibleCentre.x;
+				const t = (bandeX - formeGhost.blancheCentre.x) / ((mirrorX - formeGhost.blancheCentre.x) || 1);
+				rb.y = Math.max(minY, Math.min(maxY, formeGhost.blancheCentre.y + t * (formeGhost.cibleCentre.y - formeGhost.blancheCentre.y)));
 			}
-
-			if (!blanchePos) return;
-			// Calcule l'angle exact de l'impact plein (100%)
-			angleCible = Math.atan2(blanchePos.y - formeGhost.cibleCentre.y, blanchePos.x - formeGhost.cibleCentre.x);
-			formeGhost.blancheCentre = blanchePos;
 		} else {
-			// CORRECTION : Accès au premier point du tableau avec [0]
-			const ptActuel = formeGhost.points[0];
-			angleCible = Math.atan2(ptActuel.y - formeGhost.cibleCentre.y, ptActuel.x - formeGhost.cibleCentre.x);
-			// Soustraction (-=) pour aligner le sens des flèches avec le côté de coupe (Gauche / Droite)
-			angleCible -= (deltaDegres * Math.PI) / 180;
+			const pasPx = deltaDegres * 4;
+			if (Math.abs(rb.y - minY) < 2 || Math.abs(rb.y - maxY) < 2) {
+				rb.x = Math.max(minX, Math.min(maxX, rb.x + pasPx));
+			} else {
+				rb.y = Math.max(minY, Math.min(maxY, rb.y + pasPx));
+			}
 		}
 
-		const resultatGhost = dessinerBilleFantome(0, 0, formeGhost.couleur, formeGhost, angleCible);
-		formeGhost.points = [{ x: resultatGhost.x, y: resultatGhost.y }];
+		// CORRECTION ICI : ajout de [0] sur formeGhost.points[0]
+		const resBande = dessinerBilleFantome(formeGhost.points[0].x, formeGhost.points[0].y, formeGhost.couleur, formeGhost);
+		formeGhost.points = [{ x: resBande.x, y: resBande.y }];
+		formeGhost.cibleCentre = resBande.cibleCentre;
+		formeGhost.couleurCible = resBande.couleurCible;
 		formeGhost.expireBadgeLe = Date.now() + 2500;
 
-		if (resultatGhost.pctImpact !== null) {
+		if (resBande.pctImpact !== null) {
 			const panneauImpact = window.dessinsSauvegardes.find(
 				d => d.estPointContact && d.lieAGhostId === formeGhost.ghostId
 			);
 			if (panneauImpact) {
-				panneauImpact.pourcentage = resultatGhost.pctImpact;
-				panneauImpact.cote = resultatGhost.coteImpact;
+				panneauImpact.pourcentage = resBande.pctImpact;
+				panneauImpact.cote = resBande.coteImpact;
 			}
 		}
 		window.redessinerToutesLesLignes();
+		return;
 	}
 
+	// --- CAS DIRECT : Rotation classique autour de la bille cible ---
+	if (!formeGhost.cibleCentre) return;
+	let angleCible;
 
-	function majBarreReglageGhost() {
+	if (reinitialiserPlein) {
+		let blanchePos = formeGhost.blancheCentre;
+		if (Array.isArray(activeBalls)) {
+			const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
+			if (cueBall && cueBall.style.display !== 'none') {
+				blanchePos = {
+					x: (parseFloat(cueBall.style.left) || 0) + 12,
+					y: (parseFloat(cueBall.style.top) || 0) + 12
+				};
+			}
+		}
+		if (!blanchePos) return;
+		angleCible = Math.atan2(blanchePos.y - formeGhost.cibleCentre.y, blanchePos.x - formeGhost.cibleCentre.x);
+		formeGhost.blancheCentre = blanchePos;
+	} else {
+		// CORRECTION ICI : ajout de [0] sur formeGhost.points[0]
+		const ptActuel = formeGhost.points[0];
+		angleCible = Math.atan2(ptActuel.y - formeGhost.cibleCentre.y, ptActuel.x - formeGhost.cibleCentre.x);
+		angleCible -= (deltaDegres * Math.PI) / 180;
+	}
+
+	const resultatGhost = dessinerBilleFantome(0, 0, formeGhost.couleur, formeGhost, angleCible);
+	formeGhost.points = [{ x: resultatGhost.x, y: resultatGhost.y }];
+	formeGhost.expireBadgeLe = Date.now() + 2500;
+
+	if (resultatGhost.pctImpact !== null) {
+		const panneauImpact = window.dessinsSauvegardes.find(
+			d => d.estPointContact && d.lieAGhostId === formeGhost.ghostId
+		);
+		if (panneauImpact) {
+			panneauImpact.pourcentage = resultatGhost.pctImpact;
+			panneauImpact.cote = resultatGhost.coteImpact;
+		}
+	}
+	window.redessinerToutesLesLignes();
+}
+
+
+
+
+
+		function majBarreReglageGhost() {
 		let barre = document.getElementById('ghost-angle-tuner');
 		const f = window.formeTactiqueSelectionnee;
 
@@ -464,11 +510,52 @@ document.addEventListener("DOMContentLoaded", () => {
 				barre.appendChild(btn);
 			});
 
+			// --- BOUTON BASCULE : DIRECT / 1 BANDE AVANT IMPACT ---
+			const btnBande = document.createElement('button');
+			btnBande.type = 'button';
+			btnBande.id = 'btn-ghost-bande-avant';
+			btnBande.style.cssText = `
+				background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);
+				border-radius: 14px; padding: 7px 12px; font-size: 13px; font-weight: 700;
+				cursor: pointer; font-family: system-ui, -apple-system, sans-serif;
+				user-select: none; -webkit-user-select: none; white-space: nowrap;
+			`;
+
+			const alternerModeBande = (e) => {
+				if (e.cancelable) e.preventDefault();
+				e.stopPropagation();
+
+				const forme = window.formeTactiqueSelectionnee;
+				if (!forme || !forme.estGhostBall) return;
+
+				forme.modeBandeAvant = !forme.modeBandeAvant;
+				if (!forme.modeBandeAvant) {
+					forme.pointRebond = null; // Retour au tir direct
+				}
+				forme.expireBadgeLe = Date.now() + 2500;
+				window.redessinerToutesLesLignes();
+			};
+
+			btnBande.addEventListener('touchstart', alternerModeBande, { passive: false });
+			btnBande.addEventListener('mousedown', (e) => {
+				if (e.button === 0) alternerModeBande(e);
+			});
+
+			barre.appendChild(btnBande);
 			table.appendChild(barre);
+		}
+
+		// Mise à jour dynamique du libellé et de la couleur du bouton Bande
+		const btnBandeEl = document.getElementById('btn-ghost-bande-avant');
+		if (btnBandeEl) {
+			btnBandeEl.innerText = f.modeBandeAvant ? '🧱 1 Bande' : '🧱 Direct';
+			btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
+			btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 		}
 
 		barre.style.display = 'flex';
 	}
+
 
 
 
@@ -522,353 +609,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		return { x, y };
 	}
 
-		// 1. DÉBUT DU DÉPLACEMENT D'UNE FORME OU LIGNE (Souris & Tactile)
-	function gererDebutDeplacementForme(e) {
-		if (window.isViewMode || window.outilTraceActif !== "select") return;
-		if (e.type === 'mousedown' && e.button !== 0) return;
-		// CORRECTIF IPAD : Ignore le mousedown simulé par Safari après un touchstart
-		if (e.type === 'mousedown' && isDraggingForme) return;
 
-		if (e.target.closest('.ball')) {
-			window.formeTactiqueSelectionnee = null;
-			window.redessinerToutesLesLignes();
-			return;
-		}
-		if (e.target.closest('#ghost-angle-tuner')) {
-			return;
-		}
-
-		const coords = obtenirCoordonneesEvenement(e, table);
-		const formeTrouvee = window.trouverFormeTactiqueProche(coords.x, coords.y);
-
-		if (formeTrouvee) {
-			if (e.cancelable) e.preventDefault();
-
-			// --- DÉTECTION CLIC PANNEAU EFFET BLANCHE (Inchangé) ---
-			if (formeTrouvee.estEffetBlanche && formeTrouvee.points && formeTrouvee.points.length > 0) {
-				const centreForme = formeTrouvee.points[0];
-				const jaugeActive = (formeTrouvee.force || 0) > 0;
-				const demiLargeur = (jaugeActive ? 150 : 110) / 2;
-				const cadreX = centreForme.x - demiLargeur;
-				const billeX = jaugeActive ? (cadreX + 48) : centreForme.x;
-				const billeY = centreForme.y;
-				const rayonBille = 36;
-
-if (jaugeActive) {
-	const jaugeCentreX = cadreX + 122;
-	// Élargi à 28px pour faciliter la prise au doigt sur iPad
-	if (Math.abs(coords.x - jaugeCentreX) <= 28 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
-		if (e.cancelable) e.preventDefault();
-		e.stopPropagation();
-
-		formeTrouvee._modeEditionLigne = 'scrub-force';
-		isDraggingForme = true;
-
-		const basJaugeY = billeY + rayonBille;
-		if (coords.y > basJaugeY + 6) {
-			formeTrouvee.force = 0; // Clic en bas = désactive la jauge (0%)
-		} else {
-			const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-			formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
-		}
-
-		window.niveauForceCourant = formeTrouvee.force;
-		window.formeTactiqueSelectionnee = formeTrouvee;
-		if (window.billeSelectionneeCourante) {
-			window.billeSelectionneeCourante.style.outline = 'none';
-			window.billeSelectionneeCourante = null;
-			if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-		}
-		if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-		window.redessinerToutesLesLignes();
-		return;
-	}
-}
-
-
-
-
-				const d = 24;
-				const diag = d * Math.cos(Math.PI / 4);
-				const offsets = [
-					{ dx: 0, dy: 0 }, { dx: 0, dy: -d }, { dx: 0, dy: d },
-					{ dx: -d, dy: 0 }, { dx: d, dy: 0 }, { dx: -diag, dy: -diag },
-					{ dx: diag, dy: -diag }, { dx: -diag, dy: diag }, { dx: diag, dy: diag }
-				];
-
-				for (let i = 0; i < offsets.length; i++) {
-					const px = billeX + offsets[i].dx;
-					const py = billeY + offsets[i].dy;
-					if (Math.hypot(coords.x - px, coords.y - py) <= 11) {
-						formeTrouvee.pointEffet = i;
-						window.indexPointEffetCourant = i;
-						window.formeTactiqueSelectionnee = formeTrouvee;
-						if (window.billeSelectionneeCourante) {
-							window.billeSelectionneeCourante.style.outline = 'none';
-							window.billeSelectionneeCourante = null;
-							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-						}
-						window.redessinerToutesLesLignes();
-						return;
-					}
-				}
-			}
-
-			window.formeTactiqueSelectionnee = formeTrouvee;
-			isDraggingForme = true;
-
-			if (window.billeSelectionneeCourante) {
-				window.billeSelectionneeCourante.style.outline = 'none';
-				window.billeSelectionneeCourante = null;
-				if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-			}
-
-if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
-	const p1 = formeTrouvee.points[0];
-	const p2 = formeTrouvee.points[formeTrouvee.points.length - 1];
-	formeTrouvee._dragOrigin = {
-		clicX: coords.x,
-		clicY: coords.y,
-		p1: { x: p1.x, y: p1.y },
-		p2: { x: p2.x, y: p2.y }
-	};
-} else if (formeTrouvee._modeEditionLigne === 'move-freehand') {
-	// === NOUVEAU : MÉMORISATION DE TOUS LES POINTS DU TRACÉ LIBRE ===
-	formeTrouvee._dragOrigin = {
-		clicX: coords.x,
-		clicY: coords.y,
-		points: formeTrouvee.points.map(pt => ({ x: pt.x, y: pt.y }))
-	};
-} else if (formeTrouvee.estPostIt && formeTrouvee._modeEditionLigne === 'resize-postit') {
-	const lActuelle = formeTrouvee._largeurActuelle || 165;
-	const hActuelle = formeTrouvee._hauteurActuelle || 46;
-	formeTrouvee._resizeOrigin = {
-		topLeftX: formeTrouvee.points[0].x - (lActuelle / 2),
-		topLeftY: formeTrouvee.points[0].y - (hActuelle / 2)
-	};
-} else {
-	dragOffsetFormeX = coords.x - formeTrouvee.points[0].x;
-	dragOffsetFormeY = coords.y - formeTrouvee.points[0].y;
-}
-
-
-
-			window.redessinerToutesLesLignes();
-		} else if (window.formeTactiqueSelectionnee) {
-			window.formeTactiqueSelectionnee = null;
-			window.redessinerToutesLesLignes();
-		}
-	}
-
-		// 2. MOUVEMENT DE LA FORME OU LIGNE
-	function gererMouvementDeplacementForme(e) {
-		if (!isDraggingForme || !window.formeTactiqueSelectionnee) return;
-		if (e.cancelable) e.preventDefault();
-
-		const coords = obtenirCoordonneesEvenement(e, table);
-
-if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
-	const f = window.formeTactiqueSelectionnee;
-	const billeY = f.points[0].y;
-	const rayonBille = 36;
-	const basJaugeY = billeY + rayonBille;
-
-	const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-	f.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
-
-	window.niveauForceCourant = f.force;
-	if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-	window.redessinerToutesLesLignes();
-	return;
-}
-
-
-
-// --- REDIMENSIONNEMENT D'UN POST-IT VERS LE BAS-DROIT (COIN HAUT-GAUCHE FIXE) ---
-if (window.formeTactiqueSelectionnee.estPostIt && window.formeTactiqueSelectionnee._modeEditionLigne === 'resize-postit') {
-	const f = window.formeTactiqueSelectionnee;
-	const orig = f._resizeOrigin;
-
-	if (orig) {
-		const largeurSouhaitee = coords.x - orig.topLeftX;
-		const hauteurSouhaitee = coords.y - orig.topLeftY;
-
-		f.largeurMax = Math.max(110, Math.min(380, Math.round(largeurSouhaitee)));
-		f.hauteurMin = Math.max(46, Math.min(260, Math.round(hauteurSouhaitee)));
-
-		// Calcul des dimensions réelles après prise en compte du débordement de texte éventuel
-		const dimsReelles = dessinerPostIt(
-	0, 0, f.texte, f.couleurFond || "#fef08a", f.largeurMax, f.hauteurMin,
-	{ taillePolice: f.taillePolice, alignement: f.alignement, transparent: f.transparent, gras: f.gras }
-
-);
-
-
-		// Recalage du centre pour que le coin haut-gauche ne bouge pas d'un pixel
-		f.points[0] = {
-			x: Math.round(orig.topLeftX + (dimsReelles.largeur / 2)),
-			y: Math.round(orig.topLeftY + (dimsReelles.hauteur / 2))
-		};
-	}
-
-	window.redessinerToutesLesLignes();
-	return;
-}
-
-// === NOUVEAU : DÉPLACEMENT D'UN TRACÉ LIBRE EN BLOC ===
-if (window.formeTactiqueSelectionnee._modeEditionLigne === 'move-freehand') {
-	const f = window.formeTactiqueSelectionnee;
-	const orig = f._dragOrigin;
-
-	if (orig && orig.points) {
-		const dx = coords.x - orig.clicX;
-		const dy = coords.y - orig.clicY;
-		f.points = orig.points.map(pt => clampPositionDessin(pt.x + dx, pt.y + dy));
-	}
-
-	window.redessinerToutesLesLignes();
-	return;
-}
-
-// === PROLONGER OU RACCOURCIR UN TRACÉ LIBRE (SANS CLIGNOTEMENT) ===
-if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee._modeEditionLigne)) {
-	const f = window.formeTactiqueSelectionnee;
-	const mode = f._modeEditionLigne;
-	const ptClampe = clampPositionDessin(coords.x, coords.y);
-
-	if (mode === 'end-freehand') {
-		// Raccourcit uniquement si on recule nettement vers l'avant-dernier point
-		if (f.points.length > 2) {
-			const avantDernier = f.points[f.points.length - 2];
-			const dernier = f.points[f.points.length - 1];
-			if (Math.hypot(ptClampe.x - avantDernier.x, ptClampe.y - avantDernier.y) < Math.hypot(dernier.x - avantDernier.x, dernier.y - avantDernier.y) * 0.6) {
-				f.points.pop();
-			}
-		}
-		// Ajoute un point seulement tous les 5px pour garder une courbe légère
-		const dernier = f.points[f.points.length - 1];
-		if (Math.hypot(ptClampe.x - dernier.x, ptClampe.y - dernier.y) >= 5) {
-			f.points.push(ptClampe);
-		}
-	} else if (mode === 'start-freehand') {
-		if (f.points.length > 2) {
-			const deuxieme = f.points[1];
-			const premier = f.points[0];
-			if (Math.hypot(ptClampe.x - deuxieme.x, ptClampe.y - deuxieme.y) < Math.hypot(premier.x - deuxieme.x, premier.y - deuxieme.y) * 0.6) {
-				f.points.shift();
-			}
-		}
-		const premier = f.points[0];
-		if (Math.hypot(ptClampe.x - premier.x, ptClampe.y - premier.y) >= 5) {
-			f.points.unshift(ptClampe);
-		}
-	}
-
-	// Synchronise le dessin avec le taux de rafraîchissement de l'écran (60 FPS)
-	if (!animationFrameId) {
-		animationFrameId = requestAnimationFrame(() => {
-			window.redessinerToutesLesLignes();
-			animationFrameId = null;
-		});
-	}
-	return;
-}
-
-
-
-
-
-		// --- NOUVEAU : ÉDITION D'UNE LIGNE DROITE OU D'UNE FLÈCHE ---
-		if (window.formeTactiqueSelectionnee.estDroite || window.formeTactiqueSelectionnee.avecFleche) {
-			const f = window.formeTactiqueSelectionnee;
-			const mode = f._modeEditionLigne || 'move';
-			const orig = f._dragOrigin;
-
-			if (mode === 'start') {
-				const nouveauDepart = calculerAimantationExtremiteLigne(coords.x, coords.y, e.shiftKey);
-				f.points = [nouveauDepart, { x: orig.p2.x, y: orig.p2.y }];
-			} else if (mode === 'end') {
-				const nouvelleArrivee = calculerAimantationExtremiteLigne(coords.x, coords.y, e.shiftKey);
-				f.points = [{ x: orig.p1.x, y: orig.p1.y }, nouvelleArrivee];
-			} else if (mode === 'move' && orig) {
-				const dx = coords.x - orig.clicX;
-				const dy = coords.y - orig.clicY;
-				const p1Clampe = clampPositionDessin(orig.p1.x + dx, orig.p1.y + dy);
-				const p2Clampe = clampPositionDessin(orig.p2.x + dx, orig.p2.y + dy);
-				f.points = [p1Clampe, p2Clampe];
-			}
-
-			window.redessinerToutesLesLignes();
-			return;
-		}
-
-				let newX = coords.x - dragOffsetFormeX;
-		let newY = coords.y - dragOffsetFormeY;
-
-		// --- SI C'EST UN POST-IT : LIBERTÉ TOTALE (SANS LIMITE DE BANDES NI MAGNÉTISME) ---
-		if (window.formeTactiqueSelectionnee.estPostIt) {
-			window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
-			window.redessinerToutesLesLignes();
-			return;
-		}
-
-		const posClampee = clampPositionDessin(newX, newY);
-		newX = posClampee.x;
-		newY = posClampee.y;
-
-		// --- SI C'EST UNE BILLE FANTÔME EN DÉPLACEMENT ---
-		if (window.formeTactiqueSelectionnee.estGhostBall) {
-			const f = window.formeTactiqueSelectionnee;
-			const estRotationCentre = (f._modeEditionLigne === 'rotate-ghost');
-
-			// Si clic sur le bord ('move-ghost'), on libère le Ghost pour le déplacer librement.
-			// Si clic au milieu ('rotate-ghost'), on verrouille la cible pour régler l'angle.
-			const resultatGhost = estRotationCentre
-				? dessinerBilleFantome(coords.x, coords.y, f.couleur, f, 'verrouillerCible')
-				: dessinerBilleFantome(coords.x, coords.y, f.couleur);
-
-			f.points = [{ x: resultatGhost.x, y: resultatGhost.y }];
-			f.cibleCentre = resultatGhost.cibleCentre;
-			f.blancheCentre = resultatGhost.blancheCentre;
-			f.couleurCible = resultatGhost.couleurCible;
-			f.enDeplacement = true;
-			// Affiche le fil de précision uniquement lors du réglage d'angle depuis le centre
-			f.curseurLevier = estRotationCentre ? { x: coords.x, y: coords.y } : null;
-
-			if (resultatGhost.pctImpact !== null) {
-				let panneauImpact = window.dessinsSauvegardes.find(
-					d => d.estPointContact && d.lieAGhostId === f.ghostId
-				);
-				if (!panneauImpact) {
-					const panneaux = window.dessinsSauvegardes.filter(d => d.estPointContact);
-					if (panneaux.length > 0) panneauImpact = panneaux[panneaux.length - 1];
-				}
-				if (panneauImpact) {
-					panneauImpact.pourcentage = resultatGhost.pctImpact;
-					panneauImpact.cote = resultatGhost.coteImpact;
-					if (resultatGhost.couleurCible) {
-						panneauImpact.couleur = resultatGhost.couleurCible;
-					}
-				}
-			}
-
-			window.redessinerToutesLesLignes();
-			return;
-		}
-
-
-
-
-		// Magnétisme sur la grille pour les autres formes
-		if (typeof calculerSnapGrille === "function" && !e.shiftKey) {
-			const snap = calculerSnapGrille(newX - 12, newY - 12, null, true);
-			newX = snap.x + 12;
-			newY = snap.y + 12;
-		}
-
-		window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
-		window.redessinerToutesLesLignes();
-	}
 	
 		let dernierTouchTimestamp = 0;
 
@@ -1149,8 +890,47 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		newX = posClampee.x;
 		newY = posClampee.y;
 
-		if (window.formeTactiqueSelectionnee.estGhostBall) {
+				if (window.formeTactiqueSelectionnee.estGhostBall) {
 			const f = window.formeTactiqueSelectionnee;
+
+			// CAS A : Déplacement de la poignée bleue de rebond le long des 4 bandes
+			if (f._modeEditionLigne === 'move-rebond-ghost') {
+				const minX = 31, maxX = 761, minY = 30, maxY = 370;
+
+				const distHaut = Math.abs(coords.y - minY);
+				const distBas = Math.abs(coords.y - maxY);
+				const distGauche = Math.abs(coords.x - minX);
+				const distDroite = Math.abs(coords.x - maxX);
+				const minDist = Math.min(distHaut, distBas, distGauche, distDroite);
+
+				let rx = Math.max(minX, Math.min(maxX, coords.x));
+				let ry = Math.max(minY, Math.min(maxY, coords.y));
+
+				if (minDist === distHaut) ry = minY;
+				else if (minDist === distBas) ry = maxY;
+				else if (minDist === distGauche) rx = minX;
+				else if (minDist === distDroite) rx = maxX;
+
+				f.pointRebond = { x: rx, y: ry };
+				f.enDeplacement = true;
+				f.expireBadgeLe = Date.now() + 2500;
+
+				const resultatRebond = dessinerBilleFantome(f.points[0].x, f.points[0].y, f.couleur, f);
+				if (resultatRebond.pctImpact !== null) {
+					let panneauImpact = window.dessinsSauvegardes.find(
+						d => d.estPointContact && d.lieAGhostId === f.ghostId
+					);
+					if (panneauImpact) {
+						panneauImpact.pourcentage = resultatRebond.pctImpact;
+						panneauImpact.cote = resultatRebond.coteImpact;
+					}
+				}
+
+				window.redessinerToutesLesLignes();
+				return;
+			}
+
+			// CAS B : Déplacement ou rotation du Ghost lui-même
 			const estRotationCentre = (f._modeEditionLigne === 'rotate-ghost');
 
 			const resultatGhost = estRotationCentre
@@ -1184,6 +964,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			window.redessinerToutesLesLignes();
 			return;
 		}
+
 
 		if (typeof calculerSnapGrille === "function" && !e.shiftKey) {
 			const snap = calculerSnapGrille(newX - 12, newY - 12, null, true);
@@ -2176,29 +1957,147 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	let pctCalcule = null;
 	let coteCalcule = 1; // 1 = Gauche, -1 = Droite
 
-	// 3. Calcul géométrique exact de la fraction de bille (Autorise 0% et coupe rasante à 90°)
+	// 3. Calcul géométrique réaliste (Direct OU Rebond physique sur 1 Bande)
+	let pointDepartTir = blancheCentre;
+	let pointRebondBande = (donneeFigee && donneeFigee.pointRebond) ? donneeFigee.pointRebond : null;
+
+	// Récupération de l'effet latéral et de la force actifs pour la physique du rebond
+	const panneauEffetRebond = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
+	const pointEffetRebond = panneauEffetRebond ? (panneauEffetRebond.pointEffet || 0) : (window.indexPointEffetCourant || 0);
+	const forceRebond = panneauEffetRebond ? (panneauEffetRebond.force ?? 5) : (window.niveauForceCourant || 5);
+	// +1 = Effet Gauche, -1 = Effet Droite
+	const effetLateral = [3, 5, 7].includes(pointEffetRebond) ? 1 : ([4, 6, 8].includes(pointEffetRebond) ? -1 : 0);
+
+	// Placement initial du point de rebond par méthode du miroir à l'activation du mode bande
+	if (donneeFigee && donneeFigee.modeBandeAvant && !pointRebondBande && blancheCentre) {
+		const bandeY = ((blancheCentre.y + ghostY) / 2 > 200) ? minY : maxY;
+		const mirrorY = 2 * bandeY - ghostY;
+		const t = (bandeY - blancheCentre.y) / ((mirrorY - blancheCentre.y) || 1);
+		const rebondX = Math.max(minX, Math.min(maxX, blancheCentre.x + t * (ghostX - blancheCentre.x)));
+		pointRebondBande = { x: rebondX, y: bandeY };
+		donneeFigee.pointRebond = pointRebondBande;
+	}
+
+	// --- CALCUL PHYSIQUE DE L'ANGLE DE SORTIE SUR LA BANDE ---
+	if (pointRebondBande && blancheCentre) {
+		pointDepartTir = pointRebondBande;
+
+		const angleIncidence = Math.atan2(pointRebondBande.y - blancheCentre.y, pointRebondBande.x - blancheCentre.x);
+		const tolBande = 1.5;
+		const toucheHaut = pointRebondBande.y <= minY + tolBande;
+		const toucheBas = pointRebondBande.y >= maxY - tolBande;
+		const toucheGauche = pointRebondBande.x <= minX + tolBande;
+		const toucheDroite = pointRebondBande.x >= maxX - tolBande;
+
+		// 1. Loi de réflexion pure (angle d'entrée = angle de sortie)
+		let angleSortie = angleIncidence;
+		if (toucheHaut || toucheBas) {
+			angleSortie = -angleIncidence;
+		} else if (toucheGauche || toucheDroite) {
+			angleSortie = Math.PI - angleIncidence;
+		}
+
+				// 2. Modulation réaliste par l'effet latéral et la force :
+		// - À force douce (10-30%), l'effet mord fortement la bande (grande déviation).
+		// - À force élevée (80-100%), la bille glisse et comprime la bande (déviation réduite + angle raccourci).
+		const facteurPriseEffet = (11 - forceRebond) / 10; // 1.0 à force 10%, 0.1 à force 100%
+		const amplitudeEffet = effetLateral * facteurPriseEffet * 0.28;
+		angleSortie += amplitudeEffet;
+
+		// Sécurité : empêche l'effet de renvoyer la trajectoire à l'intérieur de la bande (marge 3°)
+		const margeAngle = 0.05;
+		if (toucheHaut && Math.sin(angleSortie) < margeAngle) {
+			angleSortie = (Math.cos(angleSortie) >= 0) ? margeAngle : (Math.PI - margeAngle);
+		} else if (toucheBas && Math.sin(angleSortie) > -margeAngle) {
+			angleSortie = (Math.cos(angleSortie) >= 0) ? -margeAngle : (-Math.PI + margeAngle);
+		} else if (toucheGauche && Math.cos(angleSortie) < margeAngle) {
+			angleSortie = (Math.sin(angleSortie) >= 0) ? (Math.PI / 2 - margeAngle) : (-Math.PI / 2 + margeAngle);
+		} else if (toucheDroite && Math.cos(angleSortie) > -margeAngle) {
+			angleSortie = (Math.sin(angleSortie) >= 0) ? (Math.PI / 2 + margeAngle) : (-Math.PI / 2 - margeAngle);
+		}
+
+		// Raccourcissement naturel de l'angle à forte vitesse (compression du caoutchouc vers la normale)
+		const amortissementVitesse = (forceRebond > 3) ? ((forceRebond - 3) / 7) * 0.14 : 0;
+		const cosSortie = Math.cos(angleSortie);
+		const sinSortie = Math.sin(angleSortie);
+		if (toucheHaut || toucheBas) {
+			angleSortie = Math.atan2(sinSortie, cosSortie * (1 - amortissementVitesse));
+		} else {
+			angleSortie = Math.atan2(sinSortie * (1 - amortissementVitesse), cosSortie);
+		}
+
+
+
+		// 3. Projection du rayon réfléchi réaliste sur le tapis
+		const dirX = Math.cos(angleSortie);
+		const dirY = Math.sin(angleSortie);
+		const finRayon = limiterAuTapis(pointRebondBande.x, pointRebondBande.y, angleSortie, 950, false, 0);
+
+		// Recherche de la première bille rencontrée sur ce rayon réaliste
+		let distContactReelle = finRayon.longueur;
+		let billeToucheeParRebond = null;
+
+		if (Array.isArray(activeBalls)) {
+			activeBalls.forEach(ball => {
+				const ballId = ball.getAttribute('data-id');
+				if (ballId !== '0' && ball.style.display !== 'none') {
+					const bx = (parseFloat(ball.style.left) || 0) + rayon;
+					const by = (parseFloat(ball.style.top) || 0) + rayon;
+					const dx = bx - pointRebondBande.x;
+					const dy = by - pointRebondBande.y;
+					const proj = dx * dirX + dy * dirY;
+
+					if (proj > 2) {
+						const distPerpSq = (dx * dx + dy * dy) - (proj * proj);
+						const diamSq = distanceContact * distanceContact;
+						if (distPerpSq <= diamSq) {
+							const distImpact = proj - Math.sqrt(Math.max(0, diamSq - distPerpSq));
+							if (distImpact >= 0 && distImpact < distContactReelle) {
+								distContactReelle = distImpact;
+								billeToucheeParRebond = {
+									centre: { x: bx, y: by },
+									couleur: ball.style.backgroundColor || couleurRepli
+								};
+							}
+						}
+					}
+				}
+			});
+		}
+
+		// Positionnement automatique du Ghost exactement au point d'impact physique !
+		ghostX = pointRebondBande.x + dirX * distContactReelle;
+		ghostY = pointRebondBande.y + dirY * distContactReelle;
+
+		if (billeToucheeParRebond) {
+			cibleCentre = billeToucheeParRebond.centre;
+			couleurCible = billeToucheeParRebond.couleur;
+		} else {
+			cibleCentre = null; // La trajectoire passe à côté de la bille
+		}
+	}
+
 	if (cibleCentre) {
 		const angleImpact = Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX);
 
-		if (blancheCentre) {
-			const distTir = Math.hypot(ghostX - blancheCentre.x, ghostY - blancheCentre.y);
-			const distCentreACentre = Math.hypot(cibleCentre.x - blancheCentre.x, cibleCentre.y - blancheCentre.y);
+		if (pointDepartTir && blancheCentre) {
+			const distTir = Math.hypot(ghostX - pointDepartTir.x, ghostY - pointDepartTir.y);
+			const distCentreACentre = Math.hypot(cibleCentre.x - pointDepartTir.x, cibleCentre.y - pointDepartTir.y);
 
 			if (distTir > 0.1 && distCentreACentre > 0.1) {
-				const dirTirX = (ghostX - blancheCentre.x) / distTir;
-				const dirTirY = (ghostY - blancheCentre.y) / distTir;
+				const dirTirX = (ghostX - pointDepartTir.x) / distTir;
+				const dirTirY = (ghostY - pointDepartTir.y) / distTir;
 
 				const vecCibleX = cibleCentre.x - ghostX;
 				const vecCibleY = cibleCentre.y - ghostY;
 
 				const projLongitudinale = vecCibleX * dirTirX + vecCibleY * dirTirY;
 
-				const dirCentreX = (cibleCentre.x - blancheCentre.x) / distCentreACentre;
-				const dirCentreY = (cibleCentre.y - blancheCentre.y) / distCentreACentre;
+				const dirCentreX = (cibleCentre.x - pointDepartTir.x) / distCentreACentre;
+				const dirCentreY = (cibleCentre.y - pointDepartTir.y) / distCentreACentre;
 
-								const decalageLateral = vecCibleX * dirCentreY - vecCibleY * dirCentreX;
+				const decalageLateral = vecCibleX * dirCentreY - vecCibleY * dirCentreX;
 
-				// Calcul de l'angle de coupe en degrés
 				const cosAngleCoupe = Math.max(-1, Math.min(1, (dirTirX * (vecCibleX / distanceContact)) + (dirTirY * (vecCibleY / distanceContact))));
 				const angleCoupeDegres = (Math.acos(cosAngleCoupe) * 180 / Math.PI).toFixed(1);
 
@@ -2228,40 +2127,56 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						texteBadgeImpact = `${pctBrut}%${fraction} (${coteStr}) · ${angleCoupeDegres}°`;
 					}
 				}
-
 			}
-
-			ctx.save();
-			
-			// 1. Couloir large représentant le diamètre exact de la bille blanche (24px)
-			ctx.beginPath();
-			ctx.lineCap = "round";
-			ctx.lineWidth = rayon * 2; // 24px (largeur réelle de la bille)
-			ctx.strokeStyle = estCoupImpossible 
-				? "rgba(231, 76, 60, 0.14)" 
-				: "rgba(255, 255, 255, 0.14)";
-			ctx.moveTo(blancheCentre.x, blancheCentre.y);
-			ctx.lineTo(ghostX, ghostY);
-			ctx.stroke();
-
-						// 2. Ligne centrale de visée (optionnelle, aide à garder l'axe précis)
-			ctx.beginPath();
-			ctx.setLineDash([4, 4]);
-			ctx.lineWidth = 1.5;
-			ctx.strokeStyle = estCoupImpossible 
-				? "rgba(231, 76, 60, 0.7)" 
-				: "rgba(255, 255, 255, 0.65)";
-			ctx.moveTo(blancheCentre.x, blancheCentre.y);
-			ctx.lineTo(ghostX, ghostY);
-			ctx.stroke();
-
-			ctx.restore();
-
-			
-
-			ctx.restore();
-
 		}
+	}
+
+	// --- TRACÉ DU COULOIR DE LA BILLE BLANCHE (Affiché même si le rebond manque la bille !) ---
+	if (blancheCentre && (cibleCentre || pointRebondBande)) {
+		ctx.save();
+
+		// 1. Couloir large représentant le diamètre exact de la bille blanche (24px)
+		ctx.beginPath();
+		ctx.lineCap = "round";
+		ctx.lineJoin = "round";
+		ctx.lineWidth = rayon * 2;
+		ctx.strokeStyle = estCoupImpossible
+			? "rgba(231, 76, 60, 0.14)"
+			: (!cibleCentre && pointRebondBande ? "rgba(241, 196, 15, 0.14)" : "rgba(255, 255, 255, 0.14)");
+		ctx.moveTo(blancheCentre.x, blancheCentre.y);
+		if (pointRebondBande) ctx.lineTo(pointRebondBande.x, pointRebondBande.y);
+		ctx.lineTo(ghostX, ghostY);
+		ctx.stroke();
+
+		// 2. Ligne centrale de visée en pointillés
+		ctx.beginPath();
+		ctx.setLineDash([4, 4]);
+		ctx.lineWidth = 1.5;
+		ctx.strokeStyle = estCoupImpossible
+			? "rgba(231, 76, 60, 0.7)"
+			: (!cibleCentre && pointRebondBande ? "rgba(241, 196, 15, 0.75)" : "rgba(255, 255, 255, 0.65)");
+		ctx.moveTo(blancheCentre.x, blancheCentre.y);
+		if (pointRebondBande) ctx.lineTo(pointRebondBande.x, pointRebondBande.y);
+		ctx.lineTo(ghostX, ghostY);
+		ctx.stroke();
+
+		// 3. Poignée interactive du point de rebond sur la bande
+		if (pointRebondBande) {
+			ctx.setLineDash([]);
+			ctx.beginPath();
+			ctx.arc(pointRebondBande.x, pointRebondBande.y, 7, 0, 2 * Math.PI);
+			ctx.fillStyle = "#38bdf8";
+			ctx.fill();
+			ctx.lineWidth = 2;
+			ctx.strokeStyle = "#ffffff";
+			ctx.stroke();
+		}
+
+		ctx.restore();
+	}
+
+	if (cibleCentre) {
+		const angleImpact = Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX);
 
 				// B. Trajectoire projetée de la bille objet (Rebonds, collisions billes, poches + dégradé avec flèche)
 		// Récupération de la force active (panneau Effet sur le tapis ou réglage en cours)
@@ -2507,7 +2422,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		let angleTangenteNaturelle = angleDeviation;
 
 		if (blancheCentre && afficherDeviation) {
-			const angleArrivee = Math.atan2(ghostY - blancheCentre.y, ghostX - blancheCentre.x);
+			const angleArrivee = Math.atan2(ghostY - pointDepartTir.y, ghostX - pointDepartTir.x);
+
 			const diff = Math.sin(angleArrivee - angleImpact);
 			const sensRotation = diff >= 0 ? 1 : -1;
 			const estPlein = (Math.cos(angleArrivee - angleImpact) > 0 && Math.abs(diff) <= seuilPleinRadian);
@@ -3749,12 +3665,14 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				return;
 			}
 			
-		if (dessin.estGhostBall) {
-			if (dessin.points && dessin.points.length > 0) {
-				dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
-		}
-		return;
-	}
+							if (dessin.estGhostBall) {
+				if (dessin.points && dessin.points.length > 0) {
+					dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
+				}
+				return;
+			}
+
+
 
 
 			if (dessin.estPointContact) {
@@ -4061,7 +3979,9 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 
 					// Vérifie que l'angle de coupe n'est pas impossible (> 90°)
 					if ((vecCibleX * dirTirX + vecCibleY * dirTirY) >= -0.5) {
-						infosBaguette = { bx: blanchePos.x, by: blanchePos.y, gx, gy };
+						const cibleQueue = ghostCible.pointRebond || { x: gx, y: gy };
+						infosBaguette = { bx: blanchePos.x, by: blanchePos.y, gx: cibleQueue.x, gy: cibleQueue.y };
+
 					}
 				}
 			}
