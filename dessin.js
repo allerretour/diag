@@ -554,12 +554,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 if (jaugeActive) {
 	const jaugeCentreX = cadreX + 122;
-	if (Math.abs(coords.x - jaugeCentreX) <= 18 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
+	// Élargi à 28px pour faciliter la prise au doigt sur iPad
+	if (Math.abs(coords.x - jaugeCentreX) <= 28 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
+		if (e.cancelable) e.preventDefault();
+		e.stopPropagation();
+
 		formeTrouvee._modeEditionLigne = 'scrub-force';
 		isDraggingForme = true;
 
 		const basJaugeY = billeY + rayonBille;
-		if (coords.y > basJaugeY + 4) {
+		if (coords.y > basJaugeY + 6) {
 			formeTrouvee.force = 0; // Clic en bas = désactive la jauge (0%)
 		} else {
 			const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
@@ -577,24 +581,8 @@ if (jaugeActive) {
 		window.redessinerToutesLesLignes();
 		return;
 	}
-} else {
-	if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 110 && Math.abs(coords.y - billeY) <= rayonBille + 12) {
-		formeTrouvee._modeEditionLigne = 'scrub-force';
-		isDraggingForme = true;
-
-		formeTrouvee.force = 1;
-		window.niveauForceCourant = 1;
-		window.formeTactiqueSelectionnee = formeTrouvee;
-		if (window.billeSelectionneeCourante) {
-			window.billeSelectionneeCourante.style.outline = 'none';
-			window.billeSelectionneeCourante = null;
-			if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-		}
-		if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-		window.redessinerToutesLesLignes();
-		return;
-	}
 }
+
 
 
 
