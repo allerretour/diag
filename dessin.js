@@ -898,56 +898,62 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		if (formeTrouvee) {
 			if (e.cancelable) e.preventDefault();
 
-			// --- GESTION EXCLUSIVE DU PANNEAU EFFET BLANCHE ---
-			if (formeTrouvee.estEffetBlanche && Array.isArray(formeTrouvee.points) && formeTrouvee.points.length > 0) {
-				const centreForme = formeTrouvee.points.at(0);
+			// --- DÉTECTION CLIC PANNEAU EFFET BLANCHE ---
+			if (formeTrouvee.estEffetBlanche && formeTrouvee.points && formeTrouvee.points.length > 0) {
+				const centreForme = formeTrouvee.points[0];
 				const jaugeActive = (formeTrouvee.force || 0) > 0;
-				const largeurCadre = jaugeActive ? 150 : 110;
-				const hauteurCadre = 125;
-				const cadreX = centreForme.x - (largeurCadre / 2);
-				const cadreY = centreForme.y - (hauteurCadre / 2);
+				const demiLargeur = (jaugeActive ? 150 : 110) / 2;
+				const cadreX = centreForme.x - demiLargeur;
 				const billeX = jaugeActive ? (cadreX + 48) : centreForme.x;
 				const billeY = centreForme.y;
 				const rayonBille = 36;
 
-				window.formeTactiqueSelectionnee = formeTrouvee;
-				if (window.billeSelectionneeCourante) {
-					window.billeSelectionneeCourante.style.outline = 'none';
-					window.billeSelectionneeCourante = null;
-					if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-				}
+				if (jaugeActive) {
+					const jaugeCentreX = cadreX + 122;
+					if (Math.abs(coords.x - jaugeCentreX) <= 28 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
+						e.stopPropagation();
+						formeTrouvee._modeEditionLigne = 'scrub-force';
+						isDraggingForme = true;
 
-				// A. ZONE TITRE EN HAUT : Seule zone permettant de déplacer le panneau
-				if (coords.y >= cadreY - 8 && coords.y <= billeY - rayonBille + 4) {
-					formeTrouvee._modeEditionLigne = null;
-					isDraggingForme = true;
-					dragOffsetFormeX = coords.x - centreForme.x;
-					dragOffsetFormeY = coords.y - centreForme.y;
-					window.redessinerToutesLesLignes();
-					return;
-				}
+						const basJaugeY = billeY + rayonBille;
+						if (coords.y > basJaugeY + 6) {
+							formeTrouvee.force = 0;
+						} else {
+							const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
+							formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+						}
 
-				// B. ZONE JAUGE À DROITE : Glissement de la force
-				if (coords.x >= billeX + rayonBille - 4) {
-					e.stopPropagation();
-					formeTrouvee._modeEditionLigne = 'scrub-force';
-					isDraggingForme = true;
-
-					const basJaugeY = billeY + rayonBille;
-					if (jaugeActive && coords.y > basJaugeY + 6) {
-						formeTrouvee.force = 0;
-					} else {
-						const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-						formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+						window.niveauForceCourant = formeTrouvee.force;
+						window.formeTactiqueSelectionnee = formeTrouvee;
+						if (window.billeSelectionneeCourante) {
+							window.billeSelectionneeCourante.style.outline = 'none';
+							window.billeSelectionneeCourante = null;
+							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						}
+						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+						window.redessinerToutesLesLignes();
+						return;
 					}
+				} else {
+					if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 125 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
+						e.stopPropagation();
+						formeTrouvee._modeEditionLigne = 'scrub-force';
+						isDraggingForme = true;
 
-					window.niveauForceCourant = formeTrouvee.force;
-					if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-					window.redessinerToutesLesLignes();
-					return;
+						formeTrouvee.force = 1;
+						window.niveauForceCourant = 1;
+						window.formeTactiqueSelectionnee = formeTrouvee;
+						if (window.billeSelectionneeCourante) {
+							window.billeSelectionneeCourante.style.outline = 'none';
+							window.billeSelectionneeCourante = null;
+							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						}
+						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+						window.redessinerToutesLesLignes();
+						return;
+					}
 				}
 
-				// C. ZONE BILLE BLANCHE : Sélection des 9 points d'effet
 				const d = 24;
 				const diag = d * Math.cos(Math.PI / 4);
 				const offsets = [
@@ -959,18 +965,19 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				for (let i = 0; i < offsets.length; i++) {
 					const px = billeX + offsets[i].dx;
 					const py = billeY + offsets[i].dy;
-					if (Math.hypot(coords.x - px, coords.y - py) <= 14) {
+					if (Math.hypot(coords.x - px, coords.y - py) <= 13) {
 						formeTrouvee.pointEffet = i;
 						window.indexPointEffetCourant = i;
+						window.formeTactiqueSelectionnee = formeTrouvee;
+						if (window.billeSelectionneeCourante) {
+							window.billeSelectionneeCourante.style.outline = 'none';
+							window.billeSelectionneeCourante = null;
+							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						}
 						window.redessinerToutesLesLignes();
 						return;
 					}
 				}
-
-				// Tout autre toucher sur le panneau Effet sélectionne le panneau SANS le déplacer
-				isDraggingForme = false;
-				window.redessinerToutesLesLignes();
-				return;
 			}
 
 			window.formeTactiqueSelectionnee = formeTrouvee;
@@ -983,8 +990,8 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			}
 
 			if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
-				const p1 = formeTrouvee.points.at(0);
-				const p2 = formeTrouvee.points.at(-1);
+				const p1 = formeTrouvee.points[0];
+				const p2 = formeTrouvee.points[formeTrouvee.points.length - 1];
 				formeTrouvee._dragOrigin = {
 					clicX: coords.x,
 					clicY: coords.y,
@@ -1001,12 +1008,12 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				const lActuelle = formeTrouvee._largeurActuelle || 165;
 				const hActuelle = formeTrouvee._hauteurActuelle || 46;
 				formeTrouvee._resizeOrigin = {
-					topLeftX: formeTrouvee.points.at(0).x - (lActuelle / 2),
-					topLeftY: formeTrouvee.points.at(0).y - (hActuelle / 2)
+					topLeftX: formeTrouvee.points[0].x - (lActuelle / 2),
+					topLeftY: formeTrouvee.points[0].y - (hActuelle / 2)
 				};
 			} else {
-				dragOffsetFormeX = coords.x - formeTrouvee.points.at(0).x;
-				dragOffsetFormeY = coords.y - formeTrouvee.points.at(0).y;
+				dragOffsetFormeX = coords.x - formeTrouvee.points[0].x;
+				dragOffsetFormeY = coords.y - formeTrouvee.points[0].y;
 			}
 
 			window.redessinerToutesLesLignes();
@@ -1015,6 +1022,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			window.redessinerToutesLesLignes();
 		}
 	}
+
 	// 2. MOUVEMENT DE LA FORME OU LIGNE
 	function gererMouvementDeplacementForme(e) {
 		if (!isDraggingForme || !window.formeTactiqueSelectionnee) return;
@@ -1024,7 +1032,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 		if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
 			const f = window.formeTactiqueSelectionnee;
-			const billeY = f.points.at(0).y;
+			const billeY = f.points[0].y;
 			const rayonBille = 36;
 			const basJaugeY = billeY + rayonBille;
 
@@ -1054,10 +1062,10 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 					{ taillePolice: f.taillePolice, alignement: f.alignement, transparent: f.transparent, gras: f.gras }
 				);
 
-				f.points.splice(0, 1, {
+				f.points[0] = {
 					x: Math.round(orig.topLeftX + (dimsReelles.largeur / 2)),
 					y: Math.round(orig.topLeftY + (dimsReelles.hauteur / 2))
-				});
+				};
 			}
 
 			window.redessinerToutesLesLignes();
@@ -1087,25 +1095,25 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 
 			if (mode === 'end-freehand') {
 				if (f.points.length > 2) {
-					const avantDernier = f.points.at(-2);
-					const dernier = f.points.at(-1);
+					const avantDernier = f.points[f.points.length - 2];
+					const dernier = f.points[f.points.length - 1];
 					if (Math.hypot(ptClampe.x - avantDernier.x, ptClampe.y - avantDernier.y) < Math.hypot(dernier.x - avantDernier.x, dernier.y - avantDernier.y) * 0.6) {
 						f.points.pop();
 					}
 				}
-				const dernier = f.points.at(-1);
+				const dernier = f.points[f.points.length - 1];
 				if (Math.hypot(ptClampe.x - dernier.x, ptClampe.y - dernier.y) >= 5) {
 					f.points.push(ptClampe);
 				}
 			} else if (mode === 'start-freehand') {
 				if (f.points.length > 2) {
-					const deuxieme = f.points.at(1);
-					const premier = f.points.at(0);
+					const deuxieme = f.points[1];
+					const premier = f.points[0];
 					if (Math.hypot(ptClampe.x - deuxieme.x, ptClampe.y - deuxieme.y) < Math.hypot(premier.x - deuxieme.x, premier.y - deuxieme.y) * 0.6) {
 						f.points.shift();
 					}
 				}
-				const premier = f.points.at(0);
+				const premier = f.points[0];
 				if (Math.hypot(ptClampe.x - premier.x, ptClampe.y - premier.y) >= 5) {
 					f.points.unshift(ptClampe);
 				}
@@ -1148,7 +1156,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		let newY = coords.y - dragOffsetFormeY;
 
 		if (window.formeTactiqueSelectionnee.estPostIt) {
-			window.formeTactiqueSelectionnee.points.splice(0, 1, { x: newX, y: newY });
+			window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
 			window.redessinerToutesLesLignes();
 			return;
 		}
@@ -1165,7 +1173,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				? dessinerBilleFantome(coords.x, coords.y, f.couleur, f, 'verrouillerCible')
 				: dessinerBilleFantome(coords.x, coords.y, f.couleur);
 
-			f.points.splice(0, 1, { x: resultatGhost.x, y: resultatGhost.y });
+			f.points = [{ x: resultatGhost.x, y: resultatGhost.y }];
 			f.cibleCentre = resultatGhost.cibleCentre;
 			f.blancheCentre = resultatGhost.blancheCentre;
 			f.couleurCible = resultatGhost.couleurCible;
@@ -1178,7 +1186,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				);
 				if (!panneauImpact) {
 					const panneaux = window.dessinsSauvegardes.filter(d => d.estPointContact);
-					if (panneaux.length > 0) panneauImpact = panneaux.at(-1);
+					if (panneaux.length > 0) panneauImpact = panneaux[panneaux.length - 1];
 				}
 				if (panneauImpact) {
 					panneauImpact.pourcentage = resultatGhost.pctImpact;
@@ -1199,7 +1207,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			newY = snap.y + 12;
 		}
 
-		window.formeTactiqueSelectionnee.points.splice(0, 1, { x: newX, y: newY });
+		window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
 		window.redessinerToutesLesLignes();
 	}
 
@@ -1216,12 +1224,12 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				const mode = f._modeEditionLigne;
 
 				if (mode === 'end-freehand' && f.points.length > 0) {
-					const dernier = f.points.at(-1);
-					f.points.splice(-1, 1, calculerAimantationExtremiteLigne(dernier.x, dernier.y));
+					const dernier = f.points[f.points.length - 1];
+					f.points[f.points.length - 1] = calculerAimantationExtremiteLigne(dernier.x, dernier.y);
 					window.redessinerToutesLesLignes();
 				} else if (mode === 'start-freehand' && f.points.length > 0) {
-					const premier = f.points.at(0);
-					f.points.splice(0, 1, calculerAimantationExtremiteLigne(premier.x, premier.y));
+					const premier = f.points[0];
+					f.points[0] = calculerAimantationExtremiteLigne(premier.x, premier.y);
 					window.redessinerToutesLesLignes();
 				}
 
@@ -1251,7 +1259,6 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 			}
 		}
 	}
-
 
 	// Attachement des écouteurs hybrides sur la table
 	table.addEventListener('mousedown', gererDebutDeplacementForme);
