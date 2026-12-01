@@ -427,7 +427,7 @@ function majBarreReglageGhost() {
 	let barre = document.getElementById('ghost-angle-tuner');
 	const f = window.formeTactiqueSelectionnee;
 
-	if (!f || !f.estGhostBall || !f.cibleCentre || window.isViewMode) {
+	if (!f || !f.estGhostBall || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode) {
 		if (barre) barre.style.display = 'none';
 		return;
 	}
@@ -1647,83 +1647,6 @@ function dessinerPostIt(x, y, texte, couleurFond = "#fef08a", largeurCustom = nu
 
 
 
-function dessinerQueueBillard(blancheX, blancheY, cibleX, cibleY, decalageLateralPx = 0) {
-	// L'angle va de la cible (Ghost) vers la bille blanche pour pointer vers l'arrière
-	const angleArriere = Math.atan2(blancheY - cibleY, blancheX - cibleX);
-	const rayonBille = 12;
-
-	ctx.save();
-	ctx.translate(blancheX, blancheY);
-	ctx.rotate(angleArriere);
-	// Décalage latéral optionnel (ex: effet gauche/droite)
-	ctx.translate(0, decalageLateralPx);
-
-	// Distance entre le centre de la bille et le bout du procédé (légèrement décollé de 3px)
-	const departProcede = rayonBille + 3;
-	const longProcede = 5;
-	const longVirole = 14;
-	const longFut = 135;
-
-	// 1. Ombre portée douce sur le tapis
-	ctx.save();
-	ctx.beginPath();
-	ctx.moveTo(departProcede, 4);
-	ctx.lineTo(departProcede + longProcede + longVirole + longFut, 8);
-	ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
-	ctx.lineWidth = 7;
-	ctx.lineCap = "round";
-	ctx.stroke();
-	ctx.restore();
-
-	// 2. Procédé (embout en cuir bleu bombé)
-	ctx.beginPath();
-	ctx.arc(departProcede + 3, 0, 3.2, Math.PI * 0.5, Math.PI * 1.5);
-	ctx.lineTo(departProcede + longProcede, -3.2);
-	ctx.lineTo(departProcede + longProcede, 3.2);
-	ctx.closePath();
-	ctx.fillStyle = "#2980b9";
-	ctx.fill();
-
-	// 3. Virole (bague blanche ivoire)
-	const debutVirole = departProcede + longProcede;
-	ctx.beginPath();
-	ctx.moveTo(debutVirole, -3.2);
-	ctx.lineTo(debutVirole + longVirole, -3.5);
-	ctx.lineTo(debutVirole + longVirole, 3.5);
-	ctx.lineTo(debutVirole, 3.2);
-	ctx.closePath();
-	const gradVirole = ctx.createLinearGradient(0, -3.5, 0, 3.5);
-	gradVirole.addColorStop(0, "#e2e8f0");
-	gradVirole.addColorStop(0.4, "#ffffff");
-	gradVirole.addColorStop(1, "#cbd5e1");
-	ctx.fillStyle = gradVirole;
-	ctx.fill();
-
-	// 4. Fût en bois d'érable (dégradé cylindrique + dégradé de transparence au bout)
-	const debutFut = debutVirole + longVirole;
-	const finFut = debutFut + longFut;
-	ctx.beginPath();
-	ctx.moveTo(debutFut, -3.5);
-	ctx.lineTo(finFut, -5.5);
-	ctx.lineTo(finFut, 5.5);
-	ctx.lineTo(debutFut, 3.5);
-	ctx.closePath();
-
-	const gradBois = ctx.createLinearGradient(0, -5, 0, 5);
-	gradBois.addColorStop(0, "#b07d4f");
-	gradBois.addColorStop(0.35, "#e6be8a");
-	gradBois.addColorStop(0.7, "#c68e59");
-	gradBois.addColorStop(1, "#7c4d25");
-	ctx.fillStyle = gradBois;
-	ctx.fill();
-
-	// Légère bordure fine pour détacher la queue du tapis
-	ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
-	ctx.lineWidth = 0.8;
-	ctx.stroke();
-
-	ctx.restore();
-}
 
 
 
@@ -3971,7 +3894,7 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 
 			ctx.restore();
 		}
-				// === DESSIN DE LA BAGUETTE AU PREMIER PLAN DU CANVAS (JUSTE SOUS LES BILLES) ===
+		// === DESSIN DE LA BAGUETTE AU-DESSUS DES BILLES (ÉLÉMENT HTML Z-INDEX 20) ===
 		let infosBaguette = null;
 
 		// 1. Si un Ghost est en train d'être placé (aperçu en direct sous le doigt/curseur)
@@ -3993,7 +3916,7 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 				? window.formeTactiqueSelectionnee
 				: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
 
-			if (ghostCible && ghostCible.cibleCentre && ghostCible.points && ghostCible.points.length > 0) {
+			if (ghostCible && (ghostCible.cibleCentre || ghostCible.pointRebond) && ghostCible.points && ghostCible.points.length > 0) {
 				let blanchePos = ghostCible.blancheCentre;
 				if (Array.isArray(activeBalls)) {
 					const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
@@ -4010,25 +3933,101 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 					const gy = ghostCible.points[0].y;
 					const dirTirX = gx - blanchePos.x;
 					const dirTirY = gy - blanchePos.y;
-					const vecCibleX = ghostCible.cibleCentre.x - gx;
-					const vecCibleY = ghostCible.cibleCentre.y - gy;
 
-					// Vérifie que l'angle de coupe n'est pas impossible (> 90°)
-					if ((vecCibleX * dirTirX + vecCibleY * dirTirY) >= -0.5) {
+					// Sécurité si cibleCentre est null (ex: rebond 1 bande qui manque la bille)
+					let coupValide = true;
+					if (ghostCible.cibleCentre) {
+						const vecCibleX = ghostCible.cibleCentre.x - gx;
+						const vecCibleY = ghostCible.cibleCentre.y - gy;
+						coupValide = (vecCibleX * dirTirX + vecCibleY * dirTirY) >= -0.5;
+					}
+
+					if (coupValide) {
 						const cibleQueue = ghostCible.pointRebond || { x: gx, y: gy };
 						infosBaguette = { bx: blanchePos.x, by: blanchePos.y, gx: cibleQueue.x, gy: cibleQueue.y };
-
 					}
 				}
 			}
 		}
 
-		// Rendu final de la baguette par-dessus tous les tracés, zones, panneaux et post-its
-		if (infosBaguette) {
-			dessinerQueueBillard(infosBaguette.bx, infosBaguette.by, infosBaguette.gx, infosBaguette.gy);
+				// Rendu final de la baguette réaliste au-dessus des billes (z-index: 20)
+		let cueEl = document.getElementById('pool-cue-stick');
+		if (!cueEl && table) {
+			cueEl = document.createElement('div');
+			cueEl.id = 'pool-cue-stick';
+			cueEl.style.cssText = `
+				position: absolute;
+				height: 11px;
+				width: 145px;
+				transform-origin: 0 50%;
+				pointer-events: none;
+				z-index: 20;
+				filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.55));
+			`;
+			cueEl.innerHTML = `
+				<div style="
+					width: 100%;
+					height: 100%;
+					clip-path: polygon(0 28%, 100% 7%, 100% 93%, 0 72%);
+					border-radius: 8px 2px 2px 8px;
+					background:
+						linear-gradient(180deg,
+							rgba(0,0,0,0.45) 0%,
+							rgba(255,255,255,0.42) 32%,
+							rgba(255,255,255,0.05) 55%,
+							rgba(0,0,0,0.58) 100%),
+						linear-gradient(90deg,
+							#1d4ed8 0px, #2563eb 5px,
+							#0f172a 5px, #0f172a 6px,
+							#f8fafc 6px, #e2e8f0 16px,
+							#94a3b8 16px, #94a3b8 17px,
+							#f3d5a5 17px, #d9a05b 78px,
+							#cbd5e1 78px, #64748b 82px,
+							#5c2d16 82px, #2b1208 138px,
+							#111827 138px, #000000 145px);
+				"></div>
+			`;
+			table.appendChild(cueEl);
 		}
 
+		if (cueEl) {
+			if (infosBaguette) {
+				const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
+				const angleDeg = angleRad * (180 / Math.PI);
+
+				cueEl.style.left = `${infosBaguette.bx}px`;
+				cueEl.style.top = `${infosBaguette.by - 5.5}px`;
+				cueEl.style.transform = `rotate(${angleDeg}deg) translateX(15px)`;
+				cueEl.style.display = 'block';
+
+				// Troncature au bord extérieur du cadre en bois (#table-frame : 860x460, padding 30px)
+				const frameMinX = -30, frameMaxX = 830;
+				const frameMinY = -30, frameMaxY = 430;
+				const cos = Math.cos(angleRad);
+				const sin = Math.sin(angleRad);
+				let distMaxCentre = 160; // 15px (décalage) + 145px (longueur baguette)
+
+				if (cos > 0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMaxX - infosBaguette.bx) / cos);
+				else if (cos < -0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMinX - infosBaguette.bx) / cos);
+
+				if (sin > 0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMaxY - infosBaguette.by) / sin);
+				else if (sin < -0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMinY - infosBaguette.by) / sin);
+
+				const longueurVisible = Math.max(0, distMaxCentre - 15);
+				const coupeDroite = Math.max(0, 145 - longueurVisible);
+
+				cueEl.style.clipPath = coupeDroite > 0
+					? `inset(-10px ${coupeDroite.toFixed(1)}px -10px -10px)`
+					: 'none';
+			} else {
+				cueEl.style.display = 'none';
+			}
+		}
+
+
+
 		if (typeof majBarreReglageGhost === "function") majBarreReglageGhost();
+
 
 
 		const modeDashed = dashedCheck ? dashedCheck.checked : false;
