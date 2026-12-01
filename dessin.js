@@ -3981,28 +3981,61 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 				filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.55));
 			`;
 			cueEl.innerHTML = `
-				<div style="
-					width: 100%;
-					height: 100%;
-					clip-path: polygon(0 28%, 100% 7%, 100% 93%, 0 72%);
-					border-radius: 8px 2px 2px 8px;
-					background:
-						linear-gradient(180deg,
-							rgba(0,0,0,0.45) 0%,
-							rgba(255,255,255,0.42) 32%,
-							rgba(255,255,255,0.05) 55%,
-							rgba(0,0,0,0.58) 100%),
-						linear-gradient(90deg,
-							#1d4ed8 0px, #2563eb 5px,
-							#0f172a 5px, #0f172a 6px,
-							#f8fafc 6px, #e2e8f0 16px,
-							#94a3b8 16px, #94a3b8 17px,
-							#f3d5a5 17px, #d9a05b 78px,
-							#cbd5e1 78px, #64748b 82px,
-							#5c2d16 82px, #2b1208 138px,
-							#111827 138px, #000000 145px);
-				"></div>
-			`;
+	<div style="
+		width: 100%;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		position: relative;
+	">
+		<!-- 1. Procédé (Tip) discret, fin et légèrement craie -->
+		<div style="
+			width: 2px;
+			height: 4px;
+			border-radius: 50% 0 0 50%;
+			background: radial-gradient(circle at 35% 35%, #64748b 0%, #2563eb 55%, #172554 100%);
+			box-shadow: inset 0 -0.8px 1px rgba(0,0,0,0.7);
+			flex-shrink: 0;
+		"></div>
+
+		<!-- 2. Corps conique (Pastille noire + Virole + Flèche érable + Joint + Fût + Grip + Talon) -->
+		<div style="
+			flex: 1;
+			height: 100%;
+			clip-path: polygon(0 28%, 100% 7%, 100% 93%, 0 72%);
+			border-radius: 0 3px 3px 0;
+			background:
+				/* Reflet cylindrique 3D sur toute la longueur */
+				linear-gradient(180deg,
+					rgba(0,0,0,0.5) 0%,
+					rgba(255,255,255,0.45) 28%,
+					rgba(255,255,255,0.08) 52%,
+					rgba(0,0,0,0.62) 100%),
+				/* Micro-texture du grip en lin irlandais (88px à 128px) */
+				repeating-linear-gradient(90deg,
+					transparent 0px, transparent 88px,
+					rgba(0,0,0,0.22) 88px, rgba(0,0,0,0.22) 89px,
+					transparent 89px, transparent 90px),
+				/* Matériaux de la queue */
+				linear-gradient(90deg,
+					#090d16 0px, #090d16 1px,        /* Pastille fibre noire sous le procédé */
+					#ffffff 1px, #e2e8f0 11px,       /* Virole blanche */
+					#94a3b8 11px, #94a3b8 11.8px,    /* Bague de jonction virole */
+					#f6dec0 11.8px, #d89b56 72px,    /* Flèche en érable naturel */
+					#1e293b 72px, #1e293b 73.5px,    /* Bague décorative avant joint */
+					#f8fafc 73.5px, #64748b 78px,    /* Joint en acier inoxydable */
+					#1e293b 78px, #1e293b 79.5px,    /* Bague décorative après joint */
+					#6b2d14 79.5px, #3b1708 88px,    /* Avant-bras en palissandre */
+					#1c1917 88px, #0c0a09 128px,     /* Grip en lin noir */
+					#5c2410 128px, #2b1006 136px,    /* Manchon arrière en bois */
+					#f8fafc 136px, #cbd5e1 137.5px,  /* Bague de talon */
+					#18181b 137.5px, #09090b 141.5px /* Talon caoutchouc */
+				);
+		"></div>
+	</div>
+`;
+
+
 			table.appendChild(cueEl);
 		}
 
