@@ -33,7 +33,7 @@ function gererLogiquePalette(btn, e) {
 		} else if (toolSelected === 'carre') {
 			window.tailleCarreCourante = cyclerOption(window.tailleCarreCourante, [95, 135, 180]);
 		} else if (toolSelected === 'effetBlanche') {
-			window.niveauForceCourant = cyclerOption(window.niveauForceCourant, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+			window.niveauForceCourant = cyclerOption(window.niveauForceCourant, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
 			if (window.niveauForceCourant === 0) {
 				const btnSelect = document.querySelector('.tool-btn[data-tool="select"]');
@@ -912,7 +912,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				const debutZoneJaugeX = billeX + rayonBille + 4;
 				const finZoneJaugeX = centreForme.x + demiLargeur + 24;
 
-				if (coords.x >= debutZoneJaugeX && coords.x <= finZoneJaugeX && Math.abs(coords.y - billeY) <= rayonBille + 30) {
+							if (coords.x >= debutZoneJaugeX && coords.x <= finZoneJaugeX && Math.abs(coords.y - billeY) <= rayonBille + 30) {
 					e.stopPropagation();
 
 					formeTrouvee._modeEditionLigne = 'scrub-force';
@@ -920,17 +920,9 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 					dragOffsetFormeX = 0;
 					dragOffsetFormeY = 0;
 
-					if (jaugeActive) {
-						const basJaugeY = billeY + rayonBille;
-						if (coords.y > basJaugeY + 8) {
-							formeTrouvee.force = 0;
-						} else {
-							const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-							formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
-						}
-					} else {
-						formeTrouvee.force = 1;
-					}
+					const basJaugeY = billeY + rayonBille;
+					const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
+					formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
 
 					window.niveauForceCourant = formeTrouvee.force;
 					window.formeTactiqueSelectionnee = formeTrouvee;
@@ -944,6 +936,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 					window.redessinerToutesLesLignes();
 					return;
 				}
+
 
 				const d = 24;
 				const diag = d * Math.cos(Math.PI / 4);
