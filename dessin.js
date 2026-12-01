@@ -870,7 +870,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		window.redessinerToutesLesLignes();
 	}
 	
-	let dernierTouchTimestamp = 0;
+		let dernierTouchTimestamp = 0;
 
 	// 1. DÉBUT DU DÉPLACEMENT D'UNE FORME OU LIGNE (Souris & Tactile)
 	function gererDebutDeplacementForme(e) {
@@ -898,7 +898,7 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 		if (formeTrouvee) {
 			if (e.cancelable) e.preventDefault();
 
-			// --- DÉTECTION CLIC PANNEAU EFFET BLANCHE ---
+			// --- DÉTECTION CLIC / TOUCHER PANNEAU EFFET BLANCHE (OPTIMISÉ IPAD) ---
 			if (formeTrouvee.estEffetBlanche && formeTrouvee.points && formeTrouvee.points.length > 0) {
 				const centreForme = formeTrouvee.points[0];
 				const jaugeActive = (formeTrouvee.force || 0) > 0;
@@ -908,50 +908,41 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 				const billeY = centreForme.y;
 				const rayonBille = 36;
 
-				if (jaugeActive) {
-					const jaugeCentreX = cadreX + 122;
-					if (Math.abs(coords.x - jaugeCentreX) <= 28 && Math.abs(coords.y - billeY) <= rayonBille + 24) {
-						e.stopPropagation();
-						formeTrouvee._modeEditionLigne = 'scrub-force';
-						isDraggingForme = true;
+				// Zone tactile élargie à droite de la bille blanche (couvre toute la colonne de la jauge sur iPad)
+				const debutZoneJaugeX = billeX + rayonBille + 4;
+				const finZoneJaugeX = centreForme.x + demiLargeur + 24;
 
+				if (coords.x >= debutZoneJaugeX && coords.x <= finZoneJaugeX && Math.abs(coords.y - billeY) <= rayonBille + 30) {
+					e.stopPropagation();
+
+					formeTrouvee._modeEditionLigne = 'scrub-force';
+					isDraggingForme = true;
+					dragOffsetFormeX = 0;
+					dragOffsetFormeY = 0;
+
+					if (jaugeActive) {
 						const basJaugeY = billeY + rayonBille;
-						if (coords.y > basJaugeY + 6) {
+						if (coords.y > basJaugeY + 8) {
 							formeTrouvee.force = 0;
 						} else {
 							const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
 							formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
 						}
-
-						window.niveauForceCourant = formeTrouvee.force;
-						window.formeTactiqueSelectionnee = formeTrouvee;
-						if (window.billeSelectionneeCourante) {
-							window.billeSelectionneeCourante.style.outline = 'none';
-							window.billeSelectionneeCourante = null;
-							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-						}
-						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-						window.redessinerToutesLesLignes();
-						return;
-					}
-				} else {
-					if (coords.x >= billeX + rayonBille - 2 && coords.x <= cadreX + 125 && Math.abs(coords.y - billeY) <= rayonBille + 18) {
-						e.stopPropagation();
-						formeTrouvee._modeEditionLigne = 'scrub-force';
-						isDraggingForme = true;
-
+					} else {
 						formeTrouvee.force = 1;
-						window.niveauForceCourant = 1;
-						window.formeTactiqueSelectionnee = formeTrouvee;
-						if (window.billeSelectionneeCourante) {
-							window.billeSelectionneeCourante.style.outline = 'none';
-							window.billeSelectionneeCourante = null;
-							if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-						}
-						if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
-						window.redessinerToutesLesLignes();
-						return;
 					}
+
+					window.niveauForceCourant = formeTrouvee.force;
+					window.formeTactiqueSelectionnee = formeTrouvee;
+
+					if (window.billeSelectionneeCourante) {
+						window.billeSelectionneeCourante.style.outline = 'none';
+						window.billeSelectionneeCourante = null;
+						if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+					}
+					if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
+					window.redessinerToutesLesLignes();
+					return;
 				}
 
 				const d = 24;
@@ -1270,7 +1261,6 @@ if (['start-freehand', 'end-freehand'].includes(window.formeTactiqueSelectionnee
 	document.addEventListener('mouseup', gererFinDeplacementForme);
 	document.addEventListener('touchend', gererFinDeplacementForme);
 	document.addEventListener('touchcancel', gererFinDeplacementForme);
-
 
 
 
