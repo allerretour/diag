@@ -146,6 +146,15 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostPlein:    "100% (Full) · 0.0°",
 	ghostFinesse:  "0% · Thin ({c}) · {a}°",
 	ghostImp:      "Impossible angle (>90°)",
+	
+	// --- NOUVEAU : Panneau d'ajustement d'angle Ghost ---
+	ghostGaucheFort: "⏪ L (-1°)",
+	ghostGaucheFin:  "◀ L (-0.2°)",
+	ghostDroiteFin:  "R (+0.2°) ▶",
+	ghostDroiteFort: "R (+1°) ⏩",
+	ghost1Bande:     "🧱 1 Cushion",
+	ghostDirect:     "🧱 Direct",
+	
 	titles: {
 
 		optExport: "Export JSON",
@@ -313,6 +322,15 @@ msg: {
 	ghostPlein:    "100% (Plein) · 0.0°",
 	ghostFinesse:  "0% · Finesse ({c}) · {a}°",
 	ghostImp:      "Angle impossible (>90°)",
+	
+	// --- NOUVEAU : Panneau d'ajustement d'angle Ghost ---
+	ghostGaucheFort: "⏪ G (-1°)",
+	ghostGaucheFin:  "◀ G (-0.2°)",
+	ghostDroiteFin:  "D (+0.2°) ▶",
+	ghostDroiteFort: "D (+1°) ⏩",
+	ghost1Bande:     "🧱 1 Bande",
+	ghostDirect:     "🧱 Direct",
+	
 	titles: {
 		optExport: "Exporter le JSON",
 		optLien:   "Copier un lien de partage incluant le diagramme",

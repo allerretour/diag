@@ -423,32 +423,34 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 
 
 
-		function majBarreReglageGhost() {
-		let barre = document.getElementById('ghost-angle-tuner');
-		const f = window.formeTactiqueSelectionnee;
+function majBarreReglageGhost() {
+	let barre = document.getElementById('ghost-angle-tuner');
+	const f = window.formeTactiqueSelectionnee;
 
-		if (!f || !f.estGhostBall || !f.cibleCentre || window.isViewMode) {
-			if (barre) barre.style.display = 'none';
-			return;
-		}
+	if (!f || !f.estGhostBall || !f.cibleCentre || window.isViewMode) {
+		if (barre) barre.style.display = 'none';
+		return;
+	}
 
-		if (!barre) {
-			barre = document.createElement('div');
-			barre.id = 'ghost-angle-tuner';
-			barre.style.cssText = `
-				position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
-				background: rgba(11, 15, 23, 0.94); border: 1px solid rgba(255, 255, 255, 0.25);
-				border-radius: 24px; padding: 6px 12px; display: flex; align-items: center; gap: 8px;
-				z-index: 1005; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); touch-action: manipulation;
-			`;
+	const T = window.TRAD_OUTILS || {};
 
-			const pasBoutons = [
-				{ label: '⏪ G (-1°)', delta: -1.0 },
-				{ label: '◀ G (-0.2°)', delta: -0.2 },
-				{ label: '🎯 100%', delta: 0, reset: true },
-				{ label: 'D (+0.2°) ▶', delta: 0.2 },
-				{ label: 'D (+1°) ⏩', delta: 1.0 }
-			];
+	if (!barre) {
+		barre = document.createElement('div');
+		barre.id = 'ghost-angle-tuner';
+		barre.style.cssText = `
+			position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+			background: rgba(11, 15, 23, 0.94); border: 1px solid rgba(255, 255, 255, 0.25);
+			border-radius: 24px; padding: 6px 12px; display: flex; align-items: center; gap: 8px;
+			z-index: 1005; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); touch-action: manipulation;
+		`;
+
+		const pasBoutons = [
+			{ label: T.ghostGaucheFort || '⏪ G (-1°)', delta: -1.0 },
+			{ label: T.ghostGaucheFin  || '◀ G (-0.2°)', delta: -0.2 },
+			{ label: '🎯 100%', delta: 0, reset: true },
+			{ label: T.ghostDroiteFin  || 'D (+0.2°) ▶', delta: 0.2 },
+			{ label: T.ghostDroiteFort || 'D (+1°) ⏩', delta: 1.0 }
+		];
 
 			pasBoutons.forEach(item => {
 				const btn = document.createElement('button');
@@ -509,6 +511,8 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 
 				barre.appendChild(btn);
 			});
+			
+			
 
 			// --- BOUTON BASCULE : DIRECT / 1 BANDE AVANT IMPACT ---
 			const btnBande = document.createElement('button');
@@ -541,17 +545,20 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 				if (e.button === 0) alternerModeBande(e);
 			});
 
-			barre.appendChild(btnBande);
+						barre.appendChild(btnBande);
 			table.appendChild(barre);
 		}
 
 		// Mise à jour dynamique du libellé et de la couleur du bouton Bande
 		const btnBandeEl = document.getElementById('btn-ghost-bande-avant');
 		if (btnBandeEl) {
-			btnBandeEl.innerText = f.modeBandeAvant ? '🧱 1 Bande' : '🧱 Direct';
+			btnBandeEl.innerText = f.modeBandeAvant
+				? (T.ghost1Bande || '🧱 1 Bande')
+				: (T.ghostDirect || '🧱 Direct');
 			btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
 			btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 		}
+
 		// --- POSITIONNEMENT INTELLIGENT (EN HAUT SI LE GHOST EST EN BAS DU TAPIS) ---
 		const ghostY = (f.points && f.points[0]) ? f.points[0].y : 0;
 		const cibleY = f.cibleCentre ? f.cibleCentre.y : ghostY;
@@ -2119,23 +2126,27 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				const cosAngleCoupe = Math.max(-1, Math.min(1, (dirTirX * (vecCibleX / distanceContact)) + (dirTirY * (vecCibleY / distanceContact))));
 				const angleCoupeDegres = (Math.acos(cosAngleCoupe) * 180 / Math.PI).toFixed(1);
 
+								const T = window.TRAD_OUTILS || {};
+
 				if (projLongitudinale < -0.5) {
 					estCoupImpossible = true;
-					texteBadgeImpact = "Angle impossible (>90°)";
+					texteBadgeImpact = T.ghostImp || "Angle impossible (>90°)";
 				} else {
 					const diametre = rayon * 2;
 					const chevauchementPx = Math.max(0, diametre - Math.abs(decalageLateral));
 					const pctBrut = (projLongitudinale <= 0.1) ? 0 : Math.round((chevauchementPx / diametre) * 100);
 
-					const coteStr = decalageLateral > 0 ? "D" : "G";
+					const coteStr = decalageLateral > 0 ? (T.coteD || "D") : (T.coteG || "G");
 					pctCalcule = pctBrut;
 					coteCalcule = decalageLateral > 0 ? -1 : 1;
 
 					if (pctBrut >= 99) {
-						texteBadgeImpact = "100% (Plein) · 0.0°";
+						texteBadgeImpact = T.ghostPlein || "100% (Plein) · 0.0°";
 						pctCalcule = 100;
 					} else if (pctBrut === 0) {
-						texteBadgeImpact = `0% · Finesse (${coteStr}) · ${angleCoupeDegres}°`;
+						texteBadgeImpact = (T.ghostFinesse || "0% · Finesse ({c}) · {a}°")
+							.replace('{c}', coteStr)
+							.replace('{a}', angleCoupeDegres);
 					} else {
 						let fraction = "";
 						if (Math.abs(pctBrut - 75) <= 3) fraction = " · 3/4";
@@ -2145,6 +2156,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						texteBadgeImpact = `${pctBrut}%${fraction} (${coteStr}) · ${angleCoupeDegres}°`;
 					}
 				}
+
 			}
 		}
 	}
