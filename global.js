@@ -46,6 +46,38 @@ window.TRAD_OUTILS = estAnglais ? {
 	plAdd: "+ Add",
 	plZip: "📦 ZIP",
 
+	// --- MODAL GUIDE (EN) ---
+	guideTitre:       "⌨️ Shortcuts & Tips Guide",
+	guideGrpFormes:   "🎨 Tactical Shapes & Simulation",
+	guideG:           "<strong>Ghost Ball</strong>: Calculates hit percentage, cut angle, and trajectories.",
+	guideArrowsGhost: "<strong>Fine-tune Ghost</strong>: Rotates angle by 0.2° (+ <kbd>Shift</kbd>: 1°).",
+	guideT:           "<strong>Aiming Target</strong> (Press <kbd>T</kbd> again to rotate number quadrant).",
+	guideZ:           "<strong>Zone Square</strong> (Press <kbd>Z</kbd> again to cycle sizes: S, M, L).",
+	guide9:           "<strong>Marker X</strong> (Press <kbd>9</kbd> again for 4/6-point Star, Circle, Letters, or Numbers).",
+	guide0:           "<strong>Cue Ball Spin</strong> (Click on the cue ball or drag the speed gauge).",
+	guideP:           "<strong>Contact Point</strong>: Cycles from 100% to 0% (<kbd>Shift</kbd> flips Left / Right).",
+	guideEsc:         "Cancel active tool and hide ghost preview.",
+	guideGrpZones:    "📐 Table Zones (Grid 1 to 8)",
+	guideZones:       "<strong>5-step cycle</strong>: 1. Start (ZD) → 2. Hatched Arrival (ZA) → 3. Hatched (no text) → 4. Solid (no text) → 5. Remove.",
+	guideGrpDessin:   "🖌️ Drawing, Notes & Editing",
+	keyClicDroit:     "Right-Click",
+	keyGlisser:       "Drag",
+	keyDblClic:       "Double-Click",
+	keyClicGauche:    "Left-Click",
+	keyClicDroitListe:"Right-Click (List)",
+	guideClicDroit:   "Quick <strong>Freehand drawing</strong> (even while in Select mode).",
+	guideCtrlDrag:    "Draw a <strong>Straight Line</strong> (hold <kbd>Shift</kbd> as well for an <strong>Arrow</strong>).",
+	guideNoteEdit:    "Edit text or formatting of a <strong>Tactical Note (Post-it)</strong>.",
+	guideEffacer:     "<strong>Erase element</strong> under the cursor.",
+	guideUndo:        "<strong>Undo</strong> last drawing or added element.",
+	guideHide:        "<strong>Hide / Show</strong> all drawings (also works in read-only view mode).",
+	guideGrpBilles:   "🎱 Ball Management",
+	guideSelectBall:  "Select a ball (automatically sets the active marker color).",
+	guideArrowsBall:  "<strong>Micro-move</strong> selected ball (+ <kbd>Shift</kbd>: move by one full grid unit).",
+	guideHideBall:    "<strong>Remove / Restore</strong> a ball (on the table or in the sidebar list).",
+	guideLockBall:    "<strong>Lock 🔒 / Unlock</strong> a ball position (Long press on iPad).",
+
+
 
 	optTitre:       "⚙️ Configuration Options",
 	optLblTitre:    "Configuration title",
@@ -223,6 +255,38 @@ msg: {
 
 	plAdd: "+ Ajouter",
 	plZip: "📦 ZIP",
+
+	// --- MODAL GUIDE (FR) ---
+	guideTitre:       "⌨️ Guide des Raccourcis & Astuces",
+	guideGrpFormes:   "🎨 Formes Tactiques & Simulation",
+	guideG:           "<strong>Bille Fantôme (Ghost)</strong> : Calcule l'impact, l'angle de coupe et les trajectoires.",
+	guideArrowsGhost: "<strong>Réglage fin du Ghost</strong> : Pivote l'angle par pas de 0.2° (+ <kbd>Shift</kbd> : 1°).",
+	guideT:           "<strong>Cible de visée</strong> (Refaire <kbd>T</kbd> pour changer l'orientation des chiffres).",
+	guideZ:           "<strong>Carré de zone</strong> (Refaire <kbd>Z</kbd> pour changer la taille : P, M, G).",
+	guide9:           "<strong>Repère X</strong> (Refaire <kbd>9</kbd> pour Étoile 4/6 branches, Cercle, Lettres ou Chiffres).",
+	guide0:           "<strong>Effets Bille Blanche</strong> (Cliquez sur la bille ou glissez sur la jauge de force).",
+	guideP:           "<strong>Point de contact</strong> : Défile de 100% à 0% (<kbd>Shift</kbd> inverse Gauche / Droite).",
+	guideEsc:         "Annuler l'outil actif et masquer l'aperçu fantôme.",
+	guideGrpZones:    "📐 Zones de Jeu (Grille 1 à 8)",
+	guideZones:       "<strong>Cycle à 5 temps</strong> : 1. Départ (ZD) → 2. Arrivée hachurée (ZA) → 3. Hachurée sans texte → 4. Unie sans texte → 5. Effacer.",
+	guideGrpDessin:   "🖌️ Dessin, Notes & Édition",
+	keyClicDroit:     "Clic Droit",
+	keyGlisser:       "Glisser",
+	keyDblClic:       "Double-Clic",
+	keyClicGauche:    "Clic Gauche",
+	keyClicDroitListe:"Clic Droit (Liste)",
+	guideClicDroit:   "<strong>Dessin libre</strong> rapide (même en mode Sélection).",
+	guideCtrlDrag:    "Trace une <strong>Ligne Droite</strong> (ajoutez <kbd>Shift</kbd> pour une <strong>Flèche</strong>).",
+	guideNoteEdit:    "Modifier le texte ou la mise en forme d'une <strong>Note tactique (Post-it)</strong>.",
+	guideEffacer:     "<strong>Effacer l'élément</strong> situé sous le curseur.",
+	guideUndo:        "<strong>Annuler</strong> le dernier tracé ou élément ajouté.",
+	guideHide:        "<strong>Masquer / Afficher</strong> tous les tracés (actif aussi en mode lecture seule).",
+	guideGrpBilles:   "🎱 Gestion des Billes",
+	guideSelectBall:  "Sélectionner une bille (adapte automatiquement la couleur du marqueur).",
+	guideArrowsBall:  "<strong>Micro-déplacement</strong> de la bille sélectionnée (+ <kbd>Shift</kbd> : pas d'une case entière).",
+	guideHideBall:    "<strong>Retirer / Remettre</strong> une bille (sur le tapis ou dans la liste latérale).",
+	guideLockBall:    "<strong>Verrouiller 🔒 / Déverrouiller</strong> une bille (Appui long sur iPad).",
+
 
 
 	optTitre:       "⚙️ Options de Configuration",
@@ -512,9 +576,10 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll('[data-i18n]').forEach(el => {
 		const key = el.getAttribute('data-i18n');
 		if (T[key]) {
-			el.textContent = T[key];
+			el.innerHTML = T[key]; // Remplacer textContent par innerHTML pour conserver le gras et les touches <kbd>
 		}
 	});
+
 
 	// --- 3. Traduction automatique de toutes les infobulles via [data-i18n-title] ---
 	document.querySelectorAll('[data-i18n-title]').forEach(el => {

@@ -66,55 +66,120 @@
 
 
 	<!-- Structure de la Fenêtre Modale -->
-	<dialog id="modal-guide" class="modal-dialog">
-		<div class="modal-contenu">
-			<div class="modal-header">
-				<h3>⌨ Guide des Raccourcis Clavier</h3>
-				<button id="btn-fermer-guide" class="btn-fermer">&times;</button>
+<dialog id="modal-guide" class="modal-dialog">
+	<div class="modal-contenu shortcuts-help" style="margin: 0; border: none;">
+		<div class="modal-header" style="padding: 12px 16px; border-bottom: 1px solid #334155;">
+			<h3 data-i18n="guideTitre" style="margin: 0; font-size: 16px;">⌨️ Guide des Raccourcis & Astuces</h3>
+			<button id="btn-fermer-guide" class="btn-fermer" style="color: #cbd5e1;">&times;</button>
+		</div>
+
+		<div class="shortcuts-grid">
+			<!-- GROUPE 1 : FORMES TACTIQUES & SIMULATION -->
+			<div class="shortcut-group">
+				<h4 data-i18n="guideGrpFormes">🎨 Formes Tactiques & Simulation</h4>
+				<ul>
+					<li>
+						<kbd>G</kbd>
+						<span data-i18n="guideG"><strong>Bille Fantôme (Ghost)</strong> : Calcule l'impact, l'angle de coupe et les trajectoires.</span>
+					</li>
+					<li>
+						<span><kbd>◀</kbd> <kbd>▶</kbd></span>
+						<span data-i18n="guideArrowsGhost"><strong>Réglage fin du Ghost</strong> : Pivote l'angle par pas de 0.2° (+ <kbd>Shift</kbd> : 1°).</span>
+					</li>
+					<li>
+						<kbd>T</kbd>
+						<span data-i18n="guideT"><strong>Cible de visée</strong> (Refaire <kbd>T</kbd> pour changer l'orientation des chiffres).</span>
+					</li>
+					<li>
+						<kbd>Z</kbd>
+						<span data-i18n="guideZ"><strong>Carré de zone</strong> (Refaire <kbd>Z</kbd> pour changer la taille : P, M, G).</span>
+					</li>
+					<li>
+						<kbd>9</kbd>
+						<span data-i18n="guide9"><strong>Repère X</strong> (Refaire <kbd>9</kbd> pour Étoile 4/6 branches, Cercle, Lettres ou Chiffres).</span>
+					</li>
+					<li>
+						<kbd>0</kbd>
+						<span data-i18n="guide0"><strong>Effets Bille Blanche</strong> (Cliquez sur la bille ou glissez sur la jauge de force).</span>
+					</li>
+					<li>
+						<span><kbd>P</kbd> / <kbd>Shift</kbd></span>
+						<span data-i18n="guideP"><strong>Point de contact</strong> : Défile de 100% à 0% (<kbd>Shift</kbd> inverse Gauche / Droite).</span>
+					</li>
+					<li>
+						<kbd>Échap</kbd>
+						<span data-i18n="guideEsc">Annuler l'outil actif et masquer l'aperçu fantôme.</span>
+					</li>
+				</ul>
 			</div>
-			<div class="modal-body">
-				<div class="shortcut-group">
-					<h4>🎨 Formes Tactiques (Aperçus)</h4>
-					<ul>
-						<li><kbd>T</kbd> <span><b>Cible de visée</b> (Refaire T pour changer de quadrant)</span></li>
-						<li><kbd>Z</kbd> <span><b>Carré de zone</b> (Refaire Z pour changer la taille)</span></li>
-						<li><kbd>9</kbd> <span><b>Repère X</b> (Refaire 9 pour Étoile 4/6 ou Cercle)</span></li>
-						<li><kbd>0</kbd> <span><b>Effets Bille Blanche</b> (Grand réticule & Force)</span></li>
-						<li><kbd>P</kbd> <span><b>Point de contact / Quantité</b> (Défilement de 0% à 100% | Remplacé par "Plein" à 100%)</span></li>
-						<li><kbd>Shift</kbd> <span><b>Inverser le côté de l'impact</b> (Gauche / Droite, lorsque l'outil P est actif)</span></li>
-						<li><kbd>Échap</kbd> <span>Annuler l'outil actif / Masquer l'aperçu</span></li>
-					</ul>
-				</div>
 
-				<div class="shortcut-group">
-					<h4>📐 Zones de Jeu (Grille)</h4>
-					<ul>
-						<li><kbd>1</kbd> à <kbd>8</kbd> <span><b>Activer / Modifier une Zone</b><br>1er clic: Départ (ZD) | 2e clic: Arrivée (ZA) | 3e clic: Effacer</span></li>
-					</ul>
-				</div>
+			<!-- GROUPE 2 : ZONES DE JEU -->
+			<div class="shortcut-group">
+				<h4 data-i18n="guideGrpZones">📐 Zones de Jeu (Grille 1 à 8)</h4>
+				<ul>
+					<li>
+						<span><kbd>1</kbd> à <kbd>8</kbd></span>
+						<span data-i18n="guideZones"><strong>Cycle à 4 états</strong> : 1. Départ (ZD) → 2. Arrivée hachurée (ZA) → 3. Hachurée sans texte → 4. Unie sans texte → 5. Effacer.</span>
+					</li>
+				</ul>
+			</div>
 
-				<div class="shortcut-group">
-					<h4>🖌️ Dessin & Tracés</h4>
-					<ul>
-						<li><kbd>Clic Droit</kbd> <span><b>Dessin libre</b> (Prend la couleur de la bille active)</span></li>
-						<li><kbd>Ctrl</kbd> + <kbd>Glisser</kbd> <span>Force une <b>Ligne Droite</b></span></li>
-						<li><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Glisser</kbd> <span>Ligne Droite avec <b>Flèche</b></span></li>
-						<li><kbd>E</kbd> ou <kbd>Suppr</kbd> <span><b>Effacer l'élément</b> sous le curseur</span></li>
-						<li><kbd>Ctrl + Z</kbd> <span><b>Annuler</b> le dernier dessin</span></li>
-						<li><kbd>H</kbd> <span><b>Masquer / Afficher</b> tous les dessins</span></li>
-					</ul>
-				</div>
+			<!-- GROUPE 3 : DESSIN, NOTES & ÉDITION -->
+			<div class="shortcut-group">
+				<h4 data-i18n="guideGrpDessin">🖌️ Dessin, Notes & Édition</h4>
+				<ul>
+					<li>
+						<kbd data-i18n="keyClicDroit">Clic Droit</kbd>
+						<span data-i18n="guideClicDroit"><strong>Dessin libre</strong> rapide (même en mode Sélection).</span>
+					</li>
+					<li>
+						<span><kbd>Ctrl</kbd> + <kbd data-i18n="keyGlisser">Glisser</kbd></span>
+						<span data-i18n="guideCtrlDrag">Trace une <strong>Ligne Droite</strong> (ajoutez <kbd>Shift</kbd> pour une <strong>Flèche</strong>).</span>
+					</li>
+					<li>
+						<kbd data-i18n="keyDblClic">Double-Clic</kbd>
+						<span data-i18n="guideNoteEdit">Modifier le texte ou la mise en forme d'une <strong>Note tactique (Post-it)</strong>.</span>
+					</li>
+					<li>
+						<span><kbd>E</kbd> ou <kbd>Suppr</kbd></span>
+						<span data-i18n="guideEffacer"><strong>Effacer l'élément</strong> situé sous le curseur.</span>
+					</li>
+					<li>
+						<span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span>
+						<span data-i18n="guideUndo"><strong>Annuler</strong> le dernier tracé ou élément ajouté.</span>
+					</li>
+					<li>
+						<kbd>H</kbd>
+						<span data-i18n="guideHide"><strong>Masquer / Afficher</strong> tous les tracés (actif aussi en mode lecture seule).</span>
+					</li>
+				</ul>
+			</div>
 
-				<div class="shortcut-group">
-					<h4>🔮 Gestion des Billes</h4>
-					<ul>
-						<li><kbd>Clic Gauche</kbd> <span>Sélectionner une bille (Contour blanc)</span></li>
-						<li><kbd>Double-Clic</kbd> <span><b>Masquer / Retirer</b> la bille du tapis</span></li>
-					</ul>
-				</div>
+			<!-- GROUPE 4 : GESTION DES BILLES -->
+			<div class="shortcut-group">
+				<h4 data-i18n="guideGrpBilles">🎱 Gestion des Billes</h4>
+				<ul>
+					<li>
+						<kbd data-i18n="keyClicGauche">Clic Gauche</kbd>
+						<span data-i18n="guideSelectBall">Sélectionner une bille (adapte automatiquement la couleur du marqueur).</span>
+					</li>
+					<li>
+						<span><kbd>▲</kbd> <kbd>▼</kbd> <kbd>◀</kbd> <kbd>▶</kbd></span>
+						<span data-i18n="guideArrowsBall"><strong>Micro-déplacement</strong> de la bille sélectionnée (+ <kbd>Shift</kbd> : pas d'une case entière).</span>
+					</li>
+					<li>
+						<kbd data-i18n="keyDblClic">Double-Clic</kbd>
+						<span data-i18n="guideHideBall"><strong>Retirer / Remettre</strong> une bille (sur le tapis ou dans la liste latérale).</span>
+					</li>
+					<li>
+						<kbd data-i18n="keyClicDroitListe">Clic Droit (Liste)</kbd>
+						<span data-i18n="guideLockBall"><strong>Verrouiller 🔒 / Déverrouiller</strong> une bille (Appui long sur iPad).</span>
+					</li>
+				</ul>
 			</div>
 		</div>
-	</dialog>
+	</div>
+</dialog>
 
 
 	<!-- Palette d'outils de tracé & Formes tactiques complète -->
