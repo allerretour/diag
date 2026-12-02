@@ -55,26 +55,22 @@ if (inputLogoFile && tableLogoOverlay) {
 
 
 // ====================================================================
-// CAPTURE D'ÉCRAN NATIVE DU NAVIGATEUR (SANS CURSEUR + GESTION ERREUR)
+// CAPTURE D'ÉCRAN HYBRIDE : API NATIVE (PC) + HTML-TO-IMAGE (IPAD/MOBILE)
+// Capture la table + liste des billes + notes si visibles à l'écran
 // ====================================================================
 const btnScreenshot = document.getElementById('btn-screenshot-table');
 
 if (btnScreenshot) {
 	btnScreenshot.addEventListener('click', async () => {
-		// 1. Vérification de compatibilité du navigateur (ex: Safari iOS/iPadOS)
-		if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
-			alert(msgI18n('erreurCaptureNonSupportee'));
-			return;
-		}
-
 		const tableFrame = document.getElementById('table-frame');
 		if (!tableFrame) return;
 
-		// 2. Masquer les éléments parasites (contours de sélection, barre Ghost, badge)
+		// 1. Masquer les éléments parasites pendant la capture
 		const elementsAMasquer = [
 			document.getElementById('ghost-angle-tuner'),
 			document.getElementById('ball-drag-live-badge'),
-			document.getElementById('playlist-nav-bar')
+			document.getElementById('playlist-nav-bar'),
+			document.getElementById('btn-toggle-notes')
 		];
 		const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
 		elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
@@ -85,14 +81,115 @@ if (btnScreenshot) {
 		if (billeSelPrecedente) billeSelPrecedente.style.outline = 'none';
 		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
 
+		const titreBrut = (document.getElementById('input-title')?.value || "diagramme_billard")
+			.trim()
+			.replace(/[/\\?%*:|"<>]/g, '-')
+			.substring(0, 80) || "diagramme_billard";
+
+		// Fonction d'exportation (Partage natif iOS sur iPad/iPhone ou téléchargement direct)
+		const exporterBlobPng = async (blob) => {
+			if (!blob) return;
+			const fichier = new File([blob], `${titreBrut}.png`, { type: 'image/png' });
+
+			if (navigator.canShare && navigator.canShare({ files: [fichier] }) && /iPad|iPhone|iPod|Android/i.test(navigator.userAgent)) {
+				try {
+					await navigator.share({ files: [fichier], title: titreBrut });
+					return;
+				} catch (e) {
+					if (e.name === 'AbortError') return;
+				}
+			}
+
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `${titreBrut}.png`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			URL.revokeObjectURL(url);
+		};
+
+		// Détection des blocs actuellement visibles à l'écran
+		const estVisible = (el) => {
+			if (!el) return false;
+			const st = window.getComputedStyle(el);
+			const r = el.getBoundingClientRect();
+			return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+		};
+
+		const blocsVisibles = [tableFrame];
+		const sidebarEl = document.getElementById('balls-sidebar');
+		const notesEl = document.getElementById('tactical-notes-area');
+		if (estVisible(sidebarEl)) blocsVisibles.push(sidebarEl);
+		if (estVisible(notesEl)) blocsVisibles.push(notesEl);
+
 		let stream = null;
 		try {
-			// 3. Appel de l'API avec suppression du curseur (cursor: "never")
+			// ================================================================
+			// CAS 1 : IPAD / IPHONE / SAFARI (html-to-image sans dialogue système)
+			// ================================================================
+			if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+				if (typeof htmlToImage === 'undefined') {
+					alert(msgI18n('erreurCaptureNonSupportee'));
+					return;
+				}
+
+				// Si seule la table est visible, capture directe ultra-rapide
+				if (blocsVisibles.length === 1) {
+					const blob = await htmlToImage.toBlob(tableFrame, { pixelRatio: 2, cacheBust: true });
+					await exporterBlobPng(blob);
+					return;
+				}
+
+				// Si liste billes et/ou notes visibles : assemblage propre dans un conteneur temporaire
+				const conteneurCapture = document.createElement('div');
+				conteneurCapture.style.cssText = `
+					position: fixed; left: -9999px; top: 0;
+					background-color: #1e272e; padding: 16px;
+					display: inline-flex; flex-direction: column; gap: 16px;
+				`;
+
+				const ligneHaut = document.createElement('div');
+				ligneHaut.style.cssText = `display: flex; flex-direction: row; align-items: flex-start; gap: 10px;`;
+
+				// Clonage de la table + copie manuelle des pixels du <canvas>
+				const cloneTable = tableFrame.cloneNode(true);
+				const canvasOrig = document.getElementById('drawing-canvas');
+				const canvasClone = cloneTable.querySelector('#drawing-canvas');
+				if (canvasOrig && canvasClone) {
+					canvasClone.width = canvasOrig.width;
+					canvasClone.height = canvasOrig.height;
+					canvasClone.getContext('2d').drawImage(canvasOrig, 0, 0);
+				}
+				ligneHaut.appendChild(cloneTable);
+
+				if (estVisible(sidebarEl)) {
+					ligneHaut.appendChild(sidebarEl.cloneNode(true));
+				}
+				conteneurCapture.appendChild(ligneHaut);
+
+				if (estVisible(notesEl)) {
+					const cloneNotes = notesEl.cloneNode(true);
+					cloneNotes.style.marginTop = '0';
+					conteneurCapture.appendChild(cloneNotes);
+				}
+
+				document.body.appendChild(conteneurCapture);
+				try {
+					const blob = await htmlToImage.toBlob(conteneurCapture, { pixelRatio: 2, cacheBust: true });
+					await exporterBlobPng(blob);
+				} finally {
+					conteneurCapture.remove();
+				}
+				return;
+			}
+
+			// ================================================================
+			// CAS 2 : ORDINATEUR (Chrome, Edge, Firefox -> API native sans curseur)
+			// ================================================================
 			stream = await navigator.mediaDevices.getDisplayMedia({
-				video: {
-					displaySurface: "browser",
-					cursor: "never"
-				},
+				video: { displaySurface: "browser", cursor: "never" },
 				audio: false,
 				preferCurrentTab: true
 			});
@@ -102,51 +199,48 @@ if (btnScreenshot) {
 			video.muted = true;
 			await video.play();
 
-			// Attente de 2 frames pour garantir que le curseur et les éléments masqués ont disparu
 			await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-			// 4. Recadrage sur #table-frame
-			const rect = tableFrame.getBoundingClientRect();
+			let minLeft = Infinity, minTop = Infinity, maxRight = -Infinity, maxBottom = -Infinity;
+			blocsVisibles.forEach(el => {
+				const r = el.getBoundingClientRect();
+				minLeft = Math.min(minLeft, r.left);
+				minTop = Math.min(minTop, r.top);
+				maxRight = Math.max(maxRight, r.right);
+				maxBottom = Math.max(maxBottom, r.bottom);
+			});
+
+			const marge = 12;
+			const zoneLeft = Math.max(0, minLeft - marge);
+			const zoneTop = Math.max(0, minTop - marge);
+			const zoneRight = Math.min(window.innerWidth, maxRight + marge);
+			const zoneBottom = Math.min(window.innerHeight, maxBottom + marge);
+
 			const scaleX = video.videoWidth / window.innerWidth;
 			const scaleY = video.videoHeight / window.innerHeight;
 
-			const cropX = Math.max(0, Math.round(rect.left * scaleX));
-			const cropY = Math.max(0, Math.round(rect.top * scaleY));
-			const cropW = Math.round(rect.width * scaleX);
-			const cropH = Math.round(rect.height * scaleY);
+			const cropX = Math.round(zoneLeft * scaleX);
+			const cropY = Math.round(zoneTop * scaleY);
+			const cropW = Math.round((zoneRight - zoneLeft) * scaleX);
+			const cropH = Math.round((zoneBottom - zoneTop) * scaleY);
 
 			const exportCanvas = document.createElement('canvas');
 			exportCanvas.width = cropW;
 			exportCanvas.height = cropH;
-			const exportCtx = exportCanvas.getContext('2d');
-			exportCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+			exportCanvas.getContext('2d').drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
 
-			// 5. Téléchargement du fichier PNG
-			const titreBrut = (document.getElementById('input-title')?.value || "diagramme_billard")
-				.trim()
-				.replace(/[/\\?%*:|"<>]/g, '-')
-				.substring(0, 80);
-
-			exportCanvas.toBlob((blob) => {
-				if (!blob) return;
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = `${titreBrut || "diagramme_billard"}.png`;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
-			}, 'image/png');
+			await new Promise(resolve => exportCanvas.toBlob(async (blob) => {
+				await exporterBlobPng(blob);
+				resolve();
+			}, 'image/png'));
 
 		} catch (err) {
-			// Ignore uniquement si l'utilisateur a cliqué sur "Annuler" dans la fenêtre du navigateur
 			if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
 				console.error("Erreur lors de la capture d'écran :", err);
 				alert(msgI18n('erreurCaptureEchec'));
 			}
 		} finally {
-			// 6. Arrêt du flux et restauration de l'interface
+			// Restauration complète de l'interface
 			if (stream) {
 				stream.getTracks().forEach(track => track.stop());
 			}
@@ -162,9 +256,6 @@ if (btnScreenshot) {
 		}
 	});
 }
-
-
-
 
 
 
