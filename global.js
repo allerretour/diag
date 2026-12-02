@@ -211,7 +211,10 @@ msg: {
 	erreurZip:         "Error reading the ZIP archive.",
 	aucunDiagValide:   "No valid diagram (.diag or .zip) found.",
 	promptNomZip:      "ZIP archive name:",
-	promptLienSecours: "Copy this link to share your diagram:"
+	promptLienSecours: "Copy this link to share your diagram:",
+	erreurCaptureNonSupportee: "Screen capture is not supported by this browser (e.g. iPad/Safari). Use Chrome, Edge, or Firefox on a computer.",
+	erreurCaptureEchec:        "Unable to capture the table image."
+
 }
 
 
@@ -387,7 +390,9 @@ msg: {
 	erreurZip:         "Erreur lors de la lecture de l'archive ZIP.",
 	aucunDiagValide:   "Aucun diagramme valide (.diag ou .zip) trouvé.",
 	promptNomZip:      "Nom de l'archive ZIP :",
-	promptLienSecours: "Copiez ce lien pour partager votre diagramme :"
+	promptLienSecours: "Copiez ce lien pour partager votre diagramme :",
+	erreurCaptureNonSupportee: "La capture d'écran n'est pas prise en charge par ce navigateur (ex: iPad/Safari). Utilisez Chrome, Edge ou Firefox sur ordinateur.",
+	erreurCaptureEchec:        "Impossible de capturer l'image de la table."
 }
 
 

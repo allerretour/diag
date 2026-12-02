@@ -54,6 +54,115 @@ if (inputLogoFile && tableLogoOverlay) {
 }
 
 
+// ====================================================================
+// CAPTURE D'ÉCRAN NATIVE DU NAVIGATEUR (SANS CURSEUR + GESTION ERREUR)
+// ====================================================================
+const btnScreenshot = document.getElementById('btn-screenshot-table');
+
+if (btnScreenshot) {
+	btnScreenshot.addEventListener('click', async () => {
+		// 1. Vérification de compatibilité du navigateur (ex: Safari iOS/iPadOS)
+		if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+			alert(msgI18n('erreurCaptureNonSupportee'));
+			return;
+		}
+
+		const tableFrame = document.getElementById('table-frame');
+		if (!tableFrame) return;
+
+		// 2. Masquer les éléments parasites (contours de sélection, barre Ghost, badge)
+		const elementsAMasquer = [
+			document.getElementById('ghost-angle-tuner'),
+			document.getElementById('ball-drag-live-badge'),
+			document.getElementById('playlist-nav-bar')
+		];
+		const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
+		elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
+
+		const formeSelPrecedente = window.formeTactiqueSelectionnee;
+		const billeSelPrecedente = window.billeSelectionneeCourante;
+		window.formeTactiqueSelectionnee = null;
+		if (billeSelPrecedente) billeSelPrecedente.style.outline = 'none';
+		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
+
+		let stream = null;
+		try {
+			// 3. Appel de l'API avec suppression du curseur (cursor: "never")
+			stream = await navigator.mediaDevices.getDisplayMedia({
+				video: {
+					displaySurface: "browser",
+					cursor: "never"
+				},
+				audio: false,
+				preferCurrentTab: true
+			});
+
+			const video = document.createElement('video');
+			video.srcObject = stream;
+			video.muted = true;
+			await video.play();
+
+			// Attente de 2 frames pour garantir que le curseur et les éléments masqués ont disparu
+			await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+			// 4. Recadrage sur #table-frame
+			const rect = tableFrame.getBoundingClientRect();
+			const scaleX = video.videoWidth / window.innerWidth;
+			const scaleY = video.videoHeight / window.innerHeight;
+
+			const cropX = Math.max(0, Math.round(rect.left * scaleX));
+			const cropY = Math.max(0, Math.round(rect.top * scaleY));
+			const cropW = Math.round(rect.width * scaleX);
+			const cropH = Math.round(rect.height * scaleY);
+
+			const exportCanvas = document.createElement('canvas');
+			exportCanvas.width = cropW;
+			exportCanvas.height = cropH;
+			const exportCtx = exportCanvas.getContext('2d');
+			exportCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+			// 5. Téléchargement du fichier PNG
+			const titreBrut = (document.getElementById('input-title')?.value || "diagramme_billard")
+				.trim()
+				.replace(/[/\\?%*:|"<>]/g, '-')
+				.substring(0, 80);
+
+			exportCanvas.toBlob((blob) => {
+				if (!blob) return;
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `${titreBrut || "diagramme_billard"}.png`;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+			}, 'image/png');
+
+		} catch (err) {
+			// Ignore uniquement si l'utilisateur a cliqué sur "Annuler" dans la fenêtre du navigateur
+			if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+				console.error("Erreur lors de la capture d'écran :", err);
+				alert(msgI18n('erreurCaptureEchec'));
+			}
+		} finally {
+			// 6. Arrêt du flux et restauration de l'interface
+			if (stream) {
+				stream.getTracks().forEach(track => track.stop());
+			}
+			elementsAMasquer.forEach((el, i) => {
+				if (el && etatsInitiaux[i] !== null) el.style.display = etatsInitiaux[i];
+			});
+			window.formeTactiqueSelectionnee = formeSelPrecedente;
+			if (billeSelPrecedente) {
+				billeSelPrecedente.style.outline = '2px solid #ffffff';
+				billeSelPrecedente.style.outlineOffset = '2px';
+			}
+			if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
+		}
+	});
+}
+
 
 
 
