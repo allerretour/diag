@@ -5180,7 +5180,7 @@ async function editerPostIt(forme) {
 	// Détection du double-tap tactile sur iPad / iPhone
 	let dernierTapPostIt = 0;
 	table.addEventListener('touchstart', (e) => {
-		if (window.isViewMode || window.outilTraceActif !== "select") return;
+		if (window.isViewMode || window.outilTraceActif !== "select" || isDraggingForme) return;
 		if (e.touches.length > 1) return;
 
 		const coords = obtenirCoordonneesEvenement(e, table);

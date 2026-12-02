@@ -956,7 +956,9 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 
 
 			if (dessin.estCible || dessin.estCarre) tolerance = 55;
-			if (dessin.estPointContact || dessin.estEffetBlanche) tolerance = 60;
+			if (dessin.estPointContact) tolerance = 60;
+			if (dessin.estEffetBlanche) tolerance = 85;
+
 
 			if (estProchePoint(clicX, clicY, pt.x, pt.y, tolerance)) {
 				dessin._modeEditionLigne = null;
