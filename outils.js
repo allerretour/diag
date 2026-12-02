@@ -55,15 +55,17 @@ if (inputLogoFile && tableLogoOverlay) {
 
 
 // ====================================================================
-// CAPTURE D'ÉCRAN NATIVE DU NAVIGATEUR (PC / MAC UNIQUEMENT)
-// Masque automatiquement le bouton sur iOS / iPadOS et navigateurs incompatibles
+// CAPTURE D'ÉCRAN NATIVE DU NAVIGATEUR (PC / MAC HORS SAFARI & MOBILE)
 // ====================================================================
 const btnScreenshot = document.getElementById('btn-screenshot-table');
 
 if (btnScreenshot) {
-	const estIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+	const ua = navigator.userAgent;
+	const estSafari = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(ua);
+	const estMobileOuTablette = /iPad|iPhone|iPod|Android/i.test(ua) ||
 		(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	const apiSupportee = !estIOS && navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function';
+	const apiSupportee = !estSafari && !estMobileOuTablette &&
+		navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function';
 
 	if (!apiSupportee) {
 		btnScreenshot.style.display = 'none';
