@@ -129,7 +129,7 @@ if (btnScreenshot) {
 			// ================================================================
 			// CAS 1 : IPAD / IPHONE / SAFARI (html-to-image sans dialogue système)
 			// ================================================================
-			if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+			if (estIOS || !navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
 				if (typeof htmlToImage === 'undefined') {
 					alert(msgI18n('erreurCaptureNonSupportee'));
 					return;
