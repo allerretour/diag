@@ -45,6 +45,24 @@ window.TRAD_OUTILS = estAnglais ? {
 
 	plAdd: "+ Add",
 	plZip: "📦 ZIP",
+	
+	// --- MODAL POST-IT / NOTE (EN) ---
+	postitTitreEdit:     "Edit Tactical Note",
+	postitTitreNew:      "New Tactical Note",
+	postitBtnPuce:       "• Bullet",
+	postitTitlePuce:     "Add a bullet point",
+	postitTitleGras:     "Bold text",
+	postitTitleGauche:   "Align left",
+	postitTitleCentre:   "Center",
+	postitTitleDroite:   "Align right",
+	postitBtnTransp:     "👻 Transp.",
+	postitTitleTransp:   "Transparent background",
+	postitPlaceholder:   "Enter your tactical note...",
+	postitLblCouleur:    "Color:",
+	postitCouleurs:      { Jaune: "Yellow", Vert: "Green", Bleu: "Blue", Rose: "Pink", Orange: "Orange", Blanc: "White" },
+	postitBtnAnnuler:    "Cancel",
+	postitBtnValider:    "Save",
+
 
 	// --- MODAL GUIDE (EN) ---
 	guideTitre:       "⌨️ Shortcuts & Tips Guide",
@@ -186,6 +204,8 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostDroiteFort: "R (+1°) ⏩",
 	ghost1Bande:     "🧱 1 Cushion",
 	ghostDirect:     "🧱 Direct",
+	ghostSansTangente: "🎯 Aim only",
+	ghostAvecTangente: "↪️ Full path",
 	
 	titles: {
 
@@ -255,6 +275,24 @@ msg: {
 
 	plAdd: "+ Ajouter",
 	plZip: "📦 ZIP",
+	
+	// --- MODAL POST-IT / NOTE (FR) ---
+	postitTitreEdit:     "Modifier la note",
+	postitTitreNew:      "Nouvelle note tactique",
+	postitBtnPuce:       "• Puce",
+	postitTitlePuce:     "Ajouter une puce",
+	postitTitleGras:     "Texte en gras",
+	postitTitleGauche:   "Aligner à gauche",
+	postitTitleCentre:   "Centrer",
+	postitTitleDroite:   "Aligner à droite",
+	postitBtnTransp:     "👻 Transp.",
+	postitTitleTransp:   "Fond transparent",
+	postitPlaceholder:   "Saisissez votre note tactique...",
+	postitLblCouleur:    "Couleur :",
+	postitCouleurs:      { Jaune: "Jaune", Vert: "Vert", Bleu: "Bleu", Rose: "Rose", Orange: "Orange", Blanc: "Blanc" },
+	postitBtnAnnuler:    "Annuler",
+	postitBtnValider:    "Valider",
+
 
 	// --- MODAL GUIDE (FR) ---
 	guideTitre:       "⌨️ Guide des Raccourcis & Astuces",
@@ -396,6 +434,8 @@ msg: {
 	ghostDroiteFort: "D (+1°) ⏩",
 	ghost1Bande:     "🧱 1 Bande",
 	ghostDirect:     "🧱 Direct",
+	ghostSansTangente: "🎯 Visée seule",
+	ghostAvecTangente: "↪️ Trajets",
 	
 	titles: {
 		optExport: "Exporter le JSON",

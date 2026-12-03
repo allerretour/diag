@@ -48,10 +48,12 @@
 	#btn-toggle-notes,
 	#btn-toggle-balls-sidebar,
 	#chk-toggle-balls-list,
-	#playlist-nav-bar {
+	#playlist-nav-bar,
+	#ghost-angle-tuner {
 		display: none !important;
 		visibility: hidden !important;
 	}
+
 
 
 	#balls-sidebar h3 {

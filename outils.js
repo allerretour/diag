@@ -302,11 +302,10 @@ function ajusterLargeurPanneaux() {
 	// Si affichée : Largeur de 1200px. Si masquée : Largeur de 860px.
 	const largeurCible = estMasque ? "860px" : "1200px";
 
-	if (tacticalNotesArea) {
-		tacticalNotesArea.style.transition = "width 0.3s ease";
-		tacticalNotesArea.style.setProperty("width", largeurCible, "important");
-		tacticalNotesArea.style.setProperty("max-width", largeurCible, "important");
-	}
+	tacticalNotesArea.style.transition = "width 0.3s ease";
+	tacticalNotesArea.style.setProperty("width", largeurCible, "important");
+	tacticalNotesArea.style.setProperty("max-width", largeurCible, "important");
+
 
 	// 1. Ajustement structurel de la palette globale
 	drawingToolsPalette.style.transition = "width 0.3s ease";

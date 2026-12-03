@@ -422,12 +422,12 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 
 
 
-
 function majBarreReglageGhost() {
 	let barre = document.getElementById('ghost-angle-tuner');
 	const f = window.formeTactiqueSelectionnee;
+	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	if (!f || !f.estGhostBall || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode) {
+	if (!f || !f.estGhostBall || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode || !dessinsVisibles) {
 		if (barre) barre.style.display = 'none';
 		return;
 	}
@@ -438,10 +438,17 @@ function majBarreReglageGhost() {
 		barre = document.createElement('div');
 		barre.id = 'ghost-angle-tuner';
 		barre.style.cssText = `
-			position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+			position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
 			background: rgba(11, 15, 23, 0.94); border: 1px solid rgba(255, 255, 255, 0.25);
-			border-radius: 24px; padding: 6px 12px; display: flex; align-items: center; gap: 8px;
-			z-index: 1005; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); touch-action: manipulation;
+			border-radius: 18px; padding: 3px 10px; display: flex; align-items: center; gap: 6px;
+			z-index: 1005; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); touch-action: manipulation;
+			height: 32px; box-sizing: border-box; max-width: 840px;
+		`;
+
+		const styleBoutonBase = `
+			border-radius: 12px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+			line-height: 1.2; cursor: pointer; font-family: system-ui, -apple-system, sans-serif;
+			user-select: none; -webkit-user-select: none; white-space: nowrap;
 		`;
 
 		const pasBoutons = [
@@ -452,131 +459,131 @@ function majBarreReglageGhost() {
 			{ label: T.ghostDroiteFort || 'D (+1°) ⏩', delta: 1.0 }
 		];
 
-			pasBoutons.forEach(item => {
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.innerText = item.label;
-				
-				const bgStyle = item.reset ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.14)';
-				const borderStyle = item.reset ? '1px solid rgba(56, 189, 248, 0.5)' : 'none';
+		pasBoutons.forEach(item => {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.innerText = item.label;
 
-				btn.style.cssText = `
-					background: ${bgStyle}; color: #fff; border: ${borderStyle};
-					border-radius: 14px; padding: 7px 12px; font-size: 13px; font-weight: 700;
-					cursor: pointer; font-family: system-ui, -apple-system, sans-serif;
-					user-select: none; -webkit-user-select: none; white-space: nowrap;
-				`;
+			const bgStyle = item.reset ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.14)';
+			const borderStyle = item.reset ? '1px solid rgba(56, 189, 248, 0.5)' : 'none';
 
-				let timerDelai = null;
-				let intervalleRepetition = null;
+			btn.style.cssText = `${styleBoutonBase} background: ${bgStyle}; color: #fff; border: ${borderStyle};`;
 
-				const arreterRepetition = () => {
-					if (timerDelai) {
-						clearTimeout(timerDelai);
-						timerDelai = null;
-					}
-					if (intervalleRepetition) {
-						clearInterval(intervalleRepetition);
-						intervalleRepetition = null;
-					}
-				};
+			let timerDelai = null;
+			let intervalleRepetition = null;
 
-				const demarrerAction = (e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					arreterRepetition();
-
-					// Exécution immédiate au premier contact
-					pivoterGhostSelectionne(item.delta, Boolean(item.reset));
-
-					// Active la répétition continue uniquement sur les boutons d'angle (pas sur le reset 100%)
-					if (!item.reset) {
-						timerDelai = setTimeout(() => {
-							intervalleRepetition = setInterval(() => {
-								pivoterGhostSelectionne(item.delta, false);
-							}, 55); // Vitesse de défilement continu (~18 pas/seconde)
-						}, 300); // Délai de 300ms avant de lancer la répétition
-					}
-				};
-
-				btn.addEventListener('touchstart', demarrerAction, { passive: false });
-				btn.addEventListener('touchend', arreterRepetition);
-				btn.addEventListener('touchcancel', arreterRepetition);
-
-				btn.addEventListener('mousedown', (e) => {
-					if (e.button === 0) demarrerAction(e);
-				});
-				btn.addEventListener('mouseup', arreterRepetition);
-				btn.addEventListener('mouseleave', arreterRepetition);
-
-				barre.appendChild(btn);
-			});
-			
-			
-
-			// --- BOUTON BASCULE : DIRECT / 1 BANDE AVANT IMPACT ---
-			const btnBande = document.createElement('button');
-			btnBande.type = 'button';
-			btnBande.id = 'btn-ghost-bande-avant';
-			btnBande.style.cssText = `
-				background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);
-				border-radius: 14px; padding: 7px 12px; font-size: 13px; font-weight: 700;
-				cursor: pointer; font-family: system-ui, -apple-system, sans-serif;
-				user-select: none; -webkit-user-select: none; white-space: nowrap;
-			`;
-
-			const alternerModeBande = (e) => {
-				if (e.cancelable) e.preventDefault();
-				e.stopPropagation();
-
-				const forme = window.formeTactiqueSelectionnee;
-				if (!forme || !forme.estGhostBall) return;
-
-				forme.modeBandeAvant = !forme.modeBandeAvant;
-				if (!forme.modeBandeAvant) {
-					forme.pointRebond = null; // Retour au tir direct
-				}
-				forme.expireBadgeLe = Date.now() + 2500;
-				window.redessinerToutesLesLignes();
+			const arreterRepetition = () => {
+				if (timerDelai) { clearTimeout(timerDelai); timerDelai = null; }
+				if (intervalleRepetition) { clearInterval(intervalleRepetition); intervalleRepetition = null; }
 			};
 
-			btnBande.addEventListener('touchstart', alternerModeBande, { passive: false });
-			btnBande.addEventListener('mousedown', (e) => {
-				if (e.button === 0) alternerModeBande(e);
-			});
+			const demarrerAction = (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				arreterRepetition();
+				pivoterGhostSelectionne(item.delta, Boolean(item.reset));
 
-						barre.appendChild(btnBande);
-			table.appendChild(barre);
-		}
+				if (!item.reset) {
+					timerDelai = setTimeout(() => {
+						intervalleRepetition = setInterval(() => {
+							pivoterGhostSelectionne(item.delta, false);
+						}, 55);
+					}, 300);
+				}
+			};
 
-		// Mise à jour dynamique du libellé et de la couleur du bouton Bande
-		const btnBandeEl = document.getElementById('btn-ghost-bande-avant');
-		if (btnBandeEl) {
-			btnBandeEl.innerText = f.modeBandeAvant
-				? (T.ghost1Bande || '🧱 1 Bande')
-				: (T.ghostDirect || '🧱 Direct');
-			btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
-			btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
-		}
+			btn.addEventListener('touchstart', demarrerAction, { passive: false });
+			btn.addEventListener('touchend', arreterRepetition);
+			btn.addEventListener('touchcancel', arreterRepetition);
+			btn.addEventListener('mousedown', (e) => { if (e.button === 0) demarrerAction(e); });
+			btn.addEventListener('mouseup', arreterRepetition);
+			btn.addEventListener('mouseleave', arreterRepetition);
 
-		// --- POSITIONNEMENT INTELLIGENT (EN HAUT SI LE GHOST EST EN BAS DU TAPIS) ---
-		const ghostY = (f.points && f.points[0]) ? f.points[0].y : 0;
-		const cibleY = f.cibleCentre ? f.cibleCentre.y : ghostY;
-		// On prend le point le plus bas entre le Ghost et la bille cible (la table fait 400px de haut)
-		const pointLePlusBas = Math.max(ghostY, cibleY);
+			barre.appendChild(btn);
+		});
 
-		if (pointLePlusBas > 220) {
-			// Le Ghost est dans la moitié inférieure -> on place la barre en HAUT
-			barre.style.bottom = 'auto';
-			barre.style.top = '10px';
-		} else {
-			// Le Ghost est dans la moitié supérieure -> on place la barre en BAS
-			barre.style.top = 'auto';
-			barre.style.bottom = '10px';
-		}
+		// --- BOUTON 1 : DIRECT / 1 BANDE ---
+		const btnBande = document.createElement('button');
+		btnBande.type = 'button';
+		btnBande.id = 'btn-ghost-bande-avant';
+		btnBande.style.cssText = `${styleBoutonBase} background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);`;
 
-		barre.style.display = 'flex';
+		const alternerModeBande = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			const forme = window.formeTactiqueSelectionnee;
+			if (!forme || !forme.estGhostBall) return;
+
+			forme.modeBandeAvant = !forme.modeBandeAvant;
+			if (!forme.modeBandeAvant) forme.pointRebond = null;
+			forme.expireBadgeLe = Date.now() + 2500;
+			window.redessinerToutesLesLignes();
+		};
+
+		btnBande.addEventListener('touchstart', alternerModeBande, { passive: false });
+		btnBande.addEventListener('mousedown', (e) => { if (e.button === 0) alternerModeBande(e); });
+		barre.appendChild(btnBande);
+
+		// --- BOUTON 2 : TRAJETS COMPLETS / VISÉE SEULE ---
+		const btnTangente = document.createElement('button');
+		btnTangente.type = 'button';
+		btnTangente.id = 'btn-ghost-toggle-tangente';
+		btnTangente.style.cssText = `${styleBoutonBase} background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);`;
+
+		const alternerTangente = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			const forme = window.formeTactiqueSelectionnee;
+			if (!forme || !forme.estGhostBall) return;
+
+			forme.masquerTangente = !forme.masquerTangente;
+			window.redessinerToutesLesLignes();
+		};
+
+		btnTangente.addEventListener('touchstart', alternerTangente, { passive: false });
+		btnTangente.addEventListener('mousedown', (e) => { if (e.button === 0) alternerTangente(e); });
+		barre.appendChild(btnTangente);
+
+		const conteneurCadre = document.getElementById('table-frame') || table;
+		conteneurCadre.appendChild(barre);
 	}
+
+	// Mise à jour dynamique des 2 boutons de mode
+	const btnBandeEl = document.getElementById('btn-ghost-bande-avant');
+	if (btnBandeEl) {
+		btnBandeEl.innerText = f.modeBandeAvant
+			? (T.ghost1Bande || '🧱 1 Bande')
+			: (T.ghostDirect || '🧱 Direct');
+		btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
+		btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+	}
+
+	const btnTangenteEl = document.getElementById('btn-ghost-toggle-tangente');
+	if (btnTangenteEl) {
+		btnTangenteEl.innerText = f.masquerTangente
+			? (T.ghostSansTangente || '🎯 Visée seule')
+			: (T.ghostAvecTangente || '↪️ Trajets');
+		btnTangenteEl.style.background = f.masquerTangente ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
+		btnTangenteEl.style.borderColor = f.masquerTangente ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+	}
+
+	// Positionnement haut / bas sur la boiserie
+	const ghostY = (f.points && f.points[0]) ? f.points[0].y : 0;
+	const cibleY = f.cibleCentre ? f.cibleCentre.y : ghostY;
+	const pointLePlusBas = Math.max(ghostY, cibleY);
+
+	if (pointLePlusBas > 220) {
+		barre.style.bottom = 'auto';
+		barre.style.top = '-1px';
+	} else {
+		barre.style.top = 'auto';
+		barre.style.bottom = '-1px';
+	}
+
+	barre.style.display = 'flex';
+}
+
+
 
 
 
@@ -1233,20 +1240,21 @@ function ouvrirModalePostIt(optionsInitiales = {}, estEdition = false) {
 		let modale = document.getElementById('modal-postit-custom');
 		if (modale) modale.remove();
 
-		// Compatibilité avec les anciens post-its
+		const T = window.TRAD_OUTILS || {};
+
 		const texteInit = typeof optionsInitiales === 'string' ? optionsInitiales : (optionsInitiales.texte || "");
 		let couleurChoisie = optionsInitiales.couleurFond || "#fef08a";
-		let tailleChoisie = optionsInitiales.taillePolice || 12; // 11 (S), 12 (M), 15 (L)
-		let alignementChoisi = optionsInitiales.alignement || "left"; // left, center, right
+		let tailleChoisie = optionsInitiales.taillePolice || 12;
+		let alignementChoisi = optionsInitiales.alignement || "left";
 		let estTransparent = Boolean(optionsInitiales.transparent);
-		
+
 		const couleursDisponibles = [
-			{ nom: "Jaune", hex: "#fef08a" },
-			{ nom: "Vert", hex: "#bbf7d0" },
-			{ nom: "Bleu", hex: "#bae6fd" },
-			{ nom: "Rose", hex: "#fbcfe8" },
-			{ nom: "Orange", hex: "#fed7aa" },
-			{ nom: "Blanc", hex: "#f8fafc" }
+			{ nom: T.postitCouleurs?.Jaune || "Jaune", hex: "#fef08a" },
+			{ nom: T.postitCouleurs?.Vert || "Vert", hex: "#bbf7d0" },
+			{ nom: T.postitCouleurs?.Bleu || "Bleu", hex: "#bae6fd" },
+			{ nom: T.postitCouleurs?.Rose || "Rose", hex: "#fbcfe8" },
+			{ nom: T.postitCouleurs?.Orange || "Orange", hex: "#fed7aa" },
+			{ nom: T.postitCouleurs?.Blanc || "Blanc", hex: "#f8fafc" }
 		];
 
 		modale = document.createElement('dialog');
@@ -1259,48 +1267,52 @@ function ouvrirModalePostIt(optionsInitiales = {}, estEdition = false) {
 		`;
 
 		const btnStyle = `background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 5px; padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer;`;
+		const titreModale = estEdition
+			? (T.postitTitreEdit || "Modifier la note")
+			: (T.postitTitreNew || "Nouvelle note tactique");
 
 		modale.innerHTML = `
 			<div style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;">
 				<div style="display: flex; justify-content: space-between; align-items: center;">
-					<strong style="font-size: 15px;">📝 ${estEdition ? "Modifier la note" : "Nouvelle note tactique"}</strong>
+					<strong style="font-size: 15px;">📝 ${titreModale}</strong>
 					<button type="button" id="postit-btn-close" style="background:none; border:none; color:#94a3b8; font-size:20px; cursor:pointer;">&times;</button>
 				</div>
 
 				<!-- BARRE D'OUTILS DE MISE EN FORME -->
 				<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: rgba(255,255,255,0.05); padding: 6px 8px; border-radius: 8px;">
-					<button type="button" id="tool-bullet" style="${btnStyle}" title="Ajouter une puce">• Puce</button>
-					<button type="button" id="tool-bold" style="${btnStyle}; font-weight: 900;" title="Texte en gras">B</button>
+					<button type="button" id="tool-bullet" style="${btnStyle}" title="${T.postitTitlePuce || 'Ajouter une puce'}">${T.postitBtnPuce || '• Puce'}</button>
+					<button type="button" id="tool-bold" style="${btnStyle}; font-weight: 900;" title="${T.postitTitleGras || 'Texte en gras'}">B</button>
 
 					<span style="color:rgba(255,255,255,0.2);">|</span>
 					<button type="button" class="btn-size" data-size="11" style="${btnStyle}">S</button>
 					<button type="button" class="btn-size" data-size="12" style="${btnStyle}">M</button>
 					<button type="button" class="btn-size" data-size="15" style="${btnStyle}">L</button>
 					<span style="color:rgba(255,255,255,0.2);">|</span>
-					<button type="button" class="btn-align" data-align="left" style="${btnStyle}" title="Aligner à gauche">⬅</button>
-					<button type="button" class="btn-align" data-align="center" style="${btnStyle}" title="Centrer">↔</button>
-					<button type="button" class="btn-align" data-align="right" style="${btnStyle}" title="Aligner à droite">➡</button>
+					<button type="button" class="btn-align" data-align="left" style="${btnStyle}" title="${T.postitTitleGauche || 'Aligner à gauche'}">⬅</button>
+					<button type="button" class="btn-align" data-align="center" style="${btnStyle}" title="${T.postitTitleCentre || 'Centrer'}">↔</button>
+					<button type="button" class="btn-align" data-align="right" style="${btnStyle}" title="${T.postitTitleDroite || 'Aligner à droite'}">➡</button>
 					<span style="color:rgba(255,255,255,0.2);">|</span>
-					<button type="button" id="tool-transp" style="${btnStyle}" title="Fond transparent">👻 Transp.</button>
+					<button type="button" id="tool-transp" style="${btnStyle}" title="${T.postitTitleTransp || 'Fond transparent'}">${T.postitBtnTransp || '👻 Transp.'}</button>
 				</div>
 
-				<textarea id="postit-textarea" rows="5" placeholder="Saisissez votre note tactique..."
+				<textarea id="postit-textarea" rows="5" placeholder="${T.postitPlaceholder || 'Saisissez votre note tactique...'}"
 					style="width: 100%; box-sizing: border-box; background: ${couleurChoisie}; color: #1e293b;
 					border: 2px solid rgba(0,0,0,0.2); border-radius: 8px; padding: 10px 12px;
 					font-family: inherit; font-size: ${tailleChoisie}px; text-align: ${alignementChoisi};
 					font-weight: 600; resize: vertical; outline: none; line-height: 1.4;">${texteInit}</textarea>
 
 				<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-					<span style="font-size: 12px; color: #94a3b8;">Couleur :</span>
+					<span style="font-size: 12px; color: #94a3b8;">${T.postitLblCouleur || 'Couleur :'}</span>
 					<div id="postit-color-picker" style="display: flex; gap: 8px;"></div>
 				</div>
 
 				<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
-					<button type="button" id="postit-btn-cancel" style="background: rgba(255,255,255,0.1); color: #cbd5e1; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;">Annuler</button>
-					<button type="button" id="postit-btn-save" style="background: #27ae60; color: #ffffff; border: none; border-radius: 6px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;">Valider</button>
+					<button type="button" id="postit-btn-cancel" style="background: rgba(255,255,255,0.1); color: #cbd5e1; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;">${T.postitBtnAnnuler || 'Annuler'}</button>
+					<button type="button" id="postit-btn-save" style="background: #27ae60; color: #ffffff; border: none; border-radius: 6px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;">${T.postitBtnValider || 'Valider'}</button>
 				</div>
 			</div>
 		`;
+
 
 		document.body.appendChild(modale);
 		const textarea = modale.querySelector('#postit-textarea');
@@ -1916,7 +1928,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	}
 
 
-	// --- CALCUL PHYSIQUE DE L'ANGLE DE SORTIE SUR LA BANDE ---
+		// --- CALCUL PHYSIQUE DE L'ANGLE DE SORTIE SUR LA BANDE ---
 	if (pointRebondBande && blancheCentre) {
 		pointDepartTir = pointRebondBande;
 
@@ -1935,12 +1947,37 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			angleSortie = Math.PI - angleIncidence;
 		}
 
-				// 2. Modulation réaliste par l'effet latéral et la force :
-		// - À force douce (10-30%), l'effet mord fortement la bande (grande déviation).
-		// - À force élevée (80-100%), la bille glisse et comprime la bande (déviation réduite + angle raccourci).
+		// 2. Modulation réaliste par l'effet latéral et la force :
 		const facteurPriseEffet = (11 - forceRebond) / 10; // 1.0 à force 10%, 0.1 à force 100%
 		const amplitudeEffet = effetLateral * facteurPriseEffet * 0.28;
 		angleSortie += amplitudeEffet;
+
+		// 2 bis. Modulation verticale (Coulé ouvre légèrement l'angle / Rétro ferme un peu l'angle)
+		// +1 = Coulé (1, 5, 6), -1 = Rétro (2, 7, 8), 0 = Neutre
+		const effetVerticalRebond = [1, 5, 6].includes(pointEffetRebond) ? 1 : ([2, 7, 8].includes(pointEffetRebond) ? -1 : 0);
+		if (effetVerticalRebond !== 0 && forceRebond > 0) {
+			const facteurForceVert = forceRebond / 10;
+			// Coulé (+1) élargit vers le parallèle à la bande ; Rétro (-1) resserre vers la perpendiculaire
+			const modAngleVert = effetVerticalRebond * facteurForceVert * 0.14; // ~8° max à 100%
+
+			if (toucheHaut) {
+				// Normale = +PI/2 (vers le bas). Ouvrir = éloigner de +PI/2
+				const sens = Math.cos(angleSortie) >= 0 ? -1 : 1;
+				angleSortie += sens * modAngleVert;
+			} else if (toucheBas) {
+				// Normale = -PI/2 (vers le haut). Ouvrir = éloigner de -PI/2
+				const sens = Math.cos(angleSortie) >= 0 ? 1 : -1;
+				angleSortie += sens * modAngleVert;
+			} else if (toucheGauche) {
+				// Normale = 0 (vers la droite). Ouvrir = éloigner de 0
+				const sens = Math.sin(angleSortie) >= 0 ? 1 : -1;
+				angleSortie += sens * modAngleVert;
+			} else if (toucheDroite) {
+				// Normale = PI (vers la gauche). Ouvrir = éloigner de PI
+				const sens = Math.sin(angleSortie) >= 0 ? -1 : 1;
+				angleSortie += sens * modAngleVert;
+			}
+		}
 
 		// Sécurité : empêche l'effet de renvoyer la trajectoire à l'intérieur de la bande (marge 3°)
 		const margeAngle = 0.05;
@@ -1963,6 +2000,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		} else {
 			angleSortie = Math.atan2(sinSortie * (1 - amortissementVitesse), cosSortie);
 		}
+
 
 
 
@@ -2351,7 +2389,9 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		// Classification latérale : 1 = Effet Gauche, -1 = Effet Droite
 		const typeLateral = [3, 5, 7].includes(pointEffetActif) ? 1 : ([4, 6, 8].includes(pointEffetActif) ? -1 : 0);
 
-		let afficherDeviation = !estCoupImpossible;
+		const masquerTangente = Boolean(donneeFigee && donneeFigee.masquerTangente);
+		let afficherDeviation = !estCoupImpossible && !masquerTangente;
+
 		let angleDeviation = angleImpact + Math.PI / 2;
 		let estTrajectoireCourbe = false;
 
@@ -3891,7 +3931,7 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 			}
 			
 			if (formeActive === 'ghostBall') dessinerBilleFantome(mouseX, mouseY, couleurActive);
-			if (formeActive === 'postit') dessinerPostIt(mouseX, mouseY, "Nouvelle note...");
+			if (formeActive === 'postit') dessinerPostIt(mouseX, mouseY, window.TRAD_OUTILS?.postitApercu || "Nouvelle note...");
 
 			if (formeActive === 'cible') dessinerCible(mouseX, mouseY, window.COULEUR_CIBLE_TACTIQUE || '#cbd5e1');
 			if (formeActive === 'carre') dessinerCarre(mouseX, mouseY, window.COULEUR_CARRE_TACTIQUE || '#cbd5e1');
@@ -4039,8 +4079,10 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 			table.appendChild(cueEl);
 		}
 
+		const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
+
 		if (cueEl) {
-			if (infosBaguette) {
+			if (infosBaguette && dessinsVisibles) {
 				const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
 				const angleDeg = angleRad * (180 / Math.PI);
 
@@ -4072,6 +4114,7 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 				cueEl.style.display = 'none';
 			}
 		}
+
 
 
 
@@ -4226,12 +4269,14 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 
 
 
-	// === GESTION AUTONOME DE LA CASE À COCHER "DESSINS/TRACÉS" ===
+		// === GESTION AUTONOME DE LA CASE À COCHER "DESSINS/TRACÉS" ===
 	if (toggleDrawingsCheck) {
 		toggleDrawingsCheck.addEventListener('change', () => {
 			canvas.style.visibility = toggleDrawingsCheck.checked ? 'visible' : 'hidden';
+			window.redessinerToutesLesLignes();
 		});
 	}
+
 
 // --- LOGIQUE DE CLAVIER ET RACCOURCIS CORRIGÉE ---
 document.addEventListener('keydown', (e) => {
@@ -4410,7 +4455,6 @@ document.addEventListener('keydown', (e) => {
     
     // ... reste de votre logique keydown (touche h, z, 9, 0, etc.)
 
-
 		if (e.key.toLowerCase() === 'h') {
 			e.preventDefault();
 			if (canvas.style.visibility === 'hidden') {
@@ -4420,7 +4464,9 @@ document.addEventListener('keydown', (e) => {
 				canvas.style.visibility = 'hidden';
 				if (toggleDrawingsCheck) toggleDrawingsCheck.checked = false;
 			}
+			window.redessinerToutesLesLignes();
 		}
+
 
 		if (e.key.toLowerCase() === 'z' && !e.ctrlKey && !e.metaKey) {
 			e.preventDefault();
