@@ -549,14 +549,15 @@ function majBarreReglageGhost() {
 	}
 
 	// Mise à jour dynamique des 2 boutons de mode
-	const btnBandeEl = document.getElementById('btn-ghost-bande-avant');
+		const btnBandeEl = document.getElementById('btn-ghost-bande-avant');
 	if (btnBandeEl) {
 		btnBandeEl.innerText = f.modeBandeAvant
-			? (T.ghost1Bande || '🧱 1 Bande')
+			? (T.ghost1Bande || '🧱 Bande')
 			: (T.ghostDirect || '🧱 Direct');
 		btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
 		btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
+
 
 	const btnTangenteEl = document.getElementById('btn-ghost-toggle-tangente');
 	if (btnTangenteEl) {
@@ -1905,18 +1906,21 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	let pctCalcule = null;
 	let coteCalcule = 1; // 1 = Gauche, -1 = Droite
 
-	// 3. Calcul géométrique réaliste (Direct OU Rebond physique sur 1 Bande)
+	
+
+
+			// 3. Calcul géométrique réaliste (Direct OU Multi-Bandes jusqu'à l'impact)
 	let pointDepartTir = blancheCentre;
 	let pointRebondBande = (donneeFigee && donneeFigee.pointRebond) ? donneeFigee.pointRebond : null;
+	let pointsRebondsSuccessifs = [];
 
-	// Récupération de l'effet latéral et de la force actifs pour la physique du rebond
 	const panneauEffetRebond = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 	const pointEffetRebond = panneauEffetRebond ? (panneauEffetRebond.pointEffet || 0) : (window.indexPointEffetCourant || 0);
 	const forceRebond = panneauEffetRebond ? (panneauEffetRebond.force ?? 5) : (window.niveauForceCourant || 5);
-	// +1 = Effet Gauche, -1 = Effet Droite
 	const effetLateral = [3, 5, 7].includes(pointEffetRebond) ? 1 : ([4, 6, 8].includes(pointEffetRebond) ? -1 : 0);
+	const effetVerticalRebond = [1, 5, 6].includes(pointEffetRebond) ? 1 : ([2, 7, 8].includes(pointEffetRebond) ? -1 : 0);
 
-		// Placement initial du point de rebond par méthode du miroir vers la cible
+	// Placement initial du 1er point de rebond par méthode du miroir vers la cible
 	if (donneeFigee && donneeFigee.modeBandeAvant && !pointRebondBande && blancheCentre) {
 		const cibleRef = cibleCentre || { x: ghostX, y: ghostY };
 		const bandeY = ((blancheCentre.y + cibleRef.y) / 2 > 200) ? minY : maxY;
@@ -1927,59 +1931,38 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		donneeFigee.pointRebond = pointRebondBande;
 	}
 
-
-		// --- CALCUL PHYSIQUE DE L'ANGLE DE SORTIE SUR LA BANDE ---
-	if (pointRebondBande && blancheCentre) {
-		pointDepartTir = pointRebondBande;
-
-		const angleIncidence = Math.atan2(pointRebondBande.y - blancheCentre.y, pointRebondBande.x - blancheCentre.x);
+	// Fonction utilitaire pour calculer la physique d'un rebond sur une bande
+		// Remplacez : function calculerAngleApresBande(angleInc, ptX, ptY, estPremierRebond)
+	function calculerAngleApresBande(angleInc, ptX, ptY, rebondIdx) {
 		const tolBande = 1.5;
-		const toucheHaut = pointRebondBande.y <= minY + tolBande;
-		const toucheBas = pointRebondBande.y >= maxY - tolBande;
-		const toucheGauche = pointRebondBande.x <= minX + tolBande;
-		const toucheDroite = pointRebondBande.x >= maxX - tolBande;
+		const toucheHaut = ptY <= minY + tolBande;
+		const toucheBas = ptY >= maxY - tolBande;
+		const toucheGauche = ptX <= minX + tolBande;
+		const toucheDroite = ptX >= maxX - tolBande;
 
-		// 1. Loi de réflexion pure (angle d'entrée = angle de sortie)
-		let angleSortie = angleIncidence;
-		if (toucheHaut || toucheBas) {
-			angleSortie = -angleIncidence;
-		} else if (toucheGauche || toucheDroite) {
-			angleSortie = Math.PI - angleIncidence;
+		let angleSortie = angleInc;
+		if (toucheHaut || toucheBas) angleSortie = -angleInc;
+		else if (toucheGauche || toucheDroite) angleSortie = Math.PI - angleInc;
+
+		// --- ATTÉNUATION PROGRESSIVE SELON LE NUMÉRO DE BANDE ---
+		// Rebond 0 (1re bande) : 100% de l'effet
+		// Rebond 1 (2e bande)  : 35% de l'effet
+		// Rebond 2 (3e bande)  : 12% de l'effet
+		// Rebond 3+            : ~4% (quasi neutre)
+		const coeffAttenuation = Math.pow(0.35, rebondIdx);
+		const facteurPriseEffet = ((11 - forceRebond) / 10) * coeffAttenuation;
+		angleSortie += effetLateral * facteurPriseEffet * 0.28;
+
+		// Modulation verticale (Coulé / Rétro) uniquement sur la 1re bande (rebondIdx === 0)
+		if (rebondIdx === 0 && effetVerticalRebond !== 0 && forceRebond > 0) {
+			const modAngleVert = effetVerticalRebond * (forceRebond / 10) * 0.14;
+			if (toucheHaut) angleSortie += (Math.cos(angleSortie) >= 0 ? -1 : 1) * modAngleVert;
+			else if (toucheBas) angleSortie += (Math.cos(angleSortie) >= 0 ? 1 : -1) * modAngleVert;
+			else if (toucheGauche) angleSortie += (Math.sin(angleSortie) >= 0 ? 1 : -1) * modAngleVert;
+			else if (toucheDroite) angleSortie += (Math.sin(angleSortie) >= 0 ? -1 : 1) * modAngleVert;
 		}
 
-		// 2. Modulation réaliste par l'effet latéral et la force :
-		const facteurPriseEffet = (11 - forceRebond) / 10; // 1.0 à force 10%, 0.1 à force 100%
-		const amplitudeEffet = effetLateral * facteurPriseEffet * 0.28;
-		angleSortie += amplitudeEffet;
-
-		// 2 bis. Modulation verticale (Coulé ouvre légèrement l'angle / Rétro ferme un peu l'angle)
-		// +1 = Coulé (1, 5, 6), -1 = Rétro (2, 7, 8), 0 = Neutre
-		const effetVerticalRebond = [1, 5, 6].includes(pointEffetRebond) ? 1 : ([2, 7, 8].includes(pointEffetRebond) ? -1 : 0);
-		if (effetVerticalRebond !== 0 && forceRebond > 0) {
-			const facteurForceVert = forceRebond / 10;
-			// Coulé (+1) élargit vers le parallèle à la bande ; Rétro (-1) resserre vers la perpendiculaire
-			const modAngleVert = effetVerticalRebond * facteurForceVert * 0.14; // ~8° max à 100%
-
-			if (toucheHaut) {
-				// Normale = +PI/2 (vers le bas). Ouvrir = éloigner de +PI/2
-				const sens = Math.cos(angleSortie) >= 0 ? -1 : 1;
-				angleSortie += sens * modAngleVert;
-			} else if (toucheBas) {
-				// Normale = -PI/2 (vers le haut). Ouvrir = éloigner de -PI/2
-				const sens = Math.cos(angleSortie) >= 0 ? 1 : -1;
-				angleSortie += sens * modAngleVert;
-			} else if (toucheGauche) {
-				// Normale = 0 (vers la droite). Ouvrir = éloigner de 0
-				const sens = Math.sin(angleSortie) >= 0 ? 1 : -1;
-				angleSortie += sens * modAngleVert;
-			} else if (toucheDroite) {
-				// Normale = PI (vers la gauche). Ouvrir = éloigner de PI
-				const sens = Math.sin(angleSortie) >= 0 ? -1 : 1;
-				angleSortie += sens * modAngleVert;
-			}
-		}
-
-		// Sécurité : empêche l'effet de renvoyer la trajectoire à l'intérieur de la bande (marge 3°)
+		// Sécurité : empêche de rentrer dans la bande (marge 3°)
 		const margeAngle = 0.05;
 		if (toucheHaut && Math.sin(angleSortie) < margeAngle) {
 			angleSortie = (Math.cos(angleSortie) >= 0) ? margeAngle : (Math.PI - margeAngle);
@@ -1991,171 +1974,164 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			angleSortie = (Math.sin(angleSortie) >= 0) ? (Math.PI / 2 + margeAngle) : (-Math.PI / 2 - margeAngle);
 		}
 
-		// Raccourcissement naturel de l'angle à forte vitesse (compression du caoutchouc vers la normale)
-		const amortissementVitesse = (forceRebond > 3) ? ((forceRebond - 3) / 7) * 0.14 : 0;
-		const cosSortie = Math.cos(angleSortie);
-		const sinSortie = Math.sin(angleSortie);
+		// Raccourcissement naturel à forte vitesse (atténué aussi à chaque bande car la bille ralentit)
+		const perteVitesse = Math.pow(0.75, rebondIdx);
+		const amortissementVitesse = (forceRebond > 3) ? ((forceRebond - 3) / 7) * 0.14 * perteVitesse : 0;
+		const cosS = Math.cos(angleSortie);
+		const sinS = Math.sin(angleSortie);
 		if (toucheHaut || toucheBas) {
-			angleSortie = Math.atan2(sinSortie, cosSortie * (1 - amortissementVitesse));
+			angleSortie = Math.atan2(sinS, cosS * (1 - amortissementVitesse));
 		} else {
-			angleSortie = Math.atan2(sinSortie * (1 - amortissementVitesse), cosSortie);
+			angleSortie = Math.atan2(sinS * (1 - amortissementVitesse), cosS);
 		}
 
+		return angleSortie;
+	}
 
 
+	// --- BOUCLE MULTI-BANDES JUSQU'À LA RENCONTRE D'UNE BILLE ---
+	if (pointRebondBande && blancheCentre) {
+		pointsRebondsSuccessifs.push({ x: pointRebondBande.x, y: pointRebondBande.y });
 
-		// 3. Projection du rayon réfléchi réaliste sur le tapis
-		const dirX = Math.cos(angleSortie);
-		const dirY = Math.sin(angleSortie);
-		const finRayon = limiterAuTapis(pointRebondBande.x, pointRebondBande.y, angleSortie, 950, false, 0);
+		let curX = pointRebondBande.x;
+		let curY = pointRebondBande.y;
+		let curAngle = calculerAngleApresBande(
+			Math.atan2(curY - blancheCentre.y, curX - blancheCentre.x),
+			curX, curY, 0
+		);
 
-		// Recherche de la première bille rencontrée sur ce rayon réaliste
-		let distContactReelle = finRayon.longueur;
+				const MAX_BANDES = 6; // Autorise jusqu'à 6 bandes si la force est élevée
 		let billeToucheeParRebond = null;
 
-		if (Array.isArray(activeBalls)) {
-			activeBalls.forEach(ball => {
-				const ballId = ball.getAttribute('data-id');
-				if (ballId !== '0' && ball.style.display !== 'none') {
-					const bx = (parseFloat(ball.style.left) || 0) + rayon;
-					const by = (parseFloat(ball.style.top) || 0) + rayon;
-					const dx = bx - pointRebondBande.x;
-					const dy = by - pointRebondBande.y;
-					const proj = dx * dirX + dy * dirY;
+		// --- DISTANCE MAXIMALE CALIBRÉE SELON LA FORCE (10% à 100%) ---
+		// Ex: Force 1 (10%) = ~350 px | Force 5 (50%) = ~1250 px | Force 10 (100%) = ~2400 px
+		const forceEffective = forceRebond > 0 ? forceRebond : 5;
+		const distInitiale = Math.hypot(pointRebondBande.x - blancheCentre.x, pointRebondBande.y - blancheCentre.y);
+		const budgetTotalParcours = 200 + (forceEffective * 220);
+		let distRestanteBlanche = Math.max(120, budgetTotalParcours - distInitiale);
 
-					if (proj > 2) {
-						const distPerpSq = (dx * dx + dy * dy) - (proj * proj);
-						const diamSq = distanceContact * distanceContact;
-						if (distPerpSq <= diamSq) {
-							const distImpact = proj - Math.sqrt(Math.max(0, diamSq - distPerpSq));
-							if (distImpact >= 0 && distImpact < distContactReelle) {
-								distContactReelle = distImpact;
-								billeToucheeParRebond = {
-									centre: { x: bx, y: by },
-									couleur: ball.style.backgroundColor || couleurRepli
-								};
+		for (let rebondIdx = 0; rebondIdx < MAX_BANDES && distRestanteBlanche > 5; rebondIdx++) {
+			pointDepartTir = { x: curX, y: curY };
+			const dirX = Math.cos(curAngle);
+			const dirY = Math.sin(curAngle);
+
+			// Distance jusqu'à la prochaine bande (bornée par l'énergie restante)
+			const finRayon = limiterAuTapis(curX, curY, curAngle, distRestanteBlanche, false, 0);
+			let distImpactRetenue = finRayon.longueur;
+			let billeSurCeSegment = null;
+
+			// Recherche de la première bille rencontrée sur ce segment
+			if (Array.isArray(activeBalls)) {
+				activeBalls.forEach(ball => {
+					const ballId = ball.getAttribute('data-id');
+					if (ballId !== '0' && ball.style.display !== 'none') {
+						const bx = (parseFloat(ball.style.left) || 0) + rayon;
+						const by = (parseFloat(ball.style.top) || 0) + rayon;
+						const dx = bx - curX;
+						const dy = by - curY;
+						const proj = dx * dirX + dy * dirY;
+
+						if (proj > 2) {
+							const distPerpSq = (dx * dx + dy * dy) - (proj * proj);
+							const diamSq = distanceContact * distanceContact;
+							if (distPerpSq <= diamSq) {
+								const distImpact = proj - Math.sqrt(Math.max(0, diamSq - distPerpSq));
+								if (distImpact >= 0 && distImpact < distImpactRetenue) {
+									distImpactRetenue = distImpact;
+									billeSurCeSegment = {
+										centre: { x: bx, y: by },
+										couleur: ball.style.backgroundColor || couleurRepli
+									};
+								}
 							}
 						}
 					}
-				}
-			});
-		}
+				});
+			}
 
-		// Positionnement automatique du Ghost exactement au point d'impact physique !
-		ghostX = pointRebondBande.x + dirX * distContactReelle;
-		ghostY = pointRebondBande.y + dirY * distContactReelle;
+			// 1. Si une bille est touchée avant d'être à court d'énergie : impact !
+			if (billeSurCeSegment) {
+				ghostX = curX + dirX * distImpactRetenue;
+				ghostY = curY + dirY * distImpactRetenue;
+				billeToucheeParRebond = billeSurCeSegment;
+				break;
+			}
+
+			// 2. Si la bille s'arrête sur le tapis par manque de force avant d'atteindre la bande suivante :
+			if (finRayon.longueur >= distRestanteBlanche - 0.5) {
+				ghostX = finRayon.x;
+				ghostY = finRayon.y;
+				break;
+			}
+
+			// 3. Sinon, elle touche la bande : on soustrait le trajet + une perte d'énergie au rebond (~18%)
+			curX = finRayon.x;
+			curY = finRayon.y;
+			ghostX = curX;
+			ghostY = curY;
+			distRestanteBlanche = (distRestanteBlanche - finRayon.longueur) * 0.82;
+
+			if (rebondIdx < MAX_BANDES - 1 && distRestanteBlanche > 5) {
+				pointsRebondsSuccessifs.push({ x: curX, y: curY });
+				curAngle = calculerAngleApresBande(curAngle, curX, curY, rebondIdx + 1);
+			}
+		}
 
 		if (billeToucheeParRebond) {
 			cibleCentre = billeToucheeParRebond.centre;
 			couleurCible = billeToucheeParRebond.couleur;
 		} else {
-			cibleCentre = null; // La trajectoire passe à côté de la bille
+			cibleCentre = null;
 		}
+
 	}
 
-	if (cibleCentre) {
-		const angleImpact = Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX);
 
-		if (pointDepartTir && blancheCentre) {
-			const distTir = Math.hypot(ghostX - pointDepartTir.x, ghostY - pointDepartTir.y);
-			const distCentreACentre = Math.hypot(cibleCentre.x - pointDepartTir.x, cibleCentre.y - pointDepartTir.y);
-
-			if (distTir > 0.1 && distCentreACentre > 0.1) {
-				const dirTirX = (ghostX - pointDepartTir.x) / distTir;
-				const dirTirY = (ghostY - pointDepartTir.y) / distTir;
-
-				const vecCibleX = cibleCentre.x - ghostX;
-				const vecCibleY = cibleCentre.y - ghostY;
-
-				const projLongitudinale = vecCibleX * dirTirX + vecCibleY * dirTirY;
-
-				const dirCentreX = (cibleCentre.x - pointDepartTir.x) / distCentreACentre;
-				const dirCentreY = (cibleCentre.y - pointDepartTir.y) / distCentreACentre;
-
-				const decalageLateral = vecCibleX * dirCentreY - vecCibleY * dirCentreX;
-
-				const cosAngleCoupe = Math.max(-1, Math.min(1, (dirTirX * (vecCibleX / distanceContact)) + (dirTirY * (vecCibleY / distanceContact))));
-				const angleCoupeDegres = (Math.acos(cosAngleCoupe) * 180 / Math.PI).toFixed(1);
-
-								const T = window.TRAD_OUTILS || {};
-
-				if (projLongitudinale < -0.5) {
-					estCoupImpossible = true;
-					texteBadgeImpact = T.ghostImp || "Angle impossible (>90°)";
-				} else {
-					const diametre = rayon * 2;
-					const chevauchementPx = Math.max(0, diametre - Math.abs(decalageLateral));
-					const pctBrut = (projLongitudinale <= 0.1) ? 0 : Math.round((chevauchementPx / diametre) * 100);
-
-					const coteStr = decalageLateral > 0 ? (T.coteD || "D") : (T.coteG || "G");
-					pctCalcule = pctBrut;
-					coteCalcule = decalageLateral > 0 ? -1 : 1;
-
-					if (pctBrut >= 99) {
-						texteBadgeImpact = T.ghostPlein || "100% (Plein) · 0.0°";
-						pctCalcule = 100;
-					} else if (pctBrut === 0) {
-						texteBadgeImpact = (T.ghostFinesse || "0% · Finesse ({c}) · {a}°")
-							.replace('{c}', coteStr)
-							.replace('{a}', angleCoupeDegres);
-					} else {
-						let fraction = "";
-						if (Math.abs(pctBrut - 75) <= 3) fraction = " · 3/4";
-						else if (Math.abs(pctBrut - 50) <= 3) fraction = " · 1/2";
-						else if (Math.abs(pctBrut - 25) <= 3) fraction = " · 1/4";
-
-						texteBadgeImpact = `${pctBrut}%${fraction} (${coteStr}) · ${angleCoupeDegres}°`;
-					}
-				}
-
-			}
-		}
-	}
-
-	// --- TRACÉ DU COULOIR DE LA BILLE BLANCHE (Affiché même si le rebond manque la bille !) ---
-	if (blancheCentre && (cibleCentre || pointRebondBande)) {
+		// --- TRACÉ DU COULOIR DE LA BILLE BLANCHE (Multi-bandes) ---
+	if (blancheCentre && (cibleCentre || pointsRebondsSuccessifs.length > 0)) {
 		ctx.save();
 
+		const tracerCheminBlanche = () => {
+			ctx.beginPath();
+			ctx.moveTo(blancheCentre.x, blancheCentre.y);
+			pointsRebondsSuccessifs.forEach(pt => ctx.lineTo(pt.x, pt.y));
+			ctx.lineTo(ghostX, ghostY);
+		};
+
 		// 1. Couloir large représentant le diamètre exact de la bille blanche (24px)
-		ctx.beginPath();
 		ctx.lineCap = "round";
 		ctx.lineJoin = "round";
 		ctx.lineWidth = rayon * 2;
 		ctx.strokeStyle = estCoupImpossible
 			? "rgba(231, 76, 60, 0.14)"
-			: (!cibleCentre && pointRebondBande ? "rgba(241, 196, 15, 0.14)" : "rgba(255, 255, 255, 0.14)");
-		ctx.moveTo(blancheCentre.x, blancheCentre.y);
-		if (pointRebondBande) ctx.lineTo(pointRebondBande.x, pointRebondBande.y);
-		ctx.lineTo(ghostX, ghostY);
+			: (!cibleCentre && pointsRebondsSuccessifs.length > 0 ? "rgba(241, 196, 15, 0.14)" : "rgba(255, 255, 255, 0.14)");
+		tracerCheminBlanche();
 		ctx.stroke();
 
 		// 2. Ligne centrale de visée en pointillés
-		ctx.beginPath();
 		ctx.setLineDash([4, 4]);
 		ctx.lineWidth = 1.5;
 		ctx.strokeStyle = estCoupImpossible
 			? "rgba(231, 76, 60, 0.7)"
-			: (!cibleCentre && pointRebondBande ? "rgba(241, 196, 15, 0.75)" : "rgba(255, 255, 255, 0.65)");
-		ctx.moveTo(blancheCentre.x, blancheCentre.y);
-		if (pointRebondBande) ctx.lineTo(pointRebondBande.x, pointRebondBande.y);
-		ctx.lineTo(ghostX, ghostY);
+			: (!cibleCentre && pointsRebondsSuccessifs.length > 0 ? "rgba(241, 196, 15, 0.75)" : "rgba(255, 255, 255, 0.65)");
+		tracerCheminBlanche();
 		ctx.stroke();
 
-			// 3. Poignée interactive du point de rebond sur la bande (version discrète)
-		if (pointRebondBande) {
-			ctx.setLineDash([]);
+		// 3. Poignée interactive du 1er point de rebond + repères sur les rebonds suivants
+		ctx.setLineDash([]);
+		pointsRebondsSuccessifs.forEach((pt, idx) => {
 			ctx.beginPath();
-			ctx.arc(pointRebondBande.x, pointRebondBande.y, 4, 0, 2 * Math.PI);
-			ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+			ctx.arc(pt.x, pt.y, idx === 0 ? 4.5 : 2.5, 0, 2 * Math.PI);
+			ctx.fillStyle = idx === 0 ? "#38bdf8" : "rgba(255, 255, 255, 0.65)";
 			ctx.fill();
 			ctx.lineWidth = 1.2;
-			ctx.strokeStyle = "rgba(11, 15, 23, 0.65)";
+			ctx.strokeStyle = "rgba(11, 15, 23, 0.75)";
 			ctx.stroke();
-		}
-
+		});
 
 		ctx.restore();
 	}
+
 
 	if (cibleCentre) {
 		const angleImpact = Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX);
