@@ -568,20 +568,11 @@ function majBarreReglageGhost() {
 		btnTangenteEl.style.borderColor = f.masquerTangente ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
 
-	// Positionnement haut / bas sur la boiserie
-	const ghostY = (f.points && f.points[0]) ? f.points[0].y : 0;
-	const cibleY = f.cibleCentre ? f.cibleCentre.y : ghostY;
-	const pointLePlusBas = Math.max(ghostY, cibleY);
-
-	if (pointLePlusBas > 220) {
-		barre.style.bottom = 'auto';
-		barre.style.top = '-1px';
-	} else {
-		barre.style.top = 'auto';
-		barre.style.bottom = '-1px';
-	}
-
+		// Positionnement fixe en bas sur la boiserie
+	barre.style.top = 'auto';
+	barre.style.bottom = '5px';
 	barre.style.display = 'flex';
+
 }
 
 
@@ -944,18 +935,23 @@ function majBarreReglageGhost() {
 
 				f.pointRebond = { x: rx, y: ry };
 				f.enDeplacement = true;
+				f.curseurLevier = null;
 				f.expireBadgeLe = Date.now() + 2500;
 
+
 				const resultatRebond = dessinerBilleFantome(f.points[0].x, f.points[0].y, f.couleur, f);
-				if (resultatRebond.pctImpact !== null) {
-					let panneauImpact = window.dessinsSauvegardes.find(
-						d => d.estPointContact && d.lieAGhostId === f.ghostId
-					);
-					if (panneauImpact) {
-						panneauImpact.pourcentage = resultatRebond.pctImpact;
-						panneauImpact.cote = resultatRebond.coteImpact;
+				let panneauImpact = window.dessinsSauvegardes.find(
+					d => d.estPointContact && d.lieAGhostId === f.ghostId
+				);
+				if (panneauImpact) {
+					panneauImpact.pourcentage = resultatRebond.pctImpact;
+					panneauImpact.cote = resultatRebond.coteImpact;
+					if (resultatRebond.couleurCible) {
+						panneauImpact.couleur = resultatRebond.couleurCible;
 					}
 				}
+
+
 
 				window.redessinerToutesLesLignes();
 				return;
@@ -975,22 +971,21 @@ function majBarreReglageGhost() {
 			f.enDeplacement = true;
 			f.curseurLevier = estRotationCentre ? { x: coords.x, y: coords.y } : null;
 
-			if (resultatGhost.pctImpact !== null) {
-				let panneauImpact = window.dessinsSauvegardes.find(
-					d => d.estPointContact && d.lieAGhostId === f.ghostId
-				);
-				if (!panneauImpact) {
-					const panneaux = window.dessinsSauvegardes.filter(d => d.estPointContact);
-					if (panneaux.length > 0) panneauImpact = panneaux[panneaux.length - 1];
-				}
-				if (panneauImpact) {
-					panneauImpact.pourcentage = resultatGhost.pctImpact;
-					panneauImpact.cote = resultatGhost.coteImpact;
-					if (resultatGhost.couleurCible) {
-						panneauImpact.couleur = resultatGhost.couleurCible;
-					}
+			let panneauImpact = window.dessinsSauvegardes.find(
+				d => d.estPointContact && d.lieAGhostId === f.ghostId
+			);
+			if (!panneauImpact) {
+				const panneaux = window.dessinsSauvegardes.filter(d => d.estPointContact);
+				if (panneaux.length > 0) panneauImpact = panneaux[panneaux.length - 1];
+			}
+			if (panneauImpact) {
+				panneauImpact.pourcentage = resultatGhost.pctImpact;
+				panneauImpact.cote = resultatGhost.coteImpact;
+				if (resultatGhost.couleurCible) {
+					panneauImpact.couleur = resultatGhost.couleurCible;
 				}
 			}
+
 
 			window.redessinerToutesLesLignes();
 			return;
@@ -1125,29 +1120,34 @@ function dessinerPointContact(x, y, couleur, pctFige, coteFige) {
 	ctx.lineWidth = 1;
 	ctx.stroke();
 
-	// --- 1. RENDU DE LA BILLE CIBLE ARRIÈRE (Dégradé 3D lissé) ---
-	ctx.save();
-	const gradCible = ctx.createRadialGradient(
-		centreCadreX - (rayonBille * 0.22), centreCadreY - (rayonBille * 0.22), rayonBille * 0.08,
-		centreCadreX, centreCadreY, rayonBille
-	);
-	gradCible.addColorStop(0, "#ffffff");
-	gradCible.addColorStop(0.35, couleurMarqueur);
-	gradCible.addColorStop(0.85, couleurMarqueur);
-	gradCible.addColorStop(1, obtenirOmbre3DCouleur(couleurMarqueur));
+		// --- 1. RENDU DE LA BILLE CIBLE ARRIÈRE (Masquée si aucun impact) ---
+	if (pct !== null && pct >= 0) {
+		ctx.save();
+		const gradCible = ctx.createRadialGradient(
+			centreCadreX - (rayonBille * 0.22), centreCadreY - (rayonBille * 0.22), rayonBille * 0.08,
+			centreCadreX, centreCadreY, rayonBille
+		);
+		gradCible.addColorStop(0, "#ffffff");
+		gradCible.addColorStop(0.35, couleurMarqueur);
+		gradCible.addColorStop(0.85, couleurMarqueur);
+		gradCible.addColorStop(1, obtenirOmbre3DCouleur(couleurMarqueur));
 
-	ctx.beginPath();
-	ctx.arc(centreCadreX, centreCadreY, rayonBille, 0, 2 * Math.PI);
-	ctx.fillStyle = gradCible;
-	ctx.fill();
+		ctx.beginPath();
+		ctx.arc(centreCadreX, centreCadreY, rayonBille, 0, 2 * Math.PI);
+		ctx.fillStyle = gradCible;
+		ctx.fill();
 
-	ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-	ctx.lineWidth = 1;
-	ctx.stroke();
-	ctx.restore();
+		ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+		ctx.lineWidth = 1;
+		ctx.stroke();
+		ctx.restore();
+	}
 
 	// --- 2. RENDU DE LA BILLE BLANCHE AVANT ---
-	const blancheX = Math.floor(centreCadreX - (decalageX * cote)) + adj;
+	const blancheX = (pct === null || pct < 0)
+		? centreCadreX
+		: Math.floor(centreCadreX - (decalageX * cote)) + adj;
+
 
 	ctx.save();
 	const gradBlanche = ctx.createRadialGradient(
@@ -1177,15 +1177,19 @@ function dessinerPointContact(x, y, couleur, pctFige, coteFige) {
 	ctx.textBaseline = "bottom";
 	ctx.fillText(window.LBL_CONTACT_TITRE, centreCadreX, centreCadreY - rayonBille - 21);
 
-	ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+		ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
 	ctx.textBaseline = "top";
 	ctx.fillStyle = "#ffffff";
-	if (pct === 100) {
+	if (pct === null || pct < 0) {
+		ctx.fillStyle = "rgba(150, 165, 185, 0.9)";
+		ctx.fillText(window.LBL_CONTACT_AUCUN, centreCadreX, centreCadreY + rayonBille + 18);
+	} else if (pct === 100) {
 		ctx.fillText(window.LBL_CONTACT_PLEIN, centreCadreX, centreCadreY + rayonBille + 18);
 	} else {
 		const coteTexte = cote === 1 ? window.LBL_CONTACT_GAUCHE : window.LBL_CONTACT_DROITE;
 		ctx.fillText(`${pct}% - ${coteTexte}`, centreCadreX, centreCadreY + rayonBille + 18);
 	}
+
 
 
 	ctx.restore();
@@ -1905,6 +1909,54 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	let estCoupImpossible = false;
 	let pctCalcule = null;
 	let coteCalcule = 1; // 1 = Gauche, -1 = Droite
+	
+	// --- CALCUL DU POURCENTAGE D'IMPACT, CÔTÉ ET ANGLE DE COUPE ---
+	const estModeBande = Boolean(donneeFigee && (donneeFigee.modeBandeAvant || donneeFigee.pointRebond));
+
+	if (cibleCentre && blancheCentre) {
+		const T = window.TRAD_OUTILS || {};
+		const pointOrigine = (donneeFigee && donneeFigee.pointRebond) ? donneeFigee.pointRebond : blancheCentre;
+
+		const vecTirX = ghostX - pointOrigine.x;
+		const vecTirY = ghostY - pointOrigine.y;
+		const vecImpactX = cibleCentre.x - ghostX;
+		const vecImpactY = cibleCentre.y - ghostY;
+
+		const normTir = Math.hypot(vecTirX, vecTirY);
+		const normImpact = Math.hypot(vecImpactX, vecImpactY);
+
+		if (normTir > 0.001 && normImpact > 0.001) {
+			const cosTheta = (vecTirX * vecImpactX + vecTirY * vecImpactY) / (normTir * normImpact);
+			const produitVectoriel = vecTirX * vecImpactY - vecTirY * vecImpactX;
+			coteCalcule = produitVectoriel >= 0 ? 1 : -1;
+			const coteStr = coteCalcule === 1 ? (T.coteG || "G") : (T.coteD || "D");
+
+			// L'alerte "Angle impossible" et le rouge s'appliquent UNIQUEMENT en tir direct (hors mode bande)
+			if (cosTheta < -0.005 && !estModeBande) {
+				estCoupImpossible = true;
+				pctCalcule = 0;
+				texteBadgeImpact = T.ghostImp || "Angle impossible (>90°)";
+			} else {
+				const cosClampe = Math.max(0, Math.min(1, cosTheta));
+				const angleDeg = (Math.acos(cosClampe) * 180) / Math.PI;
+				pctCalcule = Math.round(cosClampe * 100);
+
+				if (pctCalcule >= 100) {
+					pctCalcule = 100;
+					texteBadgeImpact = T.ghostPlein || "100% (Plein) · 0.0°";
+				} else if (pctCalcule <= 0) {
+					pctCalcule = 0;
+					texteBadgeImpact = (T.ghostFinesse || "0% · Finesse ({c}) · {a}°")
+						.replace('{c}', coteStr)
+						.replace('{a}', angleDeg.toFixed(1));
+				} else {
+					texteBadgeImpact = `${pctCalcule}% (${coteStr}) · ${angleDeg.toFixed(1)}°`;
+				}
+			}
+		}
+	}
+
+
 
 	
 
@@ -2077,18 +2129,52 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 
-		if (billeToucheeParRebond) {
+			if (billeToucheeParRebond) {
 			cibleCentre = billeToucheeParRebond.centre;
 			couleurCible = billeToucheeParRebond.couleur;
+
+			// Recalcule le pourcentage d'impact exact depuis le dernier segment de rebond
+			const T = window.TRAD_OUTILS || {};
+			const dernierPointRebond = pointsRebondsSuccessifs[pointsRebondsSuccessifs.length - 1];
+			const vecTirX = ghostX - dernierPointRebond.x;
+			const vecTirY = ghostY - dernierPointRebond.y;
+			const vecImpactX = cibleCentre.x - ghostX;
+			const vecImpactY = cibleCentre.y - ghostY;
+			const normTir = Math.hypot(vecTirX, vecTirY);
+			const normImpact = Math.hypot(vecImpactX, vecImpactY);
+
+			if (normTir > 0.001 && normImpact > 0.001) {
+				const cosClampe = Math.max(0, Math.min(1, (vecTirX * vecImpactX + vecTirY * vecImpactY) / (normTir * normImpact)));
+				const produitVectoriel = vecTirX * vecImpactY - vecTirY * vecImpactX;
+				coteCalcule = produitVectoriel >= 0 ? 1 : -1;
+				const coteStr = coteCalcule === 1 ? (T.coteG || "G") : (T.coteD || "D");
+				const angleDeg = (Math.acos(cosClampe) * 180) / Math.PI;
+				pctCalcule = Math.round(cosClampe * 100);
+
+				if (pctCalcule >= 100) {
+					pctCalcule = 100;
+					texteBadgeImpact = T.ghostPlein || "100% (Plein) · 0.0°";
+				} else if (pctCalcule <= 0) {
+					pctCalcule = 0;
+					texteBadgeImpact = (T.ghostFinesse || "0% · Finesse ({c}) · {a}°")
+						.replace('{c}', coteStr)
+						.replace('{a}', angleDeg.toFixed(1));
+				} else {
+					texteBadgeImpact = `${pctCalcule}% (${coteStr}) · ${angleDeg.toFixed(1)}°`;
+				}
+			}
 		} else {
 			cibleCentre = null;
+			pctCalcule = null;
+			texteBadgeImpact = null;
 		}
+
 
 	}
 
 
-		// --- TRACÉ DU COULOIR DE LA BILLE BLANCHE (Multi-bandes) ---
-	if (blancheCentre && (cibleCentre || pointsRebondsSuccessifs.length > 0)) {
+	// --- TRACÉ DU COULOIR DE LA BILLE BLANCHE (Multi-bandes & 360° libre) ---
+	if (blancheCentre) {
 		ctx.save();
 
 		const tracerCheminBlanche = () => {
@@ -2104,7 +2190,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.lineWidth = rayon * 2;
 		ctx.strokeStyle = estCoupImpossible
 			? "rgba(231, 76, 60, 0.14)"
-			: (!cibleCentre && pointsRebondsSuccessifs.length > 0 ? "rgba(241, 196, 15, 0.14)" : "rgba(255, 255, 255, 0.14)");
+			: "rgba(255, 255, 255, 0.14)";
 		tracerCheminBlanche();
 		ctx.stroke();
 
@@ -2113,24 +2199,27 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.lineWidth = 1.5;
 		ctx.strokeStyle = estCoupImpossible
 			? "rgba(231, 76, 60, 0.7)"
-			: (!cibleCentre && pointsRebondsSuccessifs.length > 0 ? "rgba(241, 196, 15, 0.75)" : "rgba(255, 255, 255, 0.65)");
+			: "rgba(255, 255, 255, 0.65)";
 		tracerCheminBlanche();
 		ctx.stroke();
 
-		// 3. Poignée interactive du 1er point de rebond + repères sur les rebonds suivants
+				// 3. Poignée interactive du 1er point de rebond uniquement
 		ctx.setLineDash([]);
-		pointsRebondsSuccessifs.forEach((pt, idx) => {
+		if (pointsRebondsSuccessifs.length > 0) {
+			const pt = pointsRebondsSuccessifs[0];
 			ctx.beginPath();
-			ctx.arc(pt.x, pt.y, idx === 0 ? 4.5 : 2.5, 0, 2 * Math.PI);
-			ctx.fillStyle = idx === 0 ? "#38bdf8" : "rgba(255, 255, 255, 0.65)";
+			ctx.arc(pt.x, pt.y, 4.5, 0, 2 * Math.PI);
+			ctx.fillStyle = "#38bdf8";
 			ctx.fill();
 			ctx.lineWidth = 1.2;
 			ctx.strokeStyle = "rgba(11, 15, 23, 0.75)";
 			ctx.stroke();
-		});
+		}
+
 
 		ctx.restore();
 	}
+
 
 
 	if (cibleCentre) {
@@ -2663,28 +2752,69 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 	}
 
-	// 4. Dessin de la Bille Fantôme
+		// 4. Dessin de la Bille Fantôme (Cercle si contact bille, Flèche courte pointillée en dégradé si tir dans le vide)
 	ctx.save();
-	ctx.beginPath();
-	ctx.arc(ghostX, ghostY, rayon, 0, 2 * Math.PI);
-	ctx.fillStyle = estCoupImpossible ? "rgba(231, 76, 60, 0.25)" : "rgba(255, 255, 255, 0.18)";
-	ctx.fill();
+	if (cibleCentre) {
+		ctx.beginPath();
+		ctx.arc(ghostX, ghostY, rayon, 0, 2 * Math.PI);
+		ctx.fillStyle = estCoupImpossible ? "rgba(231, 76, 60, 0.25)" : "rgba(255, 255, 255, 0.18)";
+		ctx.fill();
 
-	ctx.lineWidth = 2;
-	ctx.strokeStyle = estCoupImpossible ? "#e74c3c" : "#ffffff";
-	ctx.setLineDash([3, 3]);
-	ctx.stroke();
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = estCoupImpossible ? "#e74c3c" : "#ffffff";
+		ctx.setLineDash([3, 3]);
+		ctx.stroke();
 
-	ctx.beginPath();
-	ctx.setLineDash([]);
-	ctx.arc(ghostX, ghostY, 2, 0, 2 * Math.PI);
-	ctx.fillStyle = estCoupImpossible ? "#e74c3c" : "#ffffff";
-	ctx.fill();
+		ctx.beginPath();
+		ctx.setLineDash([]);
+		ctx.arc(ghostX, ghostY, 2, 0, 2 * Math.PI);
+		ctx.fillStyle = estCoupImpossible ? "#e74c3c" : "#ffffff";
+		ctx.fill();
+	} else {
+		const origineDir = pointsRebondsSuccessifs.length > 0
+			? pointsRebondsSuccessifs[pointsRebondsSuccessifs.length - 1]
+			: blancheCentre;
+
+		const angleDir = origineDir
+			? Math.atan2(ghostY - origineDir.y, ghostX - origineDir.x)
+			: 0;
+
+		const cos = Math.cos(angleDir);
+		const sin = Math.sin(angleDir);
+
+		// Centre la flèche (26 px au total : 13 px avant ghostX/Y, 13 px après)
+		const demiLongueur = 7;
+		const debutX = ghostX - cos * demiLongueur;
+		const debutY = ghostY - sin * demiLongueur;
+		const finLimitee = limiterAuTapis(ghostX, ghostY, angleDir, demiLongueur, false, 0);
+
+		const gradFleche = ctx.createLinearGradient(debutX, debutY, finLimitee.x, finLimitee.y);
+		gradFleche.addColorStop(0, "rgba(255, 255, 255, 0.90)");
+		gradFleche.addColorStop(0.55, "rgba(255, 255, 255, 0.35)");
+		gradFleche.addColorStop(1, "rgba(255, 255, 255, 0.08)");
+
+		ctx.beginPath();
+		ctx.setLineDash([3, 4]);
+		ctx.lineWidth = 2;
+		ctx.lineCap = "round";
+		ctx.strokeStyle = gradFleche;
+		ctx.moveTo(debutX, debutY);
+		ctx.lineTo(finLimitee.x, finLimitee.y);
+		ctx.stroke();
+
+		dessinerPointeFleche(debutX, debutY, finLimitee.x, finLimitee.y,  "#ffffff");
+	}
+ 
+	
 	ctx.restore();
 
 
-	// 4 bis. Fil de précision (Bras de levier) et repères visuels d'angle verrouillé
-	if (donneeFigee && donneeFigee.enDeplacement && donneeFigee.curseurLevier) {
+
+
+
+		// 4 bis. Fil de précision (Bras de levier) et repères visuels d'angle verrouillé
+	if (donneeFigee && donneeFigee.enDeplacement && donneeFigee.curseurLevier && donneeFigee._modeEditionLigne !== 'move-rebond-ghost') {
+
 		ctx.save();
 
 		// 1. Anneau central lumineux sur le Ghost indiquant le verrouillage d'angle
@@ -2811,6 +2941,25 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		donneeFigee.points = [{ x: ghostX, y: ghostY }];
 	}
 
+		// Synchronise la position du cadre de sélection avec la position physique du Ghost
+	if (donneeFigee && Array.isArray(donneeFigee.points)) {
+		donneeFigee.points = [{ x: ghostX, y: ghostY }];
+	}
+
+	// Synchronisation automatique du panneau d'impact lié (Force, Effet, Mouvement)
+	if (donneeFigee && donneeFigee.ghostId) {
+		const panneauImpact = window.dessinsSauvegardes.find(
+			d => d.estPointContact && d.lieAGhostId === donneeFigee.ghostId
+		);
+		if (panneauImpact) {
+			panneauImpact.pourcentage = pctCalcule;
+			panneauImpact.cote = coteCalcule;
+			if (couleurCible && cibleCentre) {
+				panneauImpact.couleur = couleurCible;
+			}
+		}
+	}
+
 	return {
 		x: ghostX,
 		y: ghostY,
@@ -2821,6 +2970,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		coteImpact: coteCalcule,
 		estCoupImpossible: estCoupImpossible
 	};
+
 }
 
 
@@ -3932,7 +4082,7 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 		// 1. Si un Ghost est en train d'être placé (aperçu en direct sous le doigt/curseur)
 		if (formeActive === 'ghostBall') {
 			const resApercu = dessinerBilleFantome(mouseX, mouseY, '#ffffff');
-			if (resApercu && resApercu.blancheCentre && resApercu.cibleCentre && !resApercu.estCoupImpossible) {
+			if (resApercu && resApercu.blancheCentre) {
 				infosBaguette = {
 					bx: resApercu.blancheCentre.x,
 					by: resApercu.blancheCentre.y,
@@ -3942,45 +4092,40 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 			}
 		}
 
+
 		// 2. Sinon, on récupère le Ghost enregistré sur le tapis (sélectionné en priorité, ou le dernier)
-		if (!infosBaguette) {
-			const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
-				? window.formeTactiqueSelectionnee
-				: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+if (!infosBaguette) {
+	const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+		? window.formeTactiqueSelectionnee
+		: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
 
-			if (ghostCible && (ghostCible.cibleCentre || ghostCible.pointRebond) && ghostCible.points && ghostCible.points.length > 0) {
-				let blanchePos = ghostCible.blancheCentre;
-				if (Array.isArray(activeBalls)) {
-					const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
-					if (cueBall && cueBall.style.display !== 'none') {
-						blanchePos = {
-							x: (parseFloat(cueBall.style.left) || 0) + 12,
-							y: (parseFloat(cueBall.style.top) || 0) + 12
-						};
-					}
-				}
-
-				if (blanchePos) {
-					const gx = ghostCible.points[0].x;
-					const gy = ghostCible.points[0].y;
-					const dirTirX = gx - blanchePos.x;
-					const dirTirY = gy - blanchePos.y;
-
-					// Sécurité si cibleCentre est null (ex: rebond 1 bande qui manque la bille)
-					let coupValide = true;
-					if (ghostCible.cibleCentre) {
-						const vecCibleX = ghostCible.cibleCentre.x - gx;
-						const vecCibleY = ghostCible.cibleCentre.y - gy;
-						coupValide = (vecCibleX * dirTirX + vecCibleY * dirTirY) >= -0.5;
-					}
-
-					if (coupValide) {
-						const cibleQueue = ghostCible.pointRebond || { x: gx, y: gy };
-						infosBaguette = { bx: blanchePos.x, by: blanchePos.y, gx: cibleQueue.x, gy: cibleQueue.y };
-					}
-				}
+	if (ghostCible && ghostCible.points && ghostCible.points.length > 0) {
+		let blanchePos = ghostCible.blancheCentre;
+		if (Array.isArray(activeBalls)) {
+			const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
+			if (cueBall && cueBall.style.display !== 'none') {
+				blanchePos = {
+					x: (parseFloat(cueBall.style.left) || 0) + 12,
+					y: (parseFloat(cueBall.style.top) || 0) + 12
+				};
 			}
 		}
+
+		if (blanchePos) {
+			const cibleQueue = ghostCible.pointRebond || {
+				x: ghostCible.points[0].x,
+				y: ghostCible.points[0].y
+			};
+			infosBaguette = {
+				bx: blanchePos.x,
+				by: blanchePos.y,
+				gx: cibleQueue.x,
+				gy: cibleQueue.y
+			};
+		}
+	}
+}
+
 
 				// Rendu final de la baguette réaliste au-dessus des billes (z-index: 20)
 		let cueEl = document.getElementById('pool-cue-stick');
@@ -3996,7 +4141,7 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 				z-index: 20;
 				filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.55));
 			`;
-			cueEl.innerHTML = `
+									cueEl.innerHTML = `
 	<div style="
 		width: 100%;
 		height: 100%;
@@ -4004,17 +4149,16 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 		align-items: center;
 		position: relative;
 	">
-		<!-- 1. Procédé (Tip) discret, fin et légèrement craie -->
+		<!-- 1. Procédé (Tip) bleu uni sans dégradé -->
 		<div style="
-			width: 2px;
-			height: 4px;
+			width: 2.5px;
+			height: 4.5px;
 			border-radius: 50% 0 0 50%;
-			background: radial-gradient(circle at 35% 35%, #64748b 0%, #2563eb 55%, #172554 100%);
-			box-shadow: inset 0 -0.8px 1px rgba(0,0,0,0.7);
+			background: #2563eb;
 			flex-shrink: 0;
 		"></div>
 
-		<!-- 2. Corps conique (Pastille noire + Virole + Flèche érable + Joint + Fût + Grip + Talon) -->
+		<!-- 2. Corps conique (Virole + Flèche + Joint + Fût + Grip + Bague sombre + Talon clair) -->
 		<div style="
 			flex: 1;
 			height: 100%;
@@ -4034,22 +4178,23 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 					transparent 89px, transparent 90px),
 				/* Matériaux de la queue */
 				linear-gradient(90deg,
-					#090d16 0px, #090d16 1px,        /* Pastille fibre noire sous le procédé */
-					#ffffff 1px, #e2e8f0 11px,       /* Virole blanche */
-					#94a3b8 11px, #94a3b8 11.8px,    /* Bague de jonction virole */
-					#f6dec0 11.8px, #d89b56 72px,    /* Flèche en érable naturel */
+					#ffffff 0px, #e2e8f0 5px,        /* Virole blanche directe (5px) */
+					#94a3b8 5px, #94a3b8 5.8px,      /* Bague de jonction virole */
+					#f6dec0 5.8px, #d89b56 72px,     /* Flèche en érable naturel */
 					#1e293b 72px, #1e293b 73.5px,    /* Bague décorative avant joint */
 					#f8fafc 73.5px, #64748b 78px,    /* Joint en acier inoxydable */
 					#1e293b 78px, #1e293b 79.5px,    /* Bague décorative après joint */
 					#6b2d14 79.5px, #3b1708 88px,    /* Avant-bras en palissandre */
 					#1c1917 88px, #0c0a09 128px,     /* Grip en lin noir */
 					#5c2410 128px, #2b1006 136px,    /* Manchon arrière en bois */
-					#f8fafc 136px, #cbd5e1 137.5px,  /* Bague de talon */
-					#18181b 137.5px, #09090b 141.5px /* Talon caoutchouc */
+					#18181b 136px, #09090b 137.5px,  /* Bague de talon sombre */
+					#f8fafc 137.5px, #cbd5e1 141.5px /* Talon clair */
 				);
 		"></div>
 	</div>
 `;
+
+
 
 
 			table.appendChild(cueEl);
@@ -4333,20 +4478,18 @@ document.addEventListener('keydown', (e) => {
 		window.redessinerToutesLesLignes();
 	}
 
-		// ROTATION MICRO-MÉTRIQUE DE LA BILLE FANTÔME AUX FLÈCHES GAUCHE / DROITE
+	// ROTATION MICRO-MÉTRIQUE DE LA BILLE FANTÔME AUX FLÈCHES GAUCHE / DROITE
 	if (['ArrowLeft', 'ArrowRight'].includes(e.key) && window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall) {
 		const formeGhost = window.formeTactiqueSelectionnee;
-				if (formeGhost.cibleCentre && formeGhost.points && formeGhost.points.length > 0) {
+		if (formeGhost.cibleCentre && formeGhost.points && formeGhost.points.length > 0) {
 			e.preventDefault();
 
 			const ptActuel = formeGhost.points[0];
 			let angleActuel = Math.atan2(ptActuel.y - formeGhost.cibleCentre.y, ptActuel.x - formeGhost.cibleCentre.x);
 
-
 			const pasDegres = e.shiftKey ? 1.0 : 0.2;
 			const direction = (e.key === 'ArrowRight') ? -1 : 1; // Inversé pour correspondre au côté de coupe
 			angleActuel += direction * ((pasDegres * Math.PI) / 180);
-
 
 			const resultatGhost = dessinerBilleFantome(0, 0, formeGhost.couleur, formeGhost, angleActuel);
 			formeGhost.points = [{ x: resultatGhost.x, y: resultatGhost.y }];
@@ -4366,6 +4509,7 @@ document.addEventListener('keydown', (e) => {
 			return;
 		}
 	}
+
 
 	
 	
@@ -4857,7 +5001,7 @@ if (outilTactiqueActif === 'ghostBall') {
 
 
 	// --- DÉPÔT AUTOMATIQUE DES PANNEAUX IMPACT ET EFFET LIÉS À CE GHOST ---
-	if (resultatGhost.pctImpact !== null) {
+	if (resultatGhost.blancheCentre) {
 		const milieuTableY = 200;
 
 		// 1. Panneau Quantité d'Impact (décalé légèrement à gauche : X = 310)
