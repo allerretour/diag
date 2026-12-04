@@ -4126,79 +4126,123 @@ if (!infosBaguette) {
 	}
 }
 
+// Rendu final de la baguette réaliste au-dessus des billes (z-index: 20)
+let cueEl = document.getElementById('pool-cue-stick');
+if (!cueEl && table) {
+	cueEl = document.createElement('div');
+	cueEl.id = 'pool-cue-stick';
+	cueEl.style.cssText = `
+		position: absolute;
+		height: 12px;
+		width: 175px;
+		transform-origin: 0 50%;
+		pointer-events: none;
+		z-index: 20;
+		filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
+	`;
 
-				// Rendu final de la baguette réaliste au-dessus des billes (z-index: 20)
-		let cueEl = document.getElementById('pool-cue-stick');
-		if (!cueEl && table) {
-			cueEl = document.createElement('div');
-			cueEl.id = 'pool-cue-stick';
-			cueEl.style.cssText = `
-				position: absolute;
-				height: 11px;
-				width: 145px;
-				transform-origin: 0 50%;
-				pointer-events: none;
-				z-index: 20;
-				filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.55));
-			`;
-									cueEl.innerHTML = `
-	<div style="
-		width: 100%;
-		height: 100%;
-		display: flex;
-		align-items: center;
-		position: relative;
-	">
-		<!-- 1. Procédé (Tip) bleu uni sans dégradé -->
-		<div style="
-			width: 2.5px;
-			height: 4.5px;
-			border-radius: 50% 0 0 50%;
-			background: #2563eb;
-			flex-shrink: 0;
-		"></div>
+	cueEl.innerHTML = `
+		<svg width="100%" height="100%" viewBox="0 0 350 24" preserveAspectRatio="none" style="display: block; overflow: visible;">
+			<defs>
+				<!-- Dégradé du bois d'érable (flèche) -->
+				<linearGradient id="mapleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+					<stop offset="0%" stop-color="#f9e6cf" />
+					<stop offset="65%" stop-color="#e5b378" />
+					<stop offset="100%" stop-color="#c98642" />
+				</linearGradient>
 
-		<!-- 2. Corps conique (Virole + Flèche + Joint + Fût + Grip + Bague sombre + Talon clair) -->
-		<div style="
-			flex: 1;
-			height: 100%;
-			clip-path: polygon(0 28%, 100% 7%, 100% 93%, 0 72%);
-			border-radius: 0 3px 3px 0;
-			background:
-				/* Reflet cylindrique 3D sur toute la longueur */
-				linear-gradient(180deg,
-					rgba(0,0,0,0.5) 0%,
-					rgba(255,255,255,0.45) 28%,
-					rgba(255,255,255,0.08) 52%,
-					rgba(0,0,0,0.62) 100%),
-				/* Micro-texture du grip en lin irlandais (88px à 128px) */
-				repeating-linear-gradient(90deg,
-					transparent 0px, transparent 88px,
-					rgba(0,0,0,0.22) 88px, rgba(0,0,0,0.22) 89px,
-					transparent 89px, transparent 90px),
-				/* Matériaux de la queue */
-				linear-gradient(90deg,
-					#ffffff 0px, #e2e8f0 5px,        /* Virole blanche directe (5px) */
-					#94a3b8 5px, #94a3b8 5.8px,      /* Bague de jonction virole */
-					#f6dec0 5.8px, #d89b56 72px,     /* Flèche en érable naturel */
-					#1e293b 72px, #1e293b 73.5px,    /* Bague décorative avant joint */
-					#f8fafc 73.5px, #64748b 78px,    /* Joint en acier inoxydable */
-					#1e293b 78px, #1e293b 79.5px,    /* Bague décorative après joint */
-					#6b2d14 79.5px, #3b1708 88px,    /* Avant-bras en palissandre */
-					#1c1917 88px, #0c0a09 128px,     /* Grip en lin noir */
-					#5c2410 128px, #2b1006 136px,    /* Manchon arrière en bois */
-					#18181b 136px, #09090b 137.5px,  /* Bague de talon sombre */
-					#f8fafc 137.5px, #cbd5e1 141.5px /* Talon clair */
-				);
-		"></div>
-	</div>
-`;
+				<!-- Dégradé du bois exotique (fût/avant-bras) -->
+				<linearGradient id="rosewoodGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+					<stop offset="0%" stop-color="#5c230c" />
+					<stop offset="100%" stop-color="#2b0e04" />
+				</linearGradient>
+
+				<!-- Dégradé métallique (joint acier) -->
+				<linearGradient id="steelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+					<stop offset="0%" stop-color="#94a3b8" />
+					<stop offset="30%" stop-color="#ffffff" />
+					<stop offset="55%" stop-color="#cbd5e1" />
+					<stop offset="100%" stop-color="#475569" />
+				</linearGradient>
+
+				<!-- Texture du grip (lin irlandais noir/blanc moucheté) -->
+				<pattern id="irishLinen" width="4" height="24" patternUnits="userSpaceOnUse">
+					<rect width="4" height="24" fill="#18181b" />
+					<line x1="1" y1="0" x2="1" y2="24" stroke="#27272a" stroke-width="1" />
+					<line x1="3" y1="0" x2="3" y2="24" stroke="#09090b" stroke-width="1" />
+					<circle cx="2" cy="8" r="0.6" fill="#52525b" opacity="0.5" />
+					<circle cx="0.5" cy="16" r="0.6" fill="#52525b" opacity="0.4" />
+				</pattern>
+
+				<!-- Reflet 3D cylindrique global -->
+				<linearGradient id="cylinderLight" x1="0%" y1="0%" x2="0%" y2="100%">
+					<stop offset="0%" stop-color="#000000" stop-opacity="0.45" />
+					<stop offset="22%" stop-color="#ffffff" stop-opacity="0.5" />
+					<stop offset="45%" stop-color="#ffffff" stop-opacity="0.05" />
+					<stop offset="80%" stop-color="#000000" stop-opacity="0.55" />
+					<stop offset="100%" stop-color="#000000" stop-opacity="0.75" />
+				</linearGradient>
+
+				<!-- Masque conique symétrique autour de Y=12 -->
+				<clipPath id="cueShape">
+					<path d="M 5,8.5 L 342,2.5 Q 345,2.5 345,5.5 L 345,18.5 Q 345,21.5 342,21.5 L 5,15.5 Z" />
+				</clipPath>
+			</defs>
+
+			<!-- 1. Procédé (Tip) calé exactement sur X=0, Y=12 -->
+			<path d="M 5,8.5 C 0,8.5 0,15.5 5,15.5 Z" fill="#1d4ed8" />
+			<path d="M 4.5,9.2 C 1.5,9.5 1.5,12 4.5,11.5 Z" fill="#60a5fa" opacity="0.6" />
+
+			<!-- 2. Corps de la baguette masqué en cône -->
+			<g clip-path="url(#cueShape)">
+				<!-- Virole blanche -->
+				<rect x="5" y="0" width="13" height="24" fill="#f8fafc" />
+				<rect x="17.5" y="0" width="1" height="24" fill="#94a3b8" />
+
+				<!-- Flèche en érable -->
+				<rect x="18.5" y="0" width="165" height="24" fill="url(#mapleGrad)" />
+
+				<!-- Joint en acier inoxydable -->
+				<rect x="183.5" y="0" width="3" height="24" fill="#0f172a" />
+				<rect x="186.5" y="0" width="1.5" height="24" fill="#e2e8f0" />
+				<rect x="188" y="0" width="11" height="24" fill="url(#steelGrad)" />
+				<rect x="199" y="0" width="1.5" height="24" fill="#e2e8f0" />
+				<rect x="200.5" y="0" width="3" height="24" fill="#0f172a" />
+
+				<!-- Avant-bras en bois sombre -->
+				<rect x="203.5" y="0" width="44" height="24" fill="url(#rosewoodGrad)" />
+				
+				<!-- Pointes décoratives -->
+				<polygon points="247,5 215,8.5 247,10" fill="#f3e5ab" opacity="0.85" />
+				<polygon points="247,14 215,15.5 247,19" fill="#f3e5ab" opacity="0.85" />
+				<polygon points="247,6.2 224,8.5 247,9.2" fill="#b91c1c" opacity="0.8" />
+				<polygon points="247,14.8 224,15.5 247,17.8" fill="#b91c1c" opacity="0.8" />
+
+				<!-- Bague de transition -->
+				<rect x="247.5" y="0" width="2.5" height="24" fill="#e2e8f0" />
+
+				<!-- Grip en lin irlandais -->
+				<rect x="250" y="0" width="74" height="24" fill="url(#irishLinen)" />
+
+				<!-- Talon -->
+				<rect x="324" y="0" width="2.5" height="24" fill="#e2e8f0" />
+				<rect x="326.5" y="0" width="13.5" height="24" fill="url(#rosewoodGrad)" />
+				
+				<!-- Embout blanc -->
+				<rect x="340" y="0" width="6" height="24" fill="#f8fafc" />
+
+				<!-- Éclairage cylindrique 3D -->
+				<rect x="5" y="0" width="341" height="24" fill="url(#cylinderLight)" />
+			</g>
+
+			<!-- 3. Bumper en caoutchouc noir -->
+			<path d="M 345,5 L 348.5,5.5 Q 350,5.5 350,7.5 L 350,16.5 Q 350,18.5 348.5,18.5 L 345,19 Z" fill="#18181b" />
+		</svg>
+	`;
+	table.appendChild(cueEl);
+}
 
 
-
-
-			table.appendChild(cueEl);
-		}
 
 		const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
