@@ -3371,7 +3371,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	}
 
 	function dessinerCible(x, y, couleur) {
-	ctx.save(); // Sauvegarde l'état global du canvas
+	ctx.save();
 
 	// === FORCE LE LISSAGE ET LES LIGNES PLEINES POUR LA CIBLE ===
 	ctx.setLineDash([]);
@@ -3396,26 +3396,49 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 	ctx.beginPath();
 	ctx.rect(zoneUtileX, zoneUtileY, zoneUtileLargeur, zoneUtileHauteur);
-	ctx.clip(); 
+	ctx.clip();
 
-	// Ajustement de 0.5px pour éviter le flou de pixel-straddling sur les lignes fines
 	const adjX = (ctx.lineWidth % 2 === 1) ? 0.5 : 0;
 	const posX = x + adjX;
 	const posY = y + adjX;
 
-	// --- 3. DESSIN DU FOND ULTRA-DOUX A 20% (Plus élégant que 30%) ---
-	ctx.save();
-	ctx.fillStyle = couleur;
-	ctx.globalAlpha = 0.20;
+	let r1 = 87.5;
+	let r2 = r1 * (2 / 3);
+	let r3 = r1 * (1 / 3);
 
+	// --- 3. REMPLISSAGE DES ZONES DE COULEUR (TRANSPARENCE DOUCE À 35%) ---
+	ctx.save();
+	ctx.globalAlpha = 0.60; // Ajustez entre 0.25 et 0.50 selon l'intensité souhaitée sur le tapis
+
+	// a) Fond carré extérieur : Vert (#4ade80 / #22c55e)
+	ctx.fillStyle = "#4ade80";
 	ctx.beginPath();
 	ctx.roundRect(posX - 87.5, posY - 87.5, 175, 175, 8);
 	ctx.fill();
+
+	// b) Cercle extérieur (Zone 2) : Bleu (#3b82f6)
+	ctx.fillStyle = "#3b82f6";
+	ctx.beginPath();
+	ctx.arc(posX, posY, r1, 0, 2 * Math.PI);
+	ctx.fill();
+
+	// c) Cercle intermédiaire (Zone 3) : Rouge (#ef4444)
+	ctx.fillStyle = "#ef4444";
+	ctx.beginPath();
+	ctx.arc(posX, posY, r2, 0, 2 * Math.PI);
+	ctx.fill();
+
+	// d) Cercle central (Zone 5) : Jaune vif (#facc15)
+	ctx.fillStyle = "#facc15";
+	ctx.beginPath();
+	ctx.arc(posX, posY, r3, 0, 2 * Math.PI);
+	ctx.fill();
+
 	ctx.restore();
 
-	// --- 4. DESSIN DES CONTOURS DE LA CIBLE ---
-	ctx.strokeStyle = couleur;
-	ctx.lineWidth = 1.5; // Légèrement affiné pour un rendu plus net et soigné
+	// --- 4. DESSIN DES CONTOURS NOIRS DE LA CIBLE ---
+	ctx.strokeStyle = "#111827";
+	ctx.lineWidth = 1.8;
 	ctx.lineCap = 'round';
 
 	// Carré extérieur avec coins arrondis
@@ -3424,16 +3447,14 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	ctx.stroke();
 
 	// Cercles de la cible
-	let r1 = 87.5;
-	let r2 = r1 * (2 / 3);
-	let r3 = r1 * (1 / 3);
-
 	ctx.beginPath();
 	ctx.arc(posX, posY, r1, 0, 2 * Math.PI);
 	ctx.stroke();
+
 	ctx.beginPath();
 	ctx.arc(posX, posY, r2, 0, 2 * Math.PI);
 	ctx.stroke();
+
 	ctx.beginPath();
 	ctx.arc(posX, posY, r3, 0, 2 * Math.PI);
 	ctx.stroke();
@@ -3446,8 +3467,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	ctx.lineTo(posX, posY + r1);
 	ctx.stroke();
 
-	// --- 5. CONFIGURATION ET ROTATION DU CADRAN DES CHIFFRES ---
-	ctx.fillStyle = couleur;
+	// --- 5. CONFIGURATION ET ROTATION DU CADRAN DES CHIFFRES (EN NOIR) ---
+	ctx.fillStyle = "#111827";
 	ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
@@ -3469,8 +3490,9 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	ctx.fillText("3", posX + dist3 * cosAngle, posY + dist3 * sinAngle);
 	ctx.fillText("5", posX + dist5 * cosAngle, posY + dist5 * sinAngle);
 
-	ctx.restore(); 
+	ctx.restore();
 }
+
 
 
 
@@ -4246,39 +4268,21 @@ if (!cueEl && table) {
 
 		const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-		if (cueEl) {
-			if (infosBaguette && dessinsVisibles) {
-				const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
-				const angleDeg = angleRad * (180 / Math.PI);
+	if (cueEl) {
+	if (infosBaguette && dessinsVisibles) {
+		const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
+		const angleDeg = angleRad * (180 / Math.PI);
 
-				cueEl.style.left = `${infosBaguette.bx}px`;
-				cueEl.style.top = `${infosBaguette.by - 5.5}px`;
-				cueEl.style.transform = `rotate(${angleDeg}deg) translateX(15px)`;
-				cueEl.style.display = 'block';
+		cueEl.style.left = `${infosBaguette.bx}px`;
+		cueEl.style.top = `${infosBaguette.by - 6}px`; // -6px pour centrer parfaitement les 12px de hauteur
+		cueEl.style.transform = `rotate(${angleDeg}deg) translateX(15px)`;
+		cueEl.style.clipPath = 'none';
+		cueEl.style.display = 'block';
+	} else {
+		cueEl.style.display = 'none';
+	}
+}
 
-				// Troncature au bord extérieur du cadre en bois (#table-frame : 860x460, padding 30px)
-				const frameMinX = -30, frameMaxX = 830;
-				const frameMinY = -30, frameMaxY = 430;
-				const cos = Math.cos(angleRad);
-				const sin = Math.sin(angleRad);
-				let distMaxCentre = 160; // 15px (décalage) + 145px (longueur baguette)
-
-				if (cos > 0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMaxX - infosBaguette.bx) / cos);
-				else if (cos < -0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMinX - infosBaguette.bx) / cos);
-
-				if (sin > 0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMaxY - infosBaguette.by) / sin);
-				else if (sin < -0.0001) distMaxCentre = Math.min(distMaxCentre, (frameMinY - infosBaguette.by) / sin);
-
-				const longueurVisible = Math.max(0, distMaxCentre - 15);
-				const coupeDroite = Math.max(0, 145 - longueurVisible);
-
-				cueEl.style.clipPath = coupeDroite > 0
-					? `inset(-10px ${coupeDroite.toFixed(1)}px -10px -10px)`
-					: 'none';
-			} else {
-				cueEl.style.display = 'none';
-			}
-		}
 
 
 
