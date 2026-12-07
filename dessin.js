@@ -770,6 +770,160 @@ function majBarreReglageGhost() {
 		}
 	}
 
+
+
+
+
+// ====================================================================
+// ALIGNEMENT MAGNÉTIQUE ET GUIDES VISUELS (EFFET, IMPACT, POST-IT)
+// ====================================================================
+window.guidesAlignementPanneaux = [];
+
+function obtenirBoiteEnglobantePanneau(d) {
+	if (!d || !d.points || !d.points.length) return null;
+	const cx = d.points[0].x;
+	const cy = d.points[0].y;
+	let w = 0, h = 0;
+
+	if (d.estPointContact) {
+		w = 150; h = 125;
+	} else if (d.estEffetBlanche) {
+		w = (d.force || 0) > 0 ? 150 : 110;
+		h = 125;
+	} else if (d.estPostIt) {
+		w = d._largeurActuelle || 165;
+		h = d._hauteurActuelle || 46;
+	} else {
+		return null;
+	}
+
+	return {
+		cx, cy, w, h,
+		left: cx - w / 2,
+		right: cx + w / 2,
+		top: cy - h / 2,
+		bottom: cy + h / 2
+	};
+}
+
+function calculerAlignementPanneau(formeActive, targetX, targetY) {
+	window.guidesAlignementPanneaux = [];
+	const tempForme = { ...formeActive, points: [{ x: targetX, y: targetY }] };
+	const box = obtenirBoiteEnglobantePanneau(tempForme);
+	if (!box) return { x: targetX, y: targetY };
+
+	const SEUIL = 10;       // Distance d'attraction en pixels
+	const ESPACEMENT = 10;  // Écart entre deux panneaux côte à côte
+	const MARGE_TAPIS = 10; // Marge fixe par rapport aux bandes du tapis
+
+	// Repères géométriques de la surface de jeu utile (754x364 à partir de 19,18)
+	const tapisLeft = 19;
+	const tapisTop = 18;
+	const tapisRight = 19 + 754;  // 773
+	const tapisBottom = 18 + 364; // 382
+	const tapisCx = tapisLeft + 754 / 2; // 396
+	const tapisCy = tapisTop + 364 / 2;  // 200
+
+	let snapX = targetX;
+	let snapY = targetY;
+	let bestDx = SEUIL + 1;
+	let bestDy = SEUIL + 1;
+
+	// --- A. AIMANTATION SUR LES BORDS ET LE CENTRE DU TAPIS ---
+	const repèresTapisX = [
+		{ val: tapisLeft + MARGE_TAPIS + box.w / 2, guide: tapisLeft + MARGE_TAPIS, min: tapisTop, max: tapisBottom },
+		{ val: tapisRight - MARGE_TAPIS - box.w / 2, guide: tapisRight - MARGE_TAPIS, min: tapisTop, max: tapisBottom },
+		{ val: tapisCx, guide: tapisCx, min: tapisTop, max: tapisBottom }
+	];
+
+	repèresTapisX.forEach(c => {
+		const diff = Math.abs(targetX - c.val);
+		if (diff < bestDx) {
+			bestDx = diff;
+			snapX = c.val;
+			window.guidesAlignementPanneaux = window.guidesAlignementPanneaux.filter(g => g.type !== 'V');
+			window.guidesAlignementPanneaux.push({ type: 'V', pos: c.guide, min: c.min, max: c.max });
+		}
+	});
+
+	const repèresTapisY = [
+		{ val: tapisTop + MARGE_TAPIS + box.h / 2, guide: tapisTop + MARGE_TAPIS, min: tapisLeft, max: tapisRight },
+		{ val: tapisBottom - MARGE_TAPIS - box.h / 2, guide: tapisBottom - MARGE_TAPIS, min: tapisLeft, max: tapisRight },
+		{ val: tapisCy, guide: tapisCy, min: tapisLeft, max: tapisRight }
+	];
+
+	repèresTapisY.forEach(c => {
+		const diff = Math.abs(targetY - c.val);
+		if (diff < bestDy) {
+			bestDy = diff;
+			snapY = c.val;
+			window.guidesAlignementPanneaux = window.guidesAlignementPanneaux.filter(g => g.type !== 'H');
+			window.guidesAlignementPanneaux.push({ type: 'H', pos: c.guide, min: c.min, max: c.max });
+		}
+	});
+
+	// --- B. AIMANTATION ENTRE PANNEAUX (EFFET, IMPACT, POST-IT) ---
+	window.dessinsSauvegardes.forEach(autre => {
+		if (autre === formeActive) return;
+		const oBox = obtenirBoiteEnglobantePanneau(autre);
+		if (!oBox) return;
+
+		const candidatsX = [
+			{ val: oBox.cx, guide: oBox.cx },
+			{ val: oBox.left + box.w / 2, guide: oBox.left },
+			{ val: oBox.right - box.w / 2, guide: oBox.right },
+			{ val: oBox.right + ESPACEMENT + box.w / 2, guide: oBox.right + ESPACEMENT / 2 },
+			{ val: oBox.left - ESPACEMENT - box.w / 2, guide: oBox.left - ESPACEMENT / 2 }
+		];
+
+		candidatsX.forEach(c => {
+			const diff = Math.abs(targetX - c.val);
+			if (diff < bestDx) {
+				bestDx = diff;
+				snapX = c.val;
+				window.guidesAlignementPanneaux = window.guidesAlignementPanneaux.filter(g => g.type !== 'V');
+				window.guidesAlignementPanneaux.push({
+					type: 'V',
+					pos: c.guide,
+					min: Math.min(box.top, oBox.top) - 10,
+					max: Math.max(box.bottom, oBox.bottom) + 10
+				});
+			}
+		});
+
+		const candidatsY = [
+			{ val: oBox.cy, guide: oBox.cy },
+			{ val: oBox.top + box.h / 2, guide: oBox.top },
+			{ val: oBox.bottom - box.h / 2, guide: oBox.bottom },
+			{ val: oBox.bottom + ESPACEMENT + box.h / 2, guide: oBox.bottom + ESPACEMENT / 2 },
+			{ val: oBox.top - ESPACEMENT - box.h / 2, guide: oBox.top - ESPACEMENT / 2 }
+		];
+
+		candidatsY.forEach(c => {
+			const diff = Math.abs(targetY - c.val);
+			if (diff < bestDy) {
+				bestDy = diff;
+				snapY = c.val;
+				window.guidesAlignementPanneaux = window.guidesAlignementPanneaux.filter(g => g.type !== 'H');
+				window.guidesAlignementPanneaux.push({
+					type: 'H',
+					pos: c.guide,
+					min: Math.min(box.left, oBox.left) - 10,
+					max: Math.max(box.right, oBox.right) + 10
+				});
+			}
+		});
+	});
+
+	return { x: snapX, y: snapY };
+}
+
+
+
+
+
+
+
 	// 2. MOUVEMENT DE LA FORME OU LIGNE
 	function gererMouvementDeplacementForme(e) {
 		if (!isDraggingForme || !window.formeTactiqueSelectionnee) return;
@@ -902,6 +1056,32 @@ function majBarreReglageGhost() {
 		let newX = coords.x - dragOffsetFormeX;
 		let newY = coords.y - dragOffsetFormeY;
 
+		const estPanneauAlignable = window.formeTactiqueSelectionnee.estPostIt ||
+			window.formeTactiqueSelectionnee.estPointContact ||
+			window.formeTactiqueSelectionnee.estEffetBlanche;
+
+		if (estPanneauAlignable) {
+			if (!window.formeTactiqueSelectionnee.estPostIt) {
+				const posClampee = clampPositionDessin(newX, newY);
+				newX = posClampee.x;
+				newY = posClampee.y;
+			}
+
+			// Aimantation sur les autres panneaux (maintenir Shift pour désactiver temporairement)
+			if (!e.shiftKey) {
+				const aligne = calculerAlignementPanneau(window.formeTactiqueSelectionnee, newX, newY);
+				newX = aligne.x;
+				newY = aligne.y;
+			} else {
+				window.guidesAlignementPanneaux = [];
+			}
+
+			window.formeTactiqueSelectionnee.points[0] = { x: Math.round(newX), y: Math.round(newY) };
+			window.redessinerToutesLesLignes();
+			return;
+		}
+
+
 		if (window.formeTactiqueSelectionnee.estPostIt) {
 			window.formeTactiqueSelectionnee.points[0] = { x: newX, y: newY };
 			window.redessinerToutesLesLignes();
@@ -1009,6 +1189,10 @@ function majBarreReglageGhost() {
 		}
 
 		if (isDraggingForme) {
+
+			window.guidesAlignementPanneaux = [];
+			window.redessinerToutesLesLignes();
+
 			isDraggingForme = false;
 			if (window.formeTactiqueSelectionnee) {
 				const f = window.formeTactiqueSelectionnee;
@@ -4061,6 +4245,26 @@ else if (!f.estZoneGrille && f.points.length >= 2) {
 		}
 
 
+		// === RENDU DES GUIDES D'ALIGNEMENT MAGNÉTIQUE ===
+		if (Array.isArray(window.guidesAlignementPanneaux) && window.guidesAlignementPanneaux.length > 0) {
+			ctx.save();
+			ctx.strokeStyle = "#38bdf8"; // Bleu cyan lumineux
+			ctx.lineWidth = 1.2;
+			ctx.setLineDash([4, 4]);
+
+			window.guidesAlignementPanneaux.forEach(g => {
+				ctx.beginPath();
+				if (g.type === 'V') {
+					ctx.moveTo(g.pos, g.min);
+					ctx.lineTo(g.pos, g.max);
+				} else {
+					ctx.moveTo(g.min, g.pos);
+					ctx.lineTo(g.max, g.pos);
+				}
+				ctx.stroke();
+			});
+			ctx.restore();
+		}
 
 
 
