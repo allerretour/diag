@@ -432,108 +432,93 @@ function lancerAnimationGhost() {
 	const forme = window.formeTactiqueSelectionnee;
 	if (!forme || !forme.estGhostBall || window.animationGhostEnCours) return;
 
+	const cueBall = Array.isArray(activeBalls) ? activeBalls.find(b => b.getAttribute('data-id') === '0') : null;
+	if (!cueBall || cueBall.style.display === 'none') return;
+
+	forme.blancheCentre = {
+		x: (parseFloat(cueBall.style.left) || 0) + 12,
+		y: (parseFloat(cueBall.style.top) || 0) + 12
+	};
+
 	dessinerBilleFantome(forme.points[0].x, forme.points[0].y, forme.couleur, forme);
 	const animData = forme._animData;
 	if (!animData || !animData.cheminBlanche || animData.cheminBlanche.length < 2) return;
 
-	const cueBall = Array.isArray(activeBalls) ? activeBalls.find(b => b.getAttribute('data-id') === '0') : null;
-	if (!cueBall || cueBall.style.display === 'none') return;
-
 	window.animationGhostEnCours = true;
 
-	const posInitBlanche = { left: cueBall.style.left, top: cueBall.style.top };
-	
-
+	const posInitBlanche = {
+		left: cueBall.style.left,
+		top: cueBall.style.top,
+		display: cueBall.style.display || 'flex'
+	};
 	forme.expireBadgeLe = 0;
 
-	const COEFF_RESTITUTION_BANDE = 0.82;
-	const force = (animData.force || 10) / 2;
+	const COEFF_RESTITUTION_BANDE = 0.85;
+	const force = Math.max(1, (animData.force || 10) / 2);
+	const v0Blanche = 260 + (Math.pow(force, 1.35) * 110);
 
-	const v0Blanche = 150 + (Math.pow(force, 1.45) * 100);
+	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
+		const setRebonds = new Set(indicesRebonds || []);
+		const timeline = [];
+		let tempsCumuleSec = 0;
 
+		const distances = [];
+		let distTotaleParcours = 0;
+		for (let i = 0; i < pts.length - 1; i++) {
+			const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+			distances.push(d);
+			distTotaleParcours += d;
+		}
+		if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
 
-
-
-			const DECEL_TAPIS = 85; // Glisse longue et très progressive (effet drap ultra-rapide)
-
-const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
-	const setRebonds = new Set(indicesRebonds || []);
-	const timeline = [];
-	let tempsCumuleSec = 0;
-
-	// 1. Calcul des longueurs et de la distance totale du parcours
-	const distances = [];
-	let distTotaleParcours = 0;
-	for (let i = 0; i < pts.length - 1; i++) {
-		const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-		distances.push(d);
-		distTotaleParcours += d;
-	}
-	if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
-
-	// --- NOUVEAU : Calcul du profil de vitesse avec accélération au départ ---
-	// ratioParcouru : 0.0 (départ) -> 1.0 (arrivée)
 		const calculerVitesseProfil = (ratioParcouru, coeffBande, estFinDeTrajet) => {
-		if (estFinDeTrajet) {
-			return sArreteALaFin ? 0 : (vInit * coeffBande * 0.45);
+			if (estFinDeTrajet) {
+				return sArreteALaFin ? 35 : (vInit * coeffBande * 0.55);
+			}
+			const ratioRestant = Math.max(0.05, 1 - ratioParcouru);
+			const facteurDecel = Math.pow(ratioRestant, 0.5);
+			return Math.max(65, vInit * coeffBande * facteurDecel);
+		};
+
+		let distParcourue = 0;
+		let coeffBandeCumule = 1.0;
+
+		for (let i = 0; i < pts.length - 1; i++) {
+			const dist = distances[i];
+			if (dist <= 0.1) continue;
+
+			if (i > 0 && setRebonds.has(i)) {
+				coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
+			}
+
+			const ratioDebut = distParcourue / distTotaleParcours;
+			const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
+			const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
+
+			const v0 = calculerVitesseProfil(ratioDebut, coeffBandeCumule, false);
+			const vFin = calculerVitesseProfil(ratioFin, coeffBandeCumule, estDernierSegment);
+
+			const dureeSegSec = Math.min(0.9, (2 * dist) / Math.max(80, v0 + vFin));
+			const decelSeg = (v0 - vFin) / Math.max(0.001, dureeSegSec);
+
+			timeline.push({
+				origIndex: i,
+				p1: pts[i],
+				p2: pts[i + 1],
+				dist,
+				tDebutMs: tempsCumuleSec * 1000,
+				tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
+				v0,
+				vFin,
+				decel: decelSeg
+			});
+
+			tempsCumuleSec += dureeSegSec;
+			distParcourue += dist;
 		}
 
-		// Phase d'accélération subtile sur les premiers 8 % du trajet (de 72 % à 100 % de la vitesse)
-		const seuilAccel = 0.08;
-		const facteurAccel = ratioParcouru < seuilAccel
-			? 0.72 + 0.28 * Math.sin((ratioParcouru / seuilAccel) * (Math.PI / 2))
-			: 1.0;
-
-		// Phase de décélération progressive sur le reste du parcours
-		const ratioRestant = Math.max(0, 1 - ratioParcouru);
-		const facteurDecel = Math.pow(ratioRestant, 0.65);
-
-		return Math.max(18, vInit * coeffBande * facteurAccel * facteurDecel);
+		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
 	};
-
-
-	let distParcourue = 0;
-	let coeffBandeCumule = 1.0;
-
-	// 2. Construction des segments chronologiques
-	for (let i = 0; i < pts.length - 1; i++) {
-		const dist = distances[i];
-		if (dist <= 0.1) continue;
-
-		if (i > 0 && setRebonds.has(i)) {
-			coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
-		}
-
-		const ratioDebut = distParcourue / distTotaleParcours;
-		const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
-		const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
-
-		const v0 = calculerVitesseProfil(ratioDebut, coeffBandeCumule, false);
-		const vFin = calculerVitesseProfil(ratioFin, coeffBandeCumule, estDernierSegment);
-
-		const dureeSegSec = (2 * dist) / Math.max(12, v0 + vFin);
-		const decelSeg = (v0 - vFin) / Math.max(0.001, dureeSegSec);
-
-		timeline.push({
-			origIndex: i,
-			p1: pts[i],
-			p2: pts[i + 1],
-			dist,
-			tDebutMs: tempsCumuleSec * 1000,
-			tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
-			v0,
-			vFin,
-			decel: decelSeg
-		});
-
-		tempsCumuleSec += dureeSegSec;
-		distParcourue += dist;
-	}
-
-	return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
-};
-
-
 
 	const chronoBlanche = construireChronologieSegments(
 		animData.cheminBlanche,
@@ -548,10 +533,9 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 	if (idxSegChoc >= 0 && idxSegChoc < chronoBlanche.timeline.length) {
 		const segChoc = chronoBlanche.timeline[idxSegChoc];
 		tempsImpactMs = segChoc.tFinMs;
-		vBlancheAuChoc = Math.max(180, segChoc.vFin);
+		vBlancheAuChoc = Math.max(220, segChoc.vFin);
 	}
 
-	// --- PRÉPARATION DE TOUTES LES BILLES EN CASCADE ---
 	const animsCascade = [];
 	const sauvegardesBilles = new Map();
 
@@ -570,45 +554,41 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 			sauvegardesBilles.set(billeEl, {
 				left: billeEl.style.left,
 				top: billeEl.style.top,
-				display: billeEl.style.display
+				display: billeEl.style.display || 'flex'
 			});
 		}
 
 		let tDepartMs = tempsImpactMs;
-		let vDepartBille = vBlancheAuChoc * 0.90;
+		let vDepartBille = vBlancheAuChoc * 0.92;
 
-				if (traj.parentTrajRef && traj.parentTrajRef._chrono && traj.parentSegIndex >= 0) {
-			// Priorité 1 : Tout choc issu d'une bille de la cascade (y compris la blanche refrappée par une autre bille !)
+		if (traj.parentTrajRef && traj.parentTrajRef._chrono && traj.parentSegIndex >= 0) {
 			const segParent = traj.parentTrajRef._chrono.timeline.find(s => s.origIndex === traj.parentSegIndex);
 			if (segParent) {
 				tDepartMs = traj.parentTrajRef._tDepartMs + segParent.tFinMs;
-				vDepartBille = Math.max(150, segParent.vFin * 0.88);
+				vDepartBille = Math.max(180, segParent.vFin * 0.90);
 			}
 		} else if (traj.parentBallId === '0' && idxSegChoc >= 0 && traj.parentSegIndex >= 0) {
-			// Priorité 2 : Choc issu uniquement de la trajectoire initiale de la bille blanche
 			const targetOrigIdx = idxSegChoc + 1 + traj.parentSegIndex;
 			const segTrouve = chronoBlanche.timeline.find(s => s.origIndex === targetOrigIdx);
 			if (segTrouve) {
 				tDepartMs = segTrouve.tFinMs;
-				vDepartBille = Math.max(160, segTrouve.vFin * 0.88);
+				vDepartBille = Math.max(180, segTrouve.vFin * 0.90);
 			}
 		}
-
 
 		const chronoBille = construireChronologieSegments(
 			traj.points,
 			traj.rebonds,
 			vDepartBille,
-			!traj.empochee // Ne freine pas à 0 si elle tombe dans une poche !
+			!traj.empochee
 		);
-
 
 		traj._chrono = chronoBille;
 		traj._tDepartMs = tDepartMs;
 
 		animsCascade.push({
 			el: billeEl,
-			ballId: traj.ballId,
+			ballId: String(traj.ballId),
 			profondeur: traj.profondeur,
 			tDepartMs,
 			chrono: chronoBille,
@@ -616,14 +596,10 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 		});
 	});
 
-
-
-
 	let dureeTotaleMs = chronoBlanche.dureeTotaleMs;
 	animsCascade.forEach(a => {
 		dureeTotaleMs = Math.max(dureeTotaleMs, a.tDepartMs + a.chrono.dureeTotaleMs);
 	});
-
 
 	const obtenirPositionSurTimeline = (chrono, ecouleMs) => {
 		if (!chrono.timeline.length) return null;
@@ -643,7 +619,6 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 		};
 	};
 
-		// --- ANIMATION DE LA BAGUETTE (3 LIMAGES + ÉLAN + FRAPPE + ACCOMPAGNEMENT 12PX) ---
 	const cueEl = document.getElementById('pool-cue-stick');
 	const posBlancheInit = {
 		x: (parseFloat(posInitBlanche.left) || 0) + 12,
@@ -654,11 +629,10 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 
 	const reculMax = 25 + (force * 4);
 	const NB_LIMAGES = 3;
-	const DUREE_LIMAGE_MS = 1500;      // 3 allers-retours lents et posés (500ms par limage)
-	const DUREE_ELAN_MS = 320;         // Armement arrière plus fluide
-	const DUREE_FRAPPE_MS = 75;        // Coup sec jusqu'au contact (12px)
-	const DUREE_ACCOMPAGNEMENT_MS = 180; // Dépassement de 12px après l'impact
-
+	const DUREE_LIMAGE_MS = 1200;
+	const DUREE_ELAN_MS = 280;
+	const DUREE_FRAPPE_MS = 70;
+	const DUREE_ACCOMPAGNEMENT_MS = 150;
 
 	const debutAnimBaguette = performance.now();
 	let billesLancees = false;
@@ -666,24 +640,33 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 	function demarrerMouvementBilles() {
 		const debutAnim = performance.now();
 
-		function animerFrame(maintenant) {
+			function animerFrame(maintenant) {
 			const ecoule = maintenant - debutAnim;
 
-						// 1. Bille blanche (uniquement tant qu'elle n'est pas reprise par une collision secondaire en cascade)
-			const blancheEnCascadeActive = animsCascade.some(item => item.ballId === '0' && ecoule >= item.tDepartMs);
-			if (chronoBlanche.dureeTotaleMs > 0 && !blancheEnCascadeActive) {
+			// 1. Mouvement de la bille blanche (initial, puis reprise si refrappée par une autre bille)
+			const cascadesBlanche = animsCascade.filter(item => item.ballId === '0' && ecoule >= item.tDepartMs);
+			const derniereCascadeBlanche = cascadesBlanche.length > 0 ? cascadesBlanche[cascadesBlanche.length - 1] : null;
+
+			if (derniereCascadeBlanche && derniereCascadeBlanche.chrono.dureeTotaleMs > 0) {
+				const ecouleB = ecoule - derniereCascadeBlanche.tDepartMs;
+				const posB = obtenirPositionSurTimeline(derniereCascadeBlanche.chrono, ecouleB);
+				if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
+					cueBall.style.left = `${posB.x - 12}px`;
+					cueBall.style.top = `${posB.y - 12}px`;
+				}
+			} else if (chronoBlanche.dureeTotaleMs > 0) {
 				const posB = obtenirPositionSurTimeline(chronoBlanche, ecoule);
-				if (posB) {
+				if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
 					cueBall.style.left = `${posB.x - 12}px`;
 					cueBall.style.top = `${posB.y - 12}px`;
 				}
 			}
 
-
-						// 2. Toutes les billes de la chaîne de collision
+			// 2. Mouvement des autres billes en cascade (hors bille blanche déjà gérée au-dessus)
 			animsCascade.forEach((item, idx) => {
+				if (item.ballId === '0') return;
+
 				if (ecoule >= item.tDepartMs && item.chrono.dureeTotaleMs > 0) {
-					// Vérifie si un mouvement plus récent sur cette même bille a déjà démarré
 					const mouvementPlusRecentActif = animsCascade.some(
 						(autre, autreIdx) => autreIdx > idx && autre.el === item.el && ecoule >= autre.tDepartMs
 					);
@@ -691,7 +674,7 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 
 					const ecouleItem = ecoule - item.tDepartMs;
 					const pos = obtenirPositionSurTimeline(item.chrono, ecouleItem);
-					if (pos) {
+					if (pos && !Number.isNaN(pos.x) && !Number.isNaN(pos.y)) {
 						item.el.style.left = `${pos.x - 12}px`;
 						item.el.style.top = `${pos.y - 12}px`;
 					}
@@ -708,7 +691,8 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 				setTimeout(() => {
 					cueBall.style.left = posInitBlanche.left;
 					cueBall.style.top = posInitBlanche.top;
-					
+					cueBall.style.display = posInitBlanche.display;
+
 					sauvegardesBilles.forEach((etat, el) => {
 						el.style.left = etat.left;
 						el.style.top = etat.top;
@@ -717,7 +701,7 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 
 					window.animationGhostEnCours = false;
 					window.redessinerToutesLesLignes();
-				}, 650);
+				}, 500);
 			}
 		}
 
@@ -738,21 +722,17 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 		let decalagePx = 13;
 
 		if (ecoule < DUREE_LIMAGE_MS) {
-			// Phase 1 : 3 coups de limage (recul à 33px puis retour à 13px, sans dépasser la blanche)
 			const t = ecoule / DUREE_LIMAGE_MS;
 			decalagePx = 13 + (1 - Math.cos(t * Math.PI * 2 * NB_LIMAGES)) * 10;
 		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS) {
-			// Phase 2 : Élan arrière progressif
 			const t = (ecoule - DUREE_LIMAGE_MS) / DUREE_ELAN_MS;
 			const easeOut = 1 - Math.pow(1 - t, 2);
 			decalagePx = 13 + easeOut * reculMax;
 		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS) {
-			// Phase 3 : Frappe jusqu'au bord de la blanche (12px)
 			const t = (ecoule - DUREE_LIMAGE_MS - DUREE_ELAN_MS) / DUREE_FRAPPE_MS;
 			const easeIn = t * t;
 			decalagePx = (13 + reculMax) - easeIn * (reculMax + 1);
 		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS + DUREE_ACCOMPAGNEMENT_MS) {
-			// Impact : déclenche la bille blanche et poursuit l'accompagnement de 12px (de 12px à 0px)
 			if (!billesLancees) {
 				billesLancees = true;
 				demarrerMouvementBilles();
@@ -761,7 +741,6 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 			const easeOut = 1 - Math.pow(1 - t, 2);
 			decalagePx = 12 * (1 - easeOut);
 		} else {
-			// Fin de l'accompagnement : on masque la baguette pendant le reste du coup
 			if (!billesLancees) {
 				billesLancees = true;
 				demarrerMouvementBilles();
@@ -776,8 +755,6 @@ const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin
 
 	requestAnimationFrame(animerBaguette);
 }
-
-
 
 
 function majBarreReglageGhost() {
@@ -2422,9 +2399,11 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 
 
-	// 1. Recherche de la bille blanche sur le tapis
+	// 1. Recherche de la bille blanche sur le tapis (figée si animation en cours)
 	let blancheCentre = null;
-	if (Array.isArray(activeBalls)) {
+	if (window.animationGhostEnCours && donneeFigee && donneeFigee.blancheCentre) {
+		blancheCentre = donneeFigee.blancheCentre;
+	} else if (Array.isArray(activeBalls)) {
 		const cueBall = activeBalls.find(b => b.getAttribute('data-id') === '0');
 		if (cueBall && cueBall.style.display !== 'none') {
 			blancheCentre = {
@@ -2433,6 +2412,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			};
 		}
 	}
+
 	if (!blancheCentre && donneeFigee && donneeFigee.blancheCentre) {
 		blancheCentre = donneeFigee.blancheCentre;
 	}
@@ -3112,10 +3092,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 
-
-	
-
-		// Ajoute la bille blanche à la table des collisions pour détecter les retours sur la blanche !
+// Ajoute la bille blanche pour détecter un retour après bande (ignorée sur le 1er segment direct)
 		if (blancheCentre) {
 			toutesLesBillesTable.push({
 				id: '0',
@@ -3125,7 +3102,9 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				empochee: false
 			});
 		}
+	
 
+		
 
 		// Lancement initial sur la 1ère bille cible
 		if (cibleBallId) {
@@ -3443,6 +3422,20 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				});
 			}
 		}
+
+		// Calcule la position finale d'arrêt de la bille blanche après sa tangente
+		let posFinaleBlanche = { x: ghostX, y: ghostY };
+		if (segmentsTangentePourAnim && segmentsTangentePourAnim.length > 0) {
+			const dernierSeg = segmentsTangentePourAnim[segmentsTangentePourAnim.length - 1];
+			posFinaleBlanche = { x: dernierSeg.x2, y: dernierSeg.y2 };
+		}
+
+		// Si la bille blanche s'est arrêtée ailleurs ou reste sur place après un carreau plein,
+		// on permet la détection d'un retour de la bille objet sur cette position réelle :
+		if (blancheCentre && Math.hypot(posFinaleBlanche.x - ghostX, posFinaleBlanche.y - ghostY) > 1) {
+			// La blanche s'est déplacée : on peut simuler un retour sur sa position finale
+		}
+
 	
 // --- MISE À JOUR VISUELLE DES INDICATEURS DE POCHES (À REMETTRE ICI) ---
 		pochesTapis.forEach(poche => {
