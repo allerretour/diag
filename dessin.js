@@ -32,8 +32,12 @@ function gererLogiquePalette(btn, e) {
 			window.quadrantCibleCourant = cyclerOption(window.quadrantCibleCourant, [0, 1, 2, 3]);
 		} else if (toolSelected === 'carre') {
 			window.tailleCarreCourante = cyclerOption(window.tailleCarreCourante, [95, 135, 180]);
-		} else if (toolSelected === 'effetBlanche') {
-			window.niveauForceCourant = cyclerOption(window.niveauForceCourant, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+				} else if (toolSelected === 'effetBlanche') {
+			window.niveauForceCourant = cyclerOption(
+				window.niveauForceCourant,
+				[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+			);
+
 
 			if (window.niveauForceCourant === 0) {
 				const btnSelect = document.querySelector('.tool-btn[data-tool="select"]');
@@ -103,7 +107,7 @@ function gererLogiquePalette(btn, e) {
 		window.repereXTexte = null;
 	}
 	if (toolSelected === 'effetBlanche') {
-		window.niveauForceCourant = 5;
+		window.niveauForceCourant = 10;
 	}
 
         // --- TOUT PREMIER CLIC : INITIALISATION DE L'OUTIL ---
@@ -231,12 +235,13 @@ function rafraichirTexteBoutonsPalette() {
 		);
 	}
 
-	if (window.niveauForceCourant === 0) {
+		if (window.niveauForceCourant === 0) {
 		setI18n('effetBlanche', T.effetAucun);
 	} else {
-		const pourcentageForce = window.niveauForceCourant * 10;
+		const pourcentageForce = window.niveauForceCourant * 5;
 		setI18n('effetBlanche', T.effetPct.replace('{p}', pourcentageForce));
 	}
+
 
 	if (window.outilTraceActif !== 'zoneTactique') {
 		setI18n('zoneTactique', T.zoneTactique);
@@ -445,7 +450,8 @@ function lancerAnimationGhost() {
 	forme.expireBadgeLe = 0;
 
 	const COEFF_RESTITUTION_BANDE = 0.82;
-	const force = animData.force || 5;
+	const force = (animData.force || 10) / 2;
+
 	const v0Blanche = 150 + (Math.pow(force, 1.45) * 100);
 
 	const pochesCoords = [
@@ -1025,17 +1031,20 @@ function majBoutonFlottantJouerGhost() {
 				const debutZoneJaugeX = billeX + rayonBille + 4;
 				const finZoneJaugeX = centreForme.x + demiLargeur + 24;
 
-							if (coords.x >= debutZoneJaugeX && coords.x <= finZoneJaugeX && Math.abs(coords.y - billeY) <= rayonBille + 30) {
+					if (coords.x >= debutZoneJaugeX && coords.x <= finZoneJaugeX && Math.abs(coords.y - billeY) <= rayonBille + 75) {
 					e.stopPropagation();
 
 					formeTrouvee._modeEditionLigne = 'scrub-force';
+					formeTrouvee._enReglageForce = true; // Active le zoom de la jauge
 					isDraggingForme = true;
 					dragOffsetFormeX = 0;
 					dragOffsetFormeY = 0;
 
-					const basJaugeY = billeY + rayonBille;
-					const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-					formeTrouvee.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+					const demiHauteurJauge = rayonBille * 2.2;
+					const basJaugeY = billeY + demiHauteurJauge;
+					const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (demiHauteurJauge * 2)));
+					formeTrouvee.force = Math.max(1, Math.min(20, Math.ceil(ratio * 20)));
+
 
 					window.niveauForceCourant = formeTrouvee.force;
 					window.formeTactiqueSelectionnee = formeTrouvee;
@@ -1281,20 +1290,23 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 
 		const coords = obtenirCoordonneesEvenement(e, table);
 
-		if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
+			if (window.formeTactiqueSelectionnee.estEffetBlanche && window.formeTactiqueSelectionnee._modeEditionLigne === 'scrub-force') {
 			const f = window.formeTactiqueSelectionnee;
 			const billeY = f.points[0].y;
 			const rayonBille = 36;
-			const basJaugeY = billeY + rayonBille;
+			const demiHauteurJauge = rayonBille * 2.2;
+			const basJaugeY = billeY + demiHauteurJauge;
 
-			const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (rayonBille * 2)));
-			f.force = Math.max(1, Math.min(10, Math.ceil(ratio * 10)));
+			const ratio = Math.max(0, Math.min(1, (basJaugeY - coords.y) / (demiHauteurJauge * 2)));
+			f.force = Math.max(1, Math.min(20, Math.ceil(ratio * 20)));
+
 
 			window.niveauForceCourant = f.force;
 			if (typeof rafraichirTexteBoutonsPalette === "function") rafraichirTexteBoutonsPalette();
 			window.redessinerToutesLesLignes();
 			return;
 		}
+
 
 		// --- REDIMENSIONNEMENT D'UN POST-IT VERS LE BAS-DROIT ---
 		if (window.formeTactiqueSelectionnee.estPostIt && window.formeTactiqueSelectionnee._modeEditionLigne === 'resize-postit') {
@@ -1533,17 +1545,16 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 	}
 
 	// 3. FIN DU DÉPLACEMENT
+		// 3. FIN DU DÉPLACEMENT
 	function gererFinDeplacementForme(e) {
 		if (e && e.type === 'mouseup' && (Date.now() - dernierTouchTimestamp < 500)) {
 			return;
 		}
 
 		if (isDraggingForme) {
-
 			window.guidesAlignementPanneaux = [];
-			window.redessinerToutesLesLignes();
-
 			isDraggingForme = false;
+
 			if (window.formeTactiqueSelectionnee) {
 				const f = window.formeTactiqueSelectionnee;
 				const mode = f._modeEditionLigne;
@@ -1551,13 +1562,12 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 				if (mode === 'end-freehand' && f.points.length > 0) {
 					const dernier = f.points[f.points.length - 1];
 					f.points[f.points.length - 1] = calculerAimantationExtremiteLigne(dernier.x, dernier.y);
-					window.redessinerToutesLesLignes();
 				} else if (mode === 'start-freehand' && f.points.length > 0) {
 					const premier = f.points[0];
 					f.points[0] = calculerAimantationExtremiteLigne(premier.x, premier.y);
-					window.redessinerToutesLesLignes();
 				}
 
+				f._enReglageForce = false;
 				f._modeEditionLigne = null;
 			}
 
@@ -1567,13 +1577,14 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 
 				const DUREE_AFFICHAGE_MS = 2500;
 				formeGhost.expireBadgeLe = Date.now() + DUREE_AFFICHAGE_MS;
-
-				
-
-				window.redessinerToutesLesLignes();
 			}
+
+			// Redessine le canvas APRÈS la désactivation du zoom
+			window.redessinerToutesLesLignes();
 		}
 	}
+
+	
 
 	// Attachement des écouteurs hybrides sur la table
 	table.addEventListener('mousedown', gererDebutDeplacementForme);
@@ -2508,7 +2519,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 	const panneauEffetRebond = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 	const pointEffetRebond = panneauEffetRebond ? (panneauEffetRebond.pointEffet || 0) : (window.indexPointEffetCourant || 0);
-	const forceRebond = panneauEffetRebond ? (panneauEffetRebond.force ?? 5) : (window.niveauForceCourant || 5);
+	const forceRebond = (panneauEffetRebond ? (panneauEffetRebond.force ?? 10) : (window.niveauForceCourant || 10)) / 2;
+
 	const effetLateral = [3, 5, 7].includes(pointEffetRebond) ? 1 : ([4, 6, 8].includes(pointEffetRebond) ? -1 : 0);
 	const effetVerticalRebond = [1, 5, 6].includes(pointEffetRebond) ? 1 : ([2, 7, 8].includes(pointEffetRebond) ? -1 : 0);
 
@@ -2768,7 +2780,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				// B. Trajectoire projetée de la bille objet (Rebonds, collisions billes, poches + dégradé avec flèche)
 		// Récupération de la force active (panneau Effet sur le tapis ou réglage en cours)
 		const panneauEffetObj = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
-		const forceObj = panneauEffetObj ? (panneauEffetObj.force ?? 5) : (window.niveauForceCourant || 5);
+		const forceObj = (panneauEffetObj ? (panneauEffetObj.force ?? 10) : (window.niveauForceCourant || 10)) / 2;
+
 		const multiplicateurForce = forceObj > 0 ? Math.pow(forceObj / 5, 2.0) : 1;
 
 
@@ -2997,7 +3010,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		// C. Trajectoire dynamique de la bille blanche (Courbe + Force + Finesse)
 		const panneauEffet = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 		const pointEffetActif = panneauEffet ? (panneauEffet.pointEffet || 0) : (window.indexPointEffetCourant || 0);
-		const forceEffetActif = panneauEffet ? (panneauEffet.force ?? 5) : (window.niveauForceCourant || 5);
+		const forceEffetActif = (panneauEffet ? (panneauEffet.force ?? 10) : (window.niveauForceCourant || 10)) / 2;
+
 
 		// Classification de l'effet : 1 = Coulé, -1 = Rétro, 0 = Neutre
 		const typeVertical = [1, 5, 6].includes(pointEffetActif) ? 1 : ([2, 7, 8].includes(pointEffetActif) ? -1 : 0);
@@ -3526,7 +3540,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		// --- ENREGISTREMENT DES TRAJECTOIRES POUR L'ANIMATION ---
 	if (donneeFigee) {
 		const panneauEffetAnim = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
-		const forceAnim = panneauEffetAnim ? (panneauEffetAnim.force ?? 5) : (window.niveauForceCourant || 5);
+		const forceAnim = panneauEffetAnim ? (panneauEffetAnim.force ?? 10) : (window.niveauForceCourant || 10);
+
 
 		const cheminBlancheAnim = [];
 		const rebondsBlanche = new Set(); // Indices des sommets qui sont des rebonds sur bande
@@ -3631,7 +3646,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		}
 	}
 
-	function dessinerEffetsBilleBlanche(x, y, couleur, forceFige, pointIndexFige) {
+	function dessinerEffetsBilleBlanche(x, y, couleur, forceFige, pointIndexFige, estEnZoom = false) {
 	ctx.save();
 	
 	// === CONFIGURATION DU LISSAGE ET SÉCURITÉ ANTI-ALIASING ===
@@ -3793,16 +3808,43 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 
 
-	// --- JAUGE DE PUISSANCE COMPACTE ET CENTRÉE VERTICALEMENT ---
+		// --- JAUGE DE PUISSANCE COMPACTE (AVEC GRAND ZOOM AU GLISSER) ---
 	if (jaugeActive) {
-		const jaugeHeight = rayonBille * 2;
+		const facteurZoomH = estEnZoom ? 2.2 : 1.0;
+		const jaugeW = estEnZoom ? 18 : jaugeWidth;
+		const jaugeXActif = Math.floor(jaugeX - (jaugeW - jaugeWidth) / 2) + adj;
+		const demiH = rayonBille * facteurZoomH;
+		const jaugeHeight = demiH * 2;
 
-		ctx.fillStyle = "rgba(150, 165, 185, 0.85)";
+		// Empêche la jauge zoomée de sortir en haut ou en bas du tapis (400px)
+		const centreJaugeY = estEnZoom
+			? Math.max(demiH + 34, Math.min(400 - demiH - 34, billeY))
+			: billeY;
+
+		const hautJaugeY = centreJaugeY - demiH;
+		const basJaugeY = centreJaugeY + demiH;
+
+		// Bulle d'arrière-plan flottante pendant le zoom
+		if (estEnZoom) {
+			ctx.save();
+			ctx.beginPath();
+			ctx.roundRect(jaugeXActif - 20, hautJaugeY - 28, jaugeW + 40, jaugeHeight + 56, 12);
+			ctx.fillStyle = "rgba(11, 15, 23, 0.97)";
+			ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+			ctx.shadowBlur = 16;
+			ctx.fill();
+			ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+			ctx.lineWidth = 1.8;
+			ctx.stroke();
+			ctx.restore();
+		}
+
+		ctx.fillStyle = estEnZoom ? "#ffffff" : "rgba(150, 165, 185, 0.85)";
+		ctx.font = estEnZoom ? "bold 12px system-ui, -apple-system, sans-serif" : "600 10px system-ui, -apple-system, sans-serif";
 		ctx.textBaseline = "bottom";
-		ctx.fillText(window.LBL_EFFET_FORCE, jaugeX + (jaugeWidth / 2), billeY - rayonBille - 8);
+		ctx.fillText(window.LBL_EFFET_FORCE, jaugeXActif + (jaugeW / 2), hautJaugeY - 8);
 
-
-		const grad = ctx.createLinearGradient(jaugeX, billeY + rayonBille, jaugeX, billeY - rayonBille);
+		const grad = ctx.createLinearGradient(jaugeXActif, basJaugeY, jaugeXActif, hautJaugeY);
 		grad.addColorStop(0, "#2ecc71");
 		grad.addColorStop(0.4, "#f1c40f");
 		grad.addColorStop(0.7, "#e67e22");
@@ -3810,58 +3852,64 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		ctx.save();
 		ctx.beginPath();
-		ctx.roundRect(jaugeX, billeY - rayonBille, jaugeWidth, jaugeHeight, 4);
+		ctx.roundRect(jaugeXActif, hautJaugeY, jaugeW, jaugeHeight, estEnZoom ? 7 : 4);
 		ctx.fillStyle = grad;
 		ctx.fill();
 
-		// --- NOUVEAU : GRADUATIONS FINES TOUS LES 10 % ---
-		for (let palier = 1; palier < 10; palier++) {
-			const yGrad = Math.floor((billeY + rayonBille) - ((palier / 10) * jaugeHeight)) + 0.5;
-			const estMilieu = (palier === 5); // Repère central à 50 %
+		// --- GRADUATIONS FINES TOUS LES 5 % (20 paliers) ---
+		for (let palier = 1; palier < 20; palier++) {
+			const yGrad = Math.floor(basJaugeY - ((palier / 20) * jaugeHeight)) + 0.5;
+			const estMilieu = (palier === 10);
+			const estDizaine = (palier % 2 === 0);
 
 			ctx.beginPath();
-			ctx.strokeStyle = estMilieu ? "rgba(11, 15, 23, 0.75)" : "rgba(11, 15, 23, 0.42)";
-			ctx.lineWidth = estMilieu ? 1.4 : 1;
+			ctx.strokeStyle = estMilieu
+				? "rgba(11, 15, 23, 0.85)"
+				: (estDizaine ? "rgba(11, 15, 23, 0.55)" : "rgba(11, 15, 23, 0.28)");
+			ctx.lineWidth = estMilieu ? 1.8 : 1;
 
 			if (estMilieu) {
-				// Trait complet au milieu (50 %)
-				ctx.moveTo(jaugeX, yGrad);
-				ctx.lineTo(jaugeX + jaugeWidth, yGrad);
+				ctx.moveTo(jaugeXActif, yGrad);
+				ctx.lineTo(jaugeXActif + jaugeW, yGrad);
+			} else if (estDizaine) {
+				ctx.moveTo(jaugeXActif + jaugeW - (estEnZoom ? 7 : 3.5), yGrad);
+				ctx.lineTo(jaugeXActif + jaugeW, yGrad);
 			} else {
-				// Petites encoches latérales pour les autres paliers (10% à 90%)
-				ctx.moveTo(jaugeX + jaugeWidth - 3, yGrad);
-				ctx.lineTo(jaugeX + jaugeWidth, yGrad);
+				ctx.moveTo(jaugeXActif + jaugeW - (estEnZoom ? 4 : 2), yGrad);
+				ctx.lineTo(jaugeXActif + jaugeW, yGrad);
 			}
 			ctx.stroke();
 		}
 
 		ctx.restore();
 
-		const hauteurCibleY = Math.floor((billeY + rayonBille) - ((forceActuelle / 10) * jaugeHeight)) + adj;
+		const hauteurCibleY = Math.floor(basJaugeY - ((forceActuelle / 20) * jaugeHeight)) + adj;
 
-		// Curseur flèche indicateur de force (repositionné à gauche de la jauge)
+		// Curseur flèche indicateur de force
 		ctx.fillStyle = "#ffffff";
 		ctx.beginPath();
-		ctx.moveTo(jaugeX - 3, hauteurCibleY);
-		ctx.lineTo(jaugeX - 7, hauteurCibleY - 3);
-		ctx.lineTo(jaugeX - 7, hauteurCibleY + 3);
+		ctx.moveTo(jaugeXActif - 3, hauteurCibleY);
+		ctx.lineTo(jaugeXActif - (estEnZoom ? 11 : 7), hauteurCibleY - (estEnZoom ? 5.5 : 3));
+		ctx.lineTo(jaugeXActif - (estEnZoom ? 11 : 7), hauteurCibleY + (estEnZoom ? 5.5 : 3));
 		ctx.closePath();
 		ctx.fill();
 
 		// Ligne de coupe blanche sur la jauge
 		ctx.strokeStyle = "#ffffff";
-		ctx.lineWidth = 1;
+		ctx.lineWidth = estEnZoom ? 2.2 : 1;
 		ctx.beginPath();
-		ctx.moveTo(jaugeX, hauteurCibleY);
-		ctx.lineTo(jaugeX + jaugeWidth, hauteurCibleY);
+		ctx.moveTo(jaugeXActif, hauteurCibleY);
+		ctx.lineTo(jaugeXActif + jaugeW, hauteurCibleY);
 		ctx.stroke();
 
-		// Valeur numérique de la puissance
+		// Valeur numérique de la puissance (agrandie en mode zoom)
 		ctx.fillStyle = couleursForce[forceActuelle] || "#ffffff";
-		ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+		ctx.font = estEnZoom ? "bold 15px system-ui, -apple-system, sans-serif" : "bold 10px system-ui, -apple-system, sans-serif";
 		ctx.textBaseline = "top";
-		ctx.fillText(`${forceActuelle * 10}%`, jaugeX + (jaugeWidth / 2), billeY + rayonBille + 8);
+		ctx.fillText(`${forceActuelle * 5}%`, jaugeXActif + (jaugeW / 2), basJaugeY + 8);
 	}
+
+
 
 	ctx.restore();
 }
@@ -4491,15 +4539,16 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 
 			// === GESTION DE LA FORME D'EFFETS BILLE BLANCHE SAUVEGARDÉE ===
-			if (dessin.estEffetBlanche) {
-	if (dessin.points && dessin.points.length > 0) {
-		const centre = dessin.points[0];
-		const forceDuDessin = dessin.hasOwnProperty('force') ? dessin.force : 0;
-		const pointDuDessin = dessin.hasOwnProperty('pointEffet') ? dessin.pointEffet : 0;
-		dessinerEffetsBilleBlanche(centre.x, centre.y, dessin.couleur, forceDuDessin, pointDuDessin);
-	}
-	return;
-}
+					if (dessin.estEffetBlanche) {
+				if (dessin.points && dessin.points.length > 0) {
+					const centre = dessin.points[0];
+					const forceDuDessin = dessin.hasOwnProperty('force') ? dessin.force : 0;
+					const pointDuDessin = dessin.hasOwnProperty('pointEffet') ? dessin.pointEffet : 0;
+					dessinerEffetsBilleBlanche(centre.x, centre.y, dessin.couleur, forceDuDessin, pointDuDessin, Boolean(dessin._enReglageForce));
+				}
+				return;
+			}
+
 
 
 
@@ -5347,14 +5396,14 @@ document.addEventListener('keydown', (e) => {
 			window.redessinerToutesLesLignes();
 		}
 
-		if (e.key === '0') {
+			if (e.key === '0') {
 			e.preventDefault();
 			if (outilActif !== 'effetBlanche') {
 				outilActif = 'effetBlanche';
-				window.niveauForceCourant = 5;
+				window.niveauForceCourant = 10; // 50%
 			} else {
 				window.niveauForceCourant++;
-				if (window.niveauForceCourant > 10) {
+				if (window.niveauForceCourant > 20) {
 					outilActif = null;
 					window.niveauForceCourant = 0;
 				}
@@ -5362,6 +5411,7 @@ document.addEventListener('keydown', (e) => {
 			if (outilActif) canvas.style.pointerEvents = 'auto';
 			window.redessinerToutesLesLignes();
 		}
+
 
 
 		if (e.key === 'Escape') {
@@ -5738,7 +5788,8 @@ if (outilTactiqueActif === 'ghostBall') {
 				couleur: '#ffffff',
 				estEffetBlanche: true,
 				lieAGhostId: idLiaisonGhost,
-				force: window.niveauForceCourant || 2,
+				force: window.niveauForceCourant || 4, // 4 = 20% (équivalent de votre ancien 2)
+
 				pointEffet: window.indexPointEffetCourant || 0,
 				points: [{ x: 480, y: milieuTableY }]
 			});

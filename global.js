@@ -540,12 +540,12 @@ const labelsForce = {
 	4: "MAX"
 };
 
-// --- Paramètres de Rendu de Force (Touche 0 / Effets) ---
+// --- Paramètres de Rendu de Force (Touche 0 / Effets : 1 = 5% à 20 = 100%) ---
 const couleursForce = {
-	1: "#2ecc71", 2: "#2ecc71", 3: "#82e0aa", // Doux (10% - 30%)
-	4: "#f1c40f", 5: "#f1c40f", 6: "#f39c12", // Moyen (40% - 60%)
-	7: "#e67e22", 8: "#e67e22",               // Fort (70% - 80%)
-	9: "#e74c3c", 10: "#e74c3c"               // Max (90% - 100%)
+	1: "#2ecc71", 2: "#2ecc71", 3: "#2ecc71", 4: "#2ecc71", 5: "#82e0aa", 6: "#82e0aa", // Doux (5% - 30%)
+	7: "#f1c40f", 8: "#f1c40f", 9: "#f1c40f", 10: "#f1c40f", 11: "#f39c12", 12: "#f39c12", // Moyen (35% - 60%)
+	13: "#e67e22", 14: "#e67e22", 15: "#e67e22", 16: "#e67e22", // Fort (65% - 80%)
+	17: "#e74c3c", 18: "#e74c3c", 19: "#e74c3c", 20: "#e74c3c"  // Max (85% - 100%)
 };
 
 /**
@@ -575,7 +575,7 @@ window.tailleCarreCourante = 95;      // Dimension active du carré en pixels (9
 window.quadrantCibleCourant = 0;      // Index du quadrant actif (0: BD, 1: BG, 2: HG, 3: HD)
 
 // --- Configuration de l'Outil : Effet Blanche (Touche 0) ---
-window.niveauForceCourant = 5;        // Force sélectionnée (0: désactivé, 1: 25%, 2: 50%, 3: 75%, 4: 100%)
+window.niveauForceCourant = 10;       // Force sélectionnée (10 = 50% par défaut, échelle de 1 à 20)
 window.indexPointEffetCourant = 0;    // NOUVEAU : 0 = Centre, 1 à 8 = Points périphériques
 
 // --- Configuration de l'Outil : Point de Contact (Touche P) ---
