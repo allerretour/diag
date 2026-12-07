@@ -77,10 +77,12 @@ if (btnScreenshot) {
 			// 1. Masquer les éléments parasites pendant la capture
 			const elementsAMasquer = [
 				document.getElementById('ghost-angle-tuner'),
+				document.getElementById('floating-play-ghost-btn'),
 				document.getElementById('ball-drag-live-badge'),
 				document.getElementById('playlist-nav-bar'),
 				document.getElementById('btn-toggle-notes')
 			];
+
 			const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
 			elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
 

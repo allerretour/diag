@@ -207,6 +207,7 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostDirect:     "🧱 Direct",
 	ghostSansTangente: "🎯 Aim only",
 	ghostAvecTangente: "↪️ Full path",
+	ghostJouer:        "▶️ Play",
 	
 	titles: {
 
@@ -437,6 +438,7 @@ msg: {
 	ghostDirect:     "🧱 Direct",
 	ghostSansTangente: "🎯 Visée seule",
 	ghostAvecTangente: "↪️ Trajets",
+	ghostJouer:        "▶️ Jouer",
 	
 	titles: {
 		optExport: "Exporter le JSON",

@@ -427,7 +427,6 @@ function lancerAnimationGhost() {
 	const forme = window.formeTactiqueSelectionnee;
 	if (!forme || !forme.estGhostBall || window.animationGhostEnCours) return;
 
-	// Force un calcul à jour des trajectoires
 	dessinerBilleFantome(forme.points[0].x, forme.points[0].y, forme.couleur, forme);
 	const animData = forme._animData;
 	if (!animData || !animData.cheminBlanche || animData.cheminBlanche.length < 2) return;
@@ -437,92 +436,222 @@ function lancerAnimationGhost() {
 
 	window.animationGhostEnCours = true;
 
-	// Sauvegarde des positions et états initiaux
 	const posInitBlanche = { left: cueBall.style.left, top: cueBall.style.top };
 	const objBall = animData.billeObjetEl;
 	const posInitObjet = objBall ? { left: objBall.style.left, top: objBall.style.top, display: objBall.style.display } : null;
 
-	// Masque temporairement la baguette et le badge pendant le tir
 	const cueEl = document.getElementById('pool-cue-stick');
 	if (cueEl) cueEl.style.display = 'none';
 	forme.expireBadgeLe = 0;
 
-	// Calcul des distances cumulées pour une vitesse réaliste
-	const construireEtapes = (pts) => {
-		const etapes = [];
-		let distTotale = 0;
-		for (let i = 0; i < pts.length - 1; i++) {
-			const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-			etapes.push({ p1: pts[i], p2: pts[i + 1], dist: d, debut: distTotale, fin: distTotale + d });
-			distTotale += d;
-		}
-		return { etapes, distTotale };
-	};
+	const COEFF_RESTITUTION_BANDE = 0.82;
+	const force = animData.force || 5;
+	const v0Blanche = 150 + (Math.pow(force, 1.45) * 100);
 
-	const trajetBlanche = construireEtapes(animData.cheminBlanche);
-	const trajetObjet = (objBall && animData.cheminObjet.length >= 2) ? construireEtapes(animData.cheminObjet) : null;
-
-	// Distance parcourue par la blanche jusqu'au moment exact de l'impact
-	let distImpactBlanche = trajetBlanche.distTotale;
-	if (animData.indexImpactBlanche > 0 && animData.indexImpactBlanche <= trajetBlanche.etapes.length) {
-		distImpactBlanche = trajetBlanche.etapes[animData.indexImpactBlanche - 1].fin;
-	}
-
-	const vitessePxParSec = 320 + ((animData.force || 5) * 65);
-	const dureeBlancheMs = (trajetBlanche.distTotale / vitessePxParSec) * 1000;
-	const tempsImpactMs = (distImpactBlanche / vitessePxParSec) * 1000;
-	const dureeObjetMs = trajetObjet ? (trajetObjet.distTotale / (vitessePxParSec * 0.92)) * 1000 : 0;
-	const dureeTotaleMs = Math.max(dureeBlancheMs, tempsImpactMs + dureeObjetMs);
-
-	const interpolerPosition = (trajet, progression, decel) => {
-		const t = decel ? (1 - Math.pow(1 - progression, 1.5)) : progression;
-		const distCible = t * trajet.distTotale;
-		const seg = trajet.etapes.find(s => distCible >= s.debut && distCible <= s.fin) || trajet.etapes[trajet.etapes.length - 1];
-		if (!seg || seg.dist === 0) return seg ? seg.p2 : { x: 0, y: 0 };
-		const ratioSeg = (distCible - seg.debut) / seg.dist;
-		return {
-			x: seg.p1.x + (seg.p2.x - seg.p1.x) * ratioSeg,
-			y: seg.p1.y + (seg.p2.y - seg.p1.y) * ratioSeg
-		};
-	};
-
-	// Détecte si la bille objet entre dans une poche à la fin
 	const pochesCoords = [
 		{ x: 24, y: 23, r: 26 }, { x: 396, y: 11, r: 18 }, { x: 768, y: 23, r: 26 },
 		{ x: 24, y: 377, r: 26 }, { x: 396, y: 389, r: 18 }, { x: 768, y: 377, r: 26 }
 	];
-	const finObj = trajetObjet ? animData.cheminObjet[animData.cheminObjet.length - 1] : null;
+	const finObj = (animData.cheminObjet && animData.cheminObjet.length >= 2)
+		? animData.cheminObjet[animData.cheminObjet.length - 1]
+		: null;
 	const objetEmpoche = finObj && pochesCoords.some(p => Math.hypot(finObj.x - p.x, finObj.y - p.y) <= p.r);
+
+	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteSurTapis) => {
+		const setRebonds = new Set(indicesRebonds || []);
+		const segsBruts = [];
+		let facteurVitesse = 1.0;
+		let sommeDistancesPonderees = 0;
+
+		for (let i = 0; i < pts.length - 1; i++) {
+			if (i > 0 && setRebonds.has(i)) facteurVitesse *= COEFF_RESTITUTION_BANDE;
+			const dist = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+			segsBruts.push({ p1: pts[i], p2: pts[i + 1], dist });
+			sommeDistancesPonderees += dist / Math.max(0.15, facteurVitesse * facteurVitesse);
+		}
+
+		const vFinCible = sArreteSurTapis ? 0 : (vInit * 0.35);
+		const decelTapis = sommeDistancesPonderees > 0
+			? Math.max(40, (vInit * vInit - vFinCible * vFinCible) / (2 * sommeDistancesPonderees))
+			: 380;
+
+		const timeline = [];
+		let tempsCumuleSec = 0;
+		let vCourante = vInit;
+
+		for (let i = 0; i < segsBruts.length; i++) {
+			const s = segsBruts[i];
+			if (s.dist <= 0.1) continue;
+
+			if (i > 0 && setRebonds.has(i)) vCourante *= COEFF_RESTITUTION_BANDE;
+
+			const vApresDrap = Math.sqrt(Math.max(0, vCourante * vCourante - 2 * decelTapis * s.dist));
+			const vFinSeg = (i === segsBruts.length - 1 && sArreteSurTapis) ? 0 : Math.max(35, vApresDrap);
+
+			const dureeSegSec = (2 * s.dist) / Math.max(10, vCourante + vFinSeg);
+			const decelSeg = (vCourante - vFinSeg) / Math.max(0.001, dureeSegSec);
+
+			timeline.push({
+				p1: s.p1,
+				p2: s.p2,
+				dist: s.dist,
+				tDebutMs: tempsCumuleSec * 1000,
+				tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
+				v0: vCourante,
+				vFin: vFinSeg,
+				decel: decelSeg
+			});
+
+			tempsCumuleSec += dureeSegSec;
+			vCourante = vFinSeg;
+		}
+
+		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
+	};
+
+	const chronoBlanche = construireChronologieSegments(animData.cheminBlanche, animData.rebondsBlanche, v0Blanche, true);
+
+	let tempsImpactMs = chronoBlanche.dureeTotaleMs;
+	let vBlancheAuChoc = v0Blanche * 0.7;
+	const idxSegChoc = animData.indexImpactBlanche - 1;
+
+	if (idxSegChoc >= 0 && idxSegChoc < chronoBlanche.timeline.length) {
+		const segChoc = chronoBlanche.timeline[idxSegChoc];
+		tempsImpactMs = segChoc.tFinMs;
+		vBlancheAuChoc = Math.max(180, segChoc.vFin);
+	}
+
+	const chronoObjet = (objBall && animData.cheminObjet && animData.cheminObjet.length >= 2)
+		? construireChronologieSegments(animData.cheminObjet, animData.rebondsObjet, vBlancheAuChoc * 0.9, !objetEmpoche)
+		: { timeline: [], dureeTotaleMs: 0 };
+
+	// --- PRÉPARATION DES BILLES SECONDAIRES (CARAMBOLAGES) ---
+	const animsSecondaires = [];
+	const sauvegardesSecondaires = [];
+
+	(animData.collisionsSecondaires || []).forEach(col => {
+		if (!Array.isArray(activeBalls)) return;
+
+		// Retrouve l'élément HTML de la bille secondaire à sa position initiale
+		let billeSecEl = null;
+		let distMin = 15;
+		activeBalls.forEach(b => {
+			if (b === cueBall || b === objBall || b.style.display === 'none') return;
+			const bx = (parseFloat(b.style.left) || 0) + 12;
+			const by = (parseFloat(b.style.top) || 0) + 12;
+			const d = Math.hypot(bx - col.start.x, by - col.start.y);
+			if (d < distMin) {
+				distMin = d;
+				billeSecEl = b;
+			}
+		});
+
+		if (!billeSecEl) return;
+
+		// Évite d'enregistrer deux fois la même bille dans les sauvegardes de restauration
+		if (!sauvegardesSecondaires.some(s => s.el === billeSecEl)) {
+			sauvegardesSecondaires.push({
+				el: billeSecEl,
+				left: billeSecEl.style.left,
+				top: billeSecEl.style.top,
+				display: billeSecEl.style.display
+			});
+		}
+
+		// Calcule l'instant précis et la vitesse au moment du carambolage
+		let tDepartSecMs = tempsImpactMs;
+		let vChocSec = vBlancheAuChoc * 0.65;
+
+		if (col.source === 'objet' && chronoObjet.timeline[col.indexSegmentSource]) {
+			const seg = chronoObjet.timeline[col.indexSegmentSource];
+			tDepartSecMs = tempsImpactMs + seg.tFinMs;
+			vChocSec = Math.max(160, seg.vFin * 0.85);
+		} else if (col.source === 'blanche') {
+			const idxGlobalBlanche = animData.indexImpactBlanche + col.indexSegmentSource;
+			if (chronoBlanche.timeline[idxGlobalBlanche]) {
+				const seg = chronoBlanche.timeline[idxGlobalBlanche];
+				tDepartSecMs = seg.tFinMs;
+				vChocSec = Math.max(160, seg.vFin * 0.85);
+			}
+		}
+
+		const chronoSec = construireChronologieSegments([col.start, col.end], [], vChocSec, !col.empoche);
+		animsSecondaires.push({
+			el: billeSecEl,
+			tDepartMs: tDepartSecMs,
+			chrono: chronoSec,
+			empoche: col.empoche
+		});
+	});
+
+	let dureeTotaleMs = Math.max(chronoBlanche.dureeTotaleMs, tempsImpactMs + chronoObjet.dureeTotaleMs);
+	animsSecondaires.forEach(a => {
+		dureeTotaleMs = Math.max(dureeTotaleMs, a.tDepartMs + a.chrono.dureeTotaleMs);
+	});
+
+	const obtenirPositionSurTimeline = (chrono, ecouleMs) => {
+		if (!chrono.timeline.length) return null;
+		if (ecouleMs <= 0) return chrono.timeline[0].p1;
+		if (ecouleMs >= chrono.dureeTotaleMs) return chrono.timeline[chrono.timeline.length - 1].p2;
+
+		const seg = chrono.timeline.find(s => ecouleMs >= s.tDebutMs && ecouleMs <= s.tFinMs)
+			|| chrono.timeline[chrono.timeline.length - 1];
+
+		const dtSec = Math.max(0, (ecouleMs - seg.tDebutMs) / 1000);
+		const dParcourue = Math.min(seg.dist, Math.max(0, seg.v0 * dtSec - 0.5 * seg.decel * dtSec * dtSec));
+		const ratio = seg.dist > 0 ? (dParcourue / seg.dist) : 1;
+
+		return {
+			x: seg.p1.x + (seg.p2.x - seg.p1.x) * ratio,
+			y: seg.p1.y + (seg.p2.y - seg.p1.y) * ratio
+		};
+	};
 
 	const debutAnim = performance.now();
 
 	function animerFrame(maintenant) {
 		const ecoule = maintenant - debutAnim;
 
-		// 1. Mouvement de la bille blanche
-		if (dureeBlancheMs > 0) {
-			const progB = Math.min(1, ecoule / dureeBlancheMs);
-			const posB = interpolerPosition(trajetBlanche, progB, true);
-			cueBall.style.left = `${posB.x - 12}px`;
-			cueBall.style.top = `${posB.y - 12}px`;
+		// 1. Bille blanche
+		if (chronoBlanche.dureeTotaleMs > 0) {
+			const posB = obtenirPositionSurTimeline(chronoBlanche, ecoule);
+			if (posB) {
+				cueBall.style.left = `${posB.x - 12}px`;
+				cueBall.style.top = `${posB.y - 12}px`;
+			}
 		}
 
-		// 2. Mouvement de la bille objet après l'impact
-		if (trajetObjet && objBall && ecoule >= tempsImpactMs) {
-			const progO = Math.min(1, (ecoule - tempsImpactMs) / Math.max(1, dureeObjetMs));
-			const posO = interpolerPosition(trajetObjet, progO, !objetEmpoche);
-			objBall.style.left = `${posO.x - 12}px`;
-			objBall.style.top = `${posO.y - 12}px`;
-
-			if (objetEmpoche && progO >= 0.96) {
+		// 2. Bille objet
+		if (chronoObjet.dureeTotaleMs > 0 && objBall && ecoule >= tempsImpactMs) {
+			const ecouleObj = ecoule - tempsImpactMs;
+			const posO = obtenirPositionSurTimeline(chronoObjet, ecouleObj);
+			if (posO) {
+				objBall.style.left = `${posO.x - 12}px`;
+				objBall.style.top = `${posO.y - 12}px`;
+			}
+			if (objetEmpoche && ecouleObj >= chronoObjet.dureeTotaleMs * 0.96) {
 				objBall.style.display = 'none';
 			}
 		}
 
+		// 3. Billes secondaires (carambolages)
+		animsSecondaires.forEach(sec => {
+			if (ecoule >= sec.tDepartMs && sec.chrono.dureeTotaleMs > 0) {
+				const ecouleSec = ecoule - sec.tDepartMs;
+				const posS = obtenirPositionSurTimeline(sec.chrono, ecouleSec);
+				if (posS) {
+					sec.el.style.left = `${posS.x - 12}px`;
+					sec.el.style.top = `${posS.y - 12}px`;
+				}
+				if (sec.empoche && ecouleSec >= sec.chrono.dureeTotaleMs * 0.96) {
+					sec.el.style.display = 'none';
+				}
+			}
+		});
+
 		if (ecoule < dureeTotaleMs) {
 			requestAnimationFrame(animerFrame);
 		} else {
-			// Pause de 650 ms à la position finale puis remise en place automatique
 			setTimeout(() => {
 				cueBall.style.left = posInitBlanche.left;
 				cueBall.style.top = posInitBlanche.top;
@@ -531,6 +660,11 @@ function lancerAnimationGhost() {
 					objBall.style.top = posInitObjet.top;
 					objBall.style.display = posInitObjet.display;
 				}
+				sauvegardesSecondaires.forEach(s => {
+					s.el.style.left = s.left;
+					s.el.style.top = s.top;
+					s.el.style.display = s.display;
+				});
 				window.animationGhostEnCours = false;
 				window.redessinerToutesLesLignes();
 			}, 650);
@@ -717,6 +851,78 @@ function majBarreReglageGhost() {
 	barre.style.bottom = '5px';
 	barre.style.display = 'flex';
 
+}
+
+
+
+
+function majBoutonFlottantJouerGhost() {
+	let btnFlottant = document.getElementById('floating-play-ghost-btn');
+	const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+		? window.formeTactiqueSelectionnee
+		: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+
+	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
+
+	// Masque le bouton s'il n'y a aucun Ghost sur la table ou si les tracés sont cachés
+	if (!ghostCible || !dessinsVisibles) {
+		if (btnFlottant) btnFlottant.style.display = 'none';
+		return;
+	}
+
+	const T = window.TRAD_OUTILS || {};
+
+	if (!btnFlottant) {
+		btnFlottant = document.createElement('button');
+		btnFlottant.id = 'floating-play-ghost-btn';
+		btnFlottant.type = 'button';
+		btnFlottant.style.cssText = `
+			position: absolute;
+			top: 5px;
+			right: 18px;
+			background: rgba(11, 15, 23, 0.92);
+			color: #2ecc71;
+			border: 1px solid rgba(46, 204, 113, 0.65);
+			border-radius: 16px;
+			padding: 4px 12px;
+			font-family: system-ui, -apple-system, sans-serif;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			z-index: 1006;
+			box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+			display: flex;
+			align-items: center;
+			gap: 5px;
+			transition: transform 0.15s ease, background-color 0.2s ease;
+			user-select: none;
+			-webkit-user-select: none;
+			touch-action: manipulation;
+		`;
+
+		const declencherAnim = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+
+			const cible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+				? window.formeTactiqueSelectionnee
+				: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+
+			if (cible && typeof lancerAnimationGhost === "function") {
+				window.formeTactiqueSelectionnee = cible;
+				lancerAnimationGhost();
+			}
+		};
+
+		btnFlottant.addEventListener('touchstart', declencherAnim, { passive: false });
+		btnFlottant.addEventListener('mousedown', (e) => { if (e.button === 0) declencherAnim(e); });
+
+		const conteneurCadre = document.getElementById('table-frame') || table;
+		conteneurCadre.appendChild(btnFlottant);
+	}
+
+	btnFlottant.innerText = T.ghostJouer || '▶️ Jouer';
+	btnFlottant.style.display = 'flex';
 }
 
 
@@ -2240,6 +2446,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 	let segmentsObjetPourAnim = [];
 	let segmentsTangentePourAnim = [];
+	let collisionsSecondairesPourAnim = [];
+
 
 	
 	// --- CALCUL DU POURCENTAGE D'IMPACT, CÔTÉ ET ANGLE DE COUPE ---
@@ -2391,7 +2599,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		// Ex: Force 1 (10%) = ~350 px | Force 5 (50%) = ~1250 px | Force 10 (100%) = ~2400 px
 		const forceEffective = forceRebond > 0 ? forceRebond : 5;
 		const distInitiale = Math.hypot(pointRebondBande.x - blancheCentre.x, pointRebondBande.y - blancheCentre.y);
-		const budgetTotalParcours = 200 + (forceEffective * 220);
+		const budgetTotalParcours = 200 + (Math.pow(forceEffective, 1.65) * 96);
 		let distRestanteBlanche = Math.max(120, budgetTotalParcours - distInitiale);
 
 		for (let rebondIdx = 0; rebondIdx < MAX_BANDES && distRestanteBlanche > 5; rebondIdx++) {
@@ -2561,7 +2769,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		// Récupération de la force active (panneau Effet sur le tapis ou réglage en cours)
 		const panneauEffetObj = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 		const forceObj = panneauEffetObj ? (panneauEffetObj.force ?? 5) : (window.niveauForceCourant || 5);
-		const multiplicateurForce = forceObj > 0 ? (forceObj / 5) : 1; // 10% -> 0.2x | 50% -> 1.0x | 100% -> 2.0x
+		const multiplicateurForce = forceObj > 0 ? Math.pow(forceObj / 5, 2.0) : 1;
 
 
 		// Facteur de transfert d'énergie selon la fraction d'impact (de 0.35x en coupe très fine à 1.0x en coup plein)
@@ -2571,7 +2779,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		// B. Trajectoire projetée de la bille objet (Rebonds, collisions billes, poches + dégradé avec flèche)
 		const rayonCapturePoche = 26;
-		const maxSegmentsObjet = (forceObj >= 7 && ratioImpact >= 0.4) ? 5 : 4;
+		const maxSegmentsObjet = (forceObj >= 8 && ratioImpact >= 0.35) ? 7 : ((forceObj >= 6) ? 5 : 4);
 		const distanceMaxAvantImpact = Math.round(900 * facteurEnergieTotale);
 		const distanceMaxApresImpact = Math.round(250 * facteurEnergieTotale);
 		const margeBande = 6;
@@ -2743,7 +2951,15 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						true,
 						0.25
 					);
+					collisionsSecondairesPourAnim.push({
+						source: 'objet',
+						indexSegmentSource: segmentsObjet.length - 1,
+						start: { x: billeCollision.x, y: billeCollision.y },
+						end: { x: fin2X, y: fin2Y },
+						empoche: Boolean(pocheBille2 && !estCoupImpossible)
+					});
 				}
+
 
 				// b) La bille objet prend la tangente à 90° limitée à 100px
 				const diffSens = Math.sin(objAngle - angleEjectionBille2);
@@ -2794,14 +3010,17 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		let angleDeviation = angleImpact + Math.PI / 2;
 		let estTrajectoireCourbe = false;
 
-		// 1. Multiplicateur lié à la jauge de Force (0.2x à 10%, 1.0x à 50%, 2.0x à 100%)
-		const multiplicateurForceBlanche = forceEffetActif > 0 ? (forceEffetActif / 5) : 1;
+				// 1. Multiplicateur lié à la jauge de Force (courbe progressive)
+		const multiplicateurForceBlanche = forceEffetActif > 0 ? Math.pow(forceEffetActif / 5, 3.0) : 1;
 
 		// 2. Facteur de conservation d'énergie selon la finesse (1.0x en impact plein -> 2.2x en coupe rasante)
 		const ratioImpactBlanche = (pctCalcule !== null) ? (pctCalcule / 100) : 0.5;
 		const facteurConservationBlanche = 1.0 + (1.2 * (1 - ratioImpactBlanche));
 
-		const LONGUEUR_TANGENTE_BLANCHE = Math.round(140 * multiplicateurForceBlanche * facteurConservationBlanche);
+		const LONGUEUR_TANGENTE_BLANCHE = Math.round(180 * multiplicateurForceBlanche * facteurConservationBlanche);
+
+
+		
 		let angleTangenteNaturelle = angleDeviation;
 
 		if (blancheCentre && afficherDeviation) {
@@ -2839,7 +3058,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 
 		if (afficherDeviation) {
-			const maxSegmentsTangente = 3;
+			const maxSegmentsTangente = forceEffetActif >= 8 ? 6 : (forceEffetActif >= 6 ? 4 : 3);
+
 			const margeTangente = 6;
 
 			const segments = [];
@@ -2981,7 +3201,15 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 							true,
 							0.25
 						);
+						collisionsSecondairesPourAnim.push({
+							source: 'blanche',
+							indexSegmentSource: segments.length - 1,
+							start: { x: billeCollisionT.x, y: billeCollisionT.y },
+							end: { x: finT2X, y: finT2Y },
+							empoche: Boolean(pocheBilleT2 && !estCoupImpossible)
+						});
 					}
+
 
 					const diffSensT = Math.sin(curAngle - angleEjectionBilleT);
 					if (Math.abs(diffSensT) <= seuilPleinRadian) {
@@ -3301,17 +3529,30 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		const forceAnim = panneauEffetAnim ? (panneauEffetAnim.force ?? 5) : (window.niveauForceCourant || 5);
 
 		const cheminBlancheAnim = [];
+		const rebondsBlanche = new Set(); // Indices des sommets qui sont des rebonds sur bande
+
 		if (blancheCentre) {
 			cheminBlancheAnim.push({ x: blancheCentre.x, y: blancheCentre.y });
-			pointsRebondsSuccessifs.forEach(pt => cheminBlancheAnim.push({ x: pt.x, y: pt.y }));
+			pointsRebondsSuccessifs.forEach(pt => {
+				rebondsBlanche.add(cheminBlancheAnim.length);
+				cheminBlancheAnim.push({ x: pt.x, y: pt.y });
+			});
 			cheminBlancheAnim.push({ x: ghostX, y: ghostY });
-			segmentsTangentePourAnim.forEach(s => cheminBlancheAnim.push({ x: s.x2, y: s.y2 }));
+
+			segmentsTangentePourAnim.forEach((s, idx) => {
+				// Chaque fin de segment intermédiaire de la blanche (avant le dernier) est un rebond bande
+				if (idx < segmentsTangentePourAnim.length - 1) {
+					rebondsBlanche.add(cheminBlancheAnim.length);
+				}
+				cheminBlancheAnim.push({ x: s.x2, y: s.y2 });
+			});
 		}
 
 		const cheminObjetAnim = [];
+		const rebondsObjet = new Set();
 		let billeObjetEl = null;
+
 		if (cibleCentre && Array.isArray(activeBalls)) {
-			// Recherche de la bille objet correspondante (tolérance élargie à 15px)
 			let distMin = 15;
 			activeBalls.forEach(b => {
 				if (b.getAttribute('data-id') === '0' || b.style.display === 'none') return;
@@ -3326,18 +3567,29 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 			if (segmentsObjetPourAnim.length > 0) {
 				cheminObjetAnim.push({ x: segmentsObjetPourAnim[0].x1, y: segmentsObjetPourAnim[0].y1 });
-				segmentsObjetPourAnim.forEach(s => cheminObjetAnim.push({ x: s.x2, y: s.y2 }));
+				segmentsObjetPourAnim.forEach((s, idx) => {
+					if (idx < segmentsObjetPourAnim.length - 1) {
+						rebondsObjet.add(cheminObjetAnim.length);
+					}
+					cheminObjetAnim.push({ x: s.x2, y: s.y2 });
+				});
 			}
 		}
 
 		donneeFigee._animData = {
 			cheminBlanche: cheminBlancheAnim,
+			rebondsBlanche: Array.from(rebondsBlanche),
 			indexImpactBlanche: blancheCentre ? (pointsRebondsSuccessifs.length + 1) : -1,
 			billeObjetEl: billeObjetEl,
 			cheminObjet: cheminObjetAnim,
+			rebondsObjet: Array.from(rebondsObjet),
+			collisionsSecondaires: collisionsSecondairesPourAnim,
 			force: forceAnim
 		};
+
 	}
+
+
 
 
 
@@ -4689,6 +4941,7 @@ if (!cueEl && table) {
 
 
 		if (typeof majBarreReglageGhost === "function") majBarreReglageGhost();
+		if (typeof majBoutonFlottantJouerGhost === "function") majBoutonFlottantJouerGhost();
 
 
 
@@ -4854,19 +5107,33 @@ document.addEventListener('keydown', (e) => {
 		return;
 	}
 
-	// [FIX SÉCURITÉ ULTRA-STRICTE] : Verrouillage total du mode lecture seule
+		// [FIX SÉCURITÉ ULTRA-STRICTE] : Verrouillage total du mode lecture seule
 	if (window.isViewMode) {
 		const toucheMinuscule = e.key.toLowerCase();
 		
-		// On autorise UNIQUEMENT la touche 'H' (Masquer/Afficher les tracés)
-		if (toucheMinuscule !== 'h') {
-			// Bloque l'action native (ex: le défilement de page avec les flèches du clavier)
+		// On autorise UNIQUEMENT la touche 'H' (Masquer/Afficher les tracés) et 'Espace' (Animation Ghost)
+		if (toucheMinuscule !== 'h' && e.code !== 'Space') {
 			if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'escape'].includes(toucheMinuscule)) {
 				e.preventDefault();
 			}
-			return; // Fin de l'exécution immédiate pour toutes les autres touches (chiffres, T, Z, P, 0...)
+			return;
 		}
 	}
+
+	// LANCEMENT DE L'ANIMATION DU GHOST AVEC LA TOUCHE ESPACE
+	if (e.code === 'Space') {
+		const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+			? window.formeTactiqueSelectionnee
+			: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+
+		if (ghostCible && typeof lancerAnimationGhost === "function") {
+			e.preventDefault(); // Empêche le défilement de la page ou le clic sur le dernier bouton actif
+			window.formeTactiqueSelectionnee = ghostCible;
+			lancerAnimationGhost();
+			return;
+		}
+	}
+
 
 	// 1. Gestion de l'annulation (S'exécute uniquement si isViewMode est faux grâce au return précédent)
 	if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
