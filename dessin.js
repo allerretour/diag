@@ -421,6 +421,129 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 
 
 
+window.animationGhostEnCours = false;
+
+function lancerAnimationGhost() {
+	const forme = window.formeTactiqueSelectionnee;
+	if (!forme || !forme.estGhostBall || window.animationGhostEnCours) return;
+
+	// Force un calcul à jour des trajectoires
+	dessinerBilleFantome(forme.points[0].x, forme.points[0].y, forme.couleur, forme);
+	const animData = forme._animData;
+	if (!animData || !animData.cheminBlanche || animData.cheminBlanche.length < 2) return;
+
+	const cueBall = Array.isArray(activeBalls) ? activeBalls.find(b => b.getAttribute('data-id') === '0') : null;
+	if (!cueBall || cueBall.style.display === 'none') return;
+
+	window.animationGhostEnCours = true;
+
+	// Sauvegarde des positions et états initiaux
+	const posInitBlanche = { left: cueBall.style.left, top: cueBall.style.top };
+	const objBall = animData.billeObjetEl;
+	const posInitObjet = objBall ? { left: objBall.style.left, top: objBall.style.top, display: objBall.style.display } : null;
+
+	// Masque temporairement la baguette et le badge pendant le tir
+	const cueEl = document.getElementById('pool-cue-stick');
+	if (cueEl) cueEl.style.display = 'none';
+	forme.expireBadgeLe = 0;
+
+	// Calcul des distances cumulées pour une vitesse réaliste
+	const construireEtapes = (pts) => {
+		const etapes = [];
+		let distTotale = 0;
+		for (let i = 0; i < pts.length - 1; i++) {
+			const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+			etapes.push({ p1: pts[i], p2: pts[i + 1], dist: d, debut: distTotale, fin: distTotale + d });
+			distTotale += d;
+		}
+		return { etapes, distTotale };
+	};
+
+	const trajetBlanche = construireEtapes(animData.cheminBlanche);
+	const trajetObjet = (objBall && animData.cheminObjet.length >= 2) ? construireEtapes(animData.cheminObjet) : null;
+
+	// Distance parcourue par la blanche jusqu'au moment exact de l'impact
+	let distImpactBlanche = trajetBlanche.distTotale;
+	if (animData.indexImpactBlanche > 0 && animData.indexImpactBlanche <= trajetBlanche.etapes.length) {
+		distImpactBlanche = trajetBlanche.etapes[animData.indexImpactBlanche - 1].fin;
+	}
+
+	const vitessePxParSec = 320 + ((animData.force || 5) * 65);
+	const dureeBlancheMs = (trajetBlanche.distTotale / vitessePxParSec) * 1000;
+	const tempsImpactMs = (distImpactBlanche / vitessePxParSec) * 1000;
+	const dureeObjetMs = trajetObjet ? (trajetObjet.distTotale / (vitessePxParSec * 0.92)) * 1000 : 0;
+	const dureeTotaleMs = Math.max(dureeBlancheMs, tempsImpactMs + dureeObjetMs);
+
+	const interpolerPosition = (trajet, progression, decel) => {
+		const t = decel ? (1 - Math.pow(1 - progression, 1.5)) : progression;
+		const distCible = t * trajet.distTotale;
+		const seg = trajet.etapes.find(s => distCible >= s.debut && distCible <= s.fin) || trajet.etapes[trajet.etapes.length - 1];
+		if (!seg || seg.dist === 0) return seg ? seg.p2 : { x: 0, y: 0 };
+		const ratioSeg = (distCible - seg.debut) / seg.dist;
+		return {
+			x: seg.p1.x + (seg.p2.x - seg.p1.x) * ratioSeg,
+			y: seg.p1.y + (seg.p2.y - seg.p1.y) * ratioSeg
+		};
+	};
+
+	// Détecte si la bille objet entre dans une poche à la fin
+	const pochesCoords = [
+		{ x: 24, y: 23, r: 26 }, { x: 396, y: 11, r: 18 }, { x: 768, y: 23, r: 26 },
+		{ x: 24, y: 377, r: 26 }, { x: 396, y: 389, r: 18 }, { x: 768, y: 377, r: 26 }
+	];
+	const finObj = trajetObjet ? animData.cheminObjet[animData.cheminObjet.length - 1] : null;
+	const objetEmpoche = finObj && pochesCoords.some(p => Math.hypot(finObj.x - p.x, finObj.y - p.y) <= p.r);
+
+	const debutAnim = performance.now();
+
+	function animerFrame(maintenant) {
+		const ecoule = maintenant - debutAnim;
+
+		// 1. Mouvement de la bille blanche
+		if (dureeBlancheMs > 0) {
+			const progB = Math.min(1, ecoule / dureeBlancheMs);
+			const posB = interpolerPosition(trajetBlanche, progB, true);
+			cueBall.style.left = `${posB.x - 12}px`;
+			cueBall.style.top = `${posB.y - 12}px`;
+		}
+
+		// 2. Mouvement de la bille objet après l'impact
+		if (trajetObjet && objBall && ecoule >= tempsImpactMs) {
+			const progO = Math.min(1, (ecoule - tempsImpactMs) / Math.max(1, dureeObjetMs));
+			const posO = interpolerPosition(trajetObjet, progO, !objetEmpoche);
+			objBall.style.left = `${posO.x - 12}px`;
+			objBall.style.top = `${posO.y - 12}px`;
+
+			if (objetEmpoche && progO >= 0.96) {
+				objBall.style.display = 'none';
+			}
+		}
+
+		if (ecoule < dureeTotaleMs) {
+			requestAnimationFrame(animerFrame);
+		} else {
+			// Pause de 650 ms à la position finale puis remise en place automatique
+			setTimeout(() => {
+				cueBall.style.left = posInitBlanche.left;
+				cueBall.style.top = posInitBlanche.top;
+				if (objBall && posInitObjet) {
+					objBall.style.left = posInitObjet.left;
+					objBall.style.top = posInitObjet.top;
+					objBall.style.display = posInitObjet.display;
+				}
+				window.animationGhostEnCours = false;
+				window.redessinerToutesLesLignes();
+			}, 650);
+		}
+	}
+
+	requestAnimationFrame(animerFrame);
+}
+
+
+
+
+
 
 function majBarreReglageGhost() {
 	let barre = document.getElementById('ghost-angle-tuner');
@@ -543,6 +666,27 @@ function majBarreReglageGhost() {
 		btnTangente.addEventListener('touchstart', alternerTangente, { passive: false });
 		btnTangente.addEventListener('mousedown', (e) => { if (e.button === 0) alternerTangente(e); });
 		barre.appendChild(btnTangente);
+
+
+
+				// --- BOUTON 3 : JOUER L'ANIMATION DU TIR ---
+		const btnJouer = document.createElement('button');
+		btnJouer.type = 'button';
+		btnJouer.id = 'btn-ghost-jouer-anim';
+		btnJouer.innerText = T.ghostJouer || '▶️ Jouer';
+		btnJouer.style.cssText = `${styleBoutonBase} background: rgba(46, 204, 113, 0.28); color: #fff; border: 1px solid rgba(46, 204, 113, 0.6);`;
+
+		const demarrerAnim = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			lancerAnimationGhost();
+		};
+
+		btnJouer.addEventListener('touchstart', demarrerAnim, { passive: false });
+		btnJouer.addEventListener('mousedown', (e) => { if (e.button === 0) demarrerAnim(e); });
+		barre.appendChild(btnJouer);
+
+
 
 		const conteneurCadre = document.getElementById('table-frame') || table;
 		conteneurCadre.appendChild(barre);
@@ -2093,6 +2237,10 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	let estCoupImpossible = false;
 	let pctCalcule = null;
 	let coteCalcule = 1; // 1 = Gauche, -1 = Droite
+
+	let segmentsObjetPourAnim = [];
+	let segmentsTangentePourAnim = [];
+
 	
 	// --- CALCUL DU POURCENTAGE D'IMPACT, CÔTÉ ET ANGLE DE COUPE ---
 	const estModeBande = Boolean(donneeFigee && (donneeFigee.modeBandeAvant || donneeFigee.pointRebond));
@@ -2624,6 +2772,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		// Rendu en dégradé continu de toute la trajectoire de la bille objet + flèche finale
 		tracerTrajectoireDegradee(segmentsObjet, couleurCible, true, true, 0.25);
+		segmentsObjetPourAnim = segmentsObjet;
+
 
 
 		
@@ -2693,6 +2843,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			const margeTangente = 6;
 
 			const segments = [];
+			segmentsTangentePourAnim = segments;
 			let curX = ghostX;
 			let curY = ghostY;
 			let curAngle = angleDeviation;
@@ -3143,6 +3294,52 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 	}
+
+		// --- ENREGISTREMENT DES TRAJECTOIRES POUR L'ANIMATION ---
+	if (donneeFigee) {
+		const panneauEffetAnim = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
+		const forceAnim = panneauEffetAnim ? (panneauEffetAnim.force ?? 5) : (window.niveauForceCourant || 5);
+
+		const cheminBlancheAnim = [];
+		if (blancheCentre) {
+			cheminBlancheAnim.push({ x: blancheCentre.x, y: blancheCentre.y });
+			pointsRebondsSuccessifs.forEach(pt => cheminBlancheAnim.push({ x: pt.x, y: pt.y }));
+			cheminBlancheAnim.push({ x: ghostX, y: ghostY });
+			segmentsTangentePourAnim.forEach(s => cheminBlancheAnim.push({ x: s.x2, y: s.y2 }));
+		}
+
+		const cheminObjetAnim = [];
+		let billeObjetEl = null;
+		if (cibleCentre && Array.isArray(activeBalls)) {
+			// Recherche de la bille objet correspondante (tolérance élargie à 15px)
+			let distMin = 15;
+			activeBalls.forEach(b => {
+				if (b.getAttribute('data-id') === '0' || b.style.display === 'none') return;
+				const bx = (parseFloat(b.style.left) || 0) + rayon;
+				const by = (parseFloat(b.style.top) || 0) + rayon;
+				const d = Math.hypot(bx - cibleCentre.x, by - cibleCentre.y);
+				if (d < distMin) {
+					distMin = d;
+					billeObjetEl = b;
+				}
+			});
+
+			if (segmentsObjetPourAnim.length > 0) {
+				cheminObjetAnim.push({ x: segmentsObjetPourAnim[0].x1, y: segmentsObjetPourAnim[0].y1 });
+				segmentsObjetPourAnim.forEach(s => cheminObjetAnim.push({ x: s.x2, y: s.y2 }));
+			}
+		}
+
+		donneeFigee._animData = {
+			cheminBlanche: cheminBlancheAnim,
+			indexImpactBlanche: blancheCentre ? (pointsRebondsSuccessifs.length + 1) : -1,
+			billeObjetEl: billeObjetEl,
+			cheminObjet: cheminObjetAnim,
+			force: forceAnim
+		};
+	}
+
+
 
 	return {
 		x: ghostX,
