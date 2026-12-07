@@ -456,72 +456,82 @@ function lancerAnimationGhost() {
 
 			const DECEL_TAPIS = 85; // Glisse longue et très progressive (effet drap ultra-rapide)
 
-		const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
-		const setRebonds = new Set(indicesRebonds || []);
-		const timeline = [];
-		let tempsCumuleSec = 0;
+const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
+	const setRebonds = new Set(indicesRebonds || []);
+	const timeline = [];
+	let tempsCumuleSec = 0;
 
-		// 1. Calcul des longueurs et de la distance totale du parcours
-		const distances = [];
-		let distTotaleParcours = 0;
-		for (let i = 0; i < pts.length - 1; i++) {
-			const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-			distances.push(d);
-			distTotaleParcours += d;
-		}
-		if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
+	// 1. Calcul des longueurs et de la distance totale du parcours
+	const distances = [];
+	let distTotaleParcours = 0;
+	for (let i = 0; i < pts.length - 1; i++) {
+		const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+		distances.push(d);
+		distTotaleParcours += d;
+	}
+	if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
 
-		let distParcourue = 0;
-		let coeffBandeCumule = 1.0;
-
-		// 2. Courbe de vitesse indexée sur la distance restante
-		for (let i = 0; i < pts.length - 1; i++) {
-			const dist = distances[i];
-			if (dist <= 0.1) continue;
-
-			if (i > 0 && setRebonds.has(i)) {
-				coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
-			}
-
-			const ratioRestantDebut = Math.max(0, 1 - (distParcourue / distTotaleParcours));
-			const ratioRestantFin = Math.max(0, 1 - ((distParcourue + dist) / distTotaleParcours));
-
-			// Exposant 0.65 : décélération progressive tout au long du trajet, très douce sur la fin
-			const v0 = vInit * coeffBandeCumule * Math.pow(ratioRestantDebut, 0.65);
-
-			let vFin;
-			if (!sArreteALaFin) {
-				// Si la bille tombe dans une poche, elle conserve au moins 45% de son élan
-				vFin = vInit * coeffBandeCumule * Math.max(0.45, Math.pow(ratioRestantFin, 0.65));
-			} else if (i === pts.length - 2 || ratioRestantFin <= 0.001) {
-				// Arrêt complet et progressif à 0 sur le dernier segment
-				vFin = 0;
-			} else {
-				vFin = Math.max(18, vInit * coeffBandeCumule * Math.pow(ratioRestantFin, 0.65));
-			}
-
-			const dureeSegSec = (2 * dist) / Math.max(12, v0 + vFin);
-			const decelSeg = (v0 - vFin) / Math.max(0.001, dureeSegSec);
-
-			timeline.push({
-				origIndex: i,
-				p1: pts[i],
-				p2: pts[i + 1],
-				dist,
-				tDebutMs: tempsCumuleSec * 1000,
-				tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
-				v0,
-				vFin,
-				decel: decelSeg
-			});
-
-			tempsCumuleSec += dureeSegSec;
-			distParcourue += dist;
+	// --- NOUVEAU : Calcul du profil de vitesse avec accélération au départ ---
+	// ratioParcouru : 0.0 (départ) -> 1.0 (arrivée)
+		const calculerVitesseProfil = (ratioParcouru, coeffBande, estFinDeTrajet) => {
+		if (estFinDeTrajet) {
+			return sArreteALaFin ? 0 : (vInit * coeffBande * 0.45);
 		}
 
-		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
+		// Phase d'accélération subtile sur les premiers 8 % du trajet (de 72 % à 100 % de la vitesse)
+		const seuilAccel = 0.08;
+		const facteurAccel = ratioParcouru < seuilAccel
+			? 0.72 + 0.28 * Math.sin((ratioParcouru / seuilAccel) * (Math.PI / 2))
+			: 1.0;
+
+		// Phase de décélération progressive sur le reste du parcours
+		const ratioRestant = Math.max(0, 1 - ratioParcouru);
+		const facteurDecel = Math.pow(ratioRestant, 0.65);
+
+		return Math.max(18, vInit * coeffBande * facteurAccel * facteurDecel);
 	};
 
+
+	let distParcourue = 0;
+	let coeffBandeCumule = 1.0;
+
+	// 2. Construction des segments chronologiques
+	for (let i = 0; i < pts.length - 1; i++) {
+		const dist = distances[i];
+		if (dist <= 0.1) continue;
+
+		if (i > 0 && setRebonds.has(i)) {
+			coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
+		}
+
+		const ratioDebut = distParcourue / distTotaleParcours;
+		const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
+		const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
+
+		const v0 = calculerVitesseProfil(ratioDebut, coeffBandeCumule, false);
+		const vFin = calculerVitesseProfil(ratioFin, coeffBandeCumule, estDernierSegment);
+
+		const dureeSegSec = (2 * dist) / Math.max(12, v0 + vFin);
+		const decelSeg = (v0 - vFin) / Math.max(0.001, dureeSegSec);
+
+		timeline.push({
+			origIndex: i,
+			p1: pts[i],
+			p2: pts[i + 1],
+			dist,
+			tDebutMs: tempsCumuleSec * 1000,
+			tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
+			v0,
+			vFin,
+			decel: decelSeg
+		});
+
+		tempsCumuleSec += dureeSegSec;
+		distParcourue += dist;
+	}
+
+	return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
+};
 
 
 
