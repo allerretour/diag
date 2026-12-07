@@ -445,14 +445,13 @@ function lancerAnimationGhost() {
 	const objBall = animData.billeObjetEl;
 	const posInitObjet = objBall ? { left: objBall.style.left, top: objBall.style.top, display: objBall.style.display } : null;
 
-	const cueEl = document.getElementById('pool-cue-stick');
-	if (cueEl) cueEl.style.display = 'none';
 	forme.expireBadgeLe = 0;
 
 	const COEFF_RESTITUTION_BANDE = 0.82;
 	const force = (animData.force || 10) / 2;
 
 	const v0Blanche = 150 + (Math.pow(force, 1.45) * 100);
+
 
 	const pochesCoords = [
 		{ x: 24, y: 23, r: 26 }, { x: 396, y: 11, r: 18 }, { x: 768, y: 23, r: 26 },
@@ -613,74 +612,146 @@ function lancerAnimationGhost() {
 		};
 	};
 
-	const debutAnim = performance.now();
+		// --- ANIMATION DE LA BAGUETTE (3 LIMAGES + ÉLAN + FRAPPE + ACCOMPAGNEMENT 12PX) ---
+	const cueEl = document.getElementById('pool-cue-stick');
+	const posBlancheInit = {
+		x: (parseFloat(posInitBlanche.left) || 0) + 12,
+		y: (parseFloat(posInitBlanche.top) || 0) + 12
+	};
+	const cibleVisee = forme.pointRebond || { x: forme.points[0].x, y: forme.points[0].y };
+	const angleDegBaguette = Math.atan2(posBlancheInit.y - cibleVisee.y, posBlancheInit.x - cibleVisee.x) * (180 / Math.PI);
 
-	function animerFrame(maintenant) {
-		const ecoule = maintenant - debutAnim;
+	const reculMax = 25 + (force * 4);
+	const NB_LIMAGES = 3;
+	const DUREE_LIMAGE_MS = 1500;      // 3 allers-retours lents et posés (500ms par limage)
+	const DUREE_ELAN_MS = 320;         // Armement arrière plus fluide
+	const DUREE_FRAPPE_MS = 75;        // Coup sec jusqu'au contact (12px)
+	const DUREE_ACCOMPAGNEMENT_MS = 180; // Dépassement de 12px après l'impact
 
-		// 1. Bille blanche
-		if (chronoBlanche.dureeTotaleMs > 0) {
-			const posB = obtenirPositionSurTimeline(chronoBlanche, ecoule);
-			if (posB) {
-				cueBall.style.left = `${posB.x - 12}px`;
-				cueBall.style.top = `${posB.y - 12}px`;
+
+	const debutAnimBaguette = performance.now();
+	let billesLancees = false;
+
+	function demarrerMouvementBilles() {
+		const debutAnim = performance.now();
+
+		function animerFrame(maintenant) {
+			const ecoule = maintenant - debutAnim;
+
+			// 1. Bille blanche
+			if (chronoBlanche.dureeTotaleMs > 0) {
+				const posB = obtenirPositionSurTimeline(chronoBlanche, ecoule);
+				if (posB) {
+					cueBall.style.left = `${posB.x - 12}px`;
+					cueBall.style.top = `${posB.y - 12}px`;
+				}
+			}
+
+			// 2. Bille objet
+			if (chronoObjet.dureeTotaleMs > 0 && objBall && ecoule >= tempsImpactMs) {
+				const ecouleObj = ecoule - tempsImpactMs;
+				const posO = obtenirPositionSurTimeline(chronoObjet, ecouleObj);
+				if (posO) {
+					objBall.style.left = `${posO.x - 12}px`;
+					objBall.style.top = `${posO.y - 12}px`;
+				}
+				if (objetEmpoche && ecouleObj >= chronoObjet.dureeTotaleMs * 0.96) {
+					objBall.style.display = 'none';
+				}
+			}
+
+			// 3. Billes secondaires (carambolages)
+			animsSecondaires.forEach(sec => {
+				if (ecoule >= sec.tDepartMs && sec.chrono.dureeTotaleMs > 0) {
+					const ecouleSec = ecoule - sec.tDepartMs;
+					const posS = obtenirPositionSurTimeline(sec.chrono, ecouleSec);
+					if (posS) {
+						sec.el.style.left = `${posS.x - 12}px`;
+						sec.el.style.top = `${posS.y - 12}px`;
+					}
+					if (sec.empoche && ecouleSec >= sec.chrono.dureeTotaleMs * 0.96) {
+						sec.el.style.display = 'none';
+					}
+				}
+			});
+
+			if (ecoule < dureeTotaleMs) {
+				requestAnimationFrame(animerFrame);
+			} else {
+				setTimeout(() => {
+					cueBall.style.left = posInitBlanche.left;
+					cueBall.style.top = posInitBlanche.top;
+					if (objBall && posInitObjet) {
+						objBall.style.left = posInitObjet.left;
+						objBall.style.top = posInitObjet.top;
+						objBall.style.display = posInitObjet.display;
+					}
+					sauvegardesSecondaires.forEach(s => {
+						s.el.style.left = s.left;
+						s.el.style.top = s.top;
+						s.el.style.display = s.display;
+					});
+					window.animationGhostEnCours = false;
+					window.redessinerToutesLesLignes();
+				}, 650);
 			}
 		}
 
-		// 2. Bille objet
-		if (chronoObjet.dureeTotaleMs > 0 && objBall && ecoule >= tempsImpactMs) {
-			const ecouleObj = ecoule - tempsImpactMs;
-			const posO = obtenirPositionSurTimeline(chronoObjet, ecouleObj);
-			if (posO) {
-				objBall.style.left = `${posO.x - 12}px`;
-				objBall.style.top = `${posO.y - 12}px`;
-			}
-			if (objetEmpoche && ecouleObj >= chronoObjet.dureeTotaleMs * 0.96) {
-				objBall.style.display = 'none';
-			}
-		}
-
-		// 3. Billes secondaires (carambolages)
-		animsSecondaires.forEach(sec => {
-			if (ecoule >= sec.tDepartMs && sec.chrono.dureeTotaleMs > 0) {
-				const ecouleSec = ecoule - sec.tDepartMs;
-				const posS = obtenirPositionSurTimeline(sec.chrono, ecouleSec);
-				if (posS) {
-					sec.el.style.left = `${posS.x - 12}px`;
-					sec.el.style.top = `${posS.y - 12}px`;
-				}
-				if (sec.empoche && ecouleSec >= sec.chrono.dureeTotaleMs * 0.96) {
-					sec.el.style.display = 'none';
-				}
-			}
-		});
-
-		if (ecoule < dureeTotaleMs) {
-			requestAnimationFrame(animerFrame);
-		} else {
-			setTimeout(() => {
-				cueBall.style.left = posInitBlanche.left;
-				cueBall.style.top = posInitBlanche.top;
-				if (objBall && posInitObjet) {
-					objBall.style.left = posInitObjet.left;
-					objBall.style.top = posInitObjet.top;
-					objBall.style.display = posInitObjet.display;
-				}
-				sauvegardesSecondaires.forEach(s => {
-					s.el.style.left = s.left;
-					s.el.style.top = s.top;
-					s.el.style.display = s.display;
-				});
-				window.animationGhostEnCours = false;
-				window.redessinerToutesLesLignes();
-			}, 650);
-		}
+		requestAnimationFrame(animerFrame);
 	}
 
-	requestAnimationFrame(animerFrame);
+	function animerBaguette(maintenant) {
+		if (!cueEl) {
+			demarrerMouvementBilles();
+			return;
+		}
+
+		cueEl.style.display = 'block';
+		cueEl.style.left = `${posBlancheInit.x}px`;
+		cueEl.style.top = `${posBlancheInit.y - 6}px`;
+
+		const ecoule = maintenant - debutAnimBaguette;
+		let decalagePx = 13;
+
+		if (ecoule < DUREE_LIMAGE_MS) {
+			// Phase 1 : 3 coups de limage (recul à 33px puis retour à 13px, sans dépasser la blanche)
+			const t = ecoule / DUREE_LIMAGE_MS;
+			decalagePx = 13 + (1 - Math.cos(t * Math.PI * 2 * NB_LIMAGES)) * 10;
+		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS) {
+			// Phase 2 : Élan arrière progressif
+			const t = (ecoule - DUREE_LIMAGE_MS) / DUREE_ELAN_MS;
+			const easeOut = 1 - Math.pow(1 - t, 2);
+			decalagePx = 13 + easeOut * reculMax;
+		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS) {
+			// Phase 3 : Frappe jusqu'au bord de la blanche (12px)
+			const t = (ecoule - DUREE_LIMAGE_MS - DUREE_ELAN_MS) / DUREE_FRAPPE_MS;
+			const easeIn = t * t;
+			decalagePx = (13 + reculMax) - easeIn * (reculMax + 1);
+		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS + DUREE_ACCOMPAGNEMENT_MS) {
+			// Impact : déclenche la bille blanche et poursuit l'accompagnement de 12px (de 12px à 0px)
+			if (!billesLancees) {
+				billesLancees = true;
+				demarrerMouvementBilles();
+			}
+			const t = (ecoule - DUREE_LIMAGE_MS - DUREE_ELAN_MS - DUREE_FRAPPE_MS) / DUREE_ACCOMPAGNEMENT_MS;
+			const easeOut = 1 - Math.pow(1 - t, 2);
+			decalagePx = 12 * (1 - easeOut);
+		} else {
+			// Fin de l'accompagnement : on masque la baguette pendant le reste du coup
+			if (!billesLancees) {
+				billesLancees = true;
+				demarrerMouvementBilles();
+			}
+			cueEl.style.display = 'none';
+			return;
+		}
+
+		cueEl.style.transform = `rotate(${angleDegBaguette}deg) translateX(${decalagePx}px)`;
+		requestAnimationFrame(animerBaguette);
+	}
+
+	requestAnimationFrame(animerBaguette);
 }
-
-
 
 
 
