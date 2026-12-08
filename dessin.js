@@ -4033,8 +4033,9 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		const hautJaugeY = centreJaugeY - demiH;
 		const basJaugeY = centreJaugeY + demiH;
+		const hauteurCibleY = Math.floor(basJaugeY - ((forceActuelle / 20) * jaugeHeight)) + adj;
 
-		// Bulle d'arrière-plan flottante pendant le zoom
+		// Bulle d'arrière-plan flottante de la jauge pendant le zoom
 		if (estEnZoom) {
 			ctx.save();
 			ctx.beginPath();
@@ -4093,8 +4094,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		ctx.restore();
 
-		const hauteurCibleY = Math.floor(basJaugeY - ((forceActuelle / 20) * jaugeHeight)) + adj;
-
 		// Curseur flèche indicateur de force
 		ctx.fillStyle = "#ffffff";
 		ctx.beginPath();
@@ -4112,12 +4111,46 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.lineTo(jaugeXActif + jaugeW, hauteurCibleY);
 		ctx.stroke();
 
-		// Valeur numérique de la puissance (agrandie en mode zoom)
-		ctx.fillStyle = couleursForce[forceActuelle] || "#ffffff";
-		ctx.font = estEnZoom ? "bold 15px system-ui, -apple-system, sans-serif" : "bold 10px system-ui, -apple-system, sans-serif";
-		ctx.textBaseline = "top";
-		ctx.fillText(`${forceActuelle * 5}%`, jaugeXActif + (jaugeW / 2), basJaugeY + 8);
+		// --- VALEUR NUMÉRIQUE DE LA PUISSANCE ---
+		if (estEnZoom) {
+			ctx.save();
+			const textePct = `${forceActuelle * 5}%`;
+			ctx.font = "900 26px system-ui, -apple-system, sans-serif";
+			const largeurBadge = Math.max(76, ctx.measureText(textePct).width + 24);
+			const hauteurBadge = 42;
+
+			// Positionné à gauche de la jauge zoomée (évite d'être masqué par le doigt)
+			let badgeX = jaugeXActif - largeurBadge - 28;
+			if (badgeX < 24) {
+				badgeX = jaugeXActif + jaugeW + 28;
+			}
+			const badgeY = Math.max(24, Math.min(400 - hauteurBadge - 24, hauteurCibleY - hauteurBadge / 2));
+
+			ctx.beginPath();
+			ctx.roundRect(badgeX, badgeY, largeurBadge, hauteurBadge, 10);
+			ctx.fillStyle = "rgba(11, 15, 23, 0.97)";
+			ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+			ctx.shadowBlur = 14;
+			ctx.fill();
+
+			ctx.lineWidth = 2;
+			ctx.strokeStyle = couleursForce[forceActuelle] || "#38bdf8";
+			ctx.stroke();
+
+			ctx.shadowBlur = 0;
+			ctx.fillStyle = couleursForce[forceActuelle] || "#ffffff";
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			ctx.fillText(textePct, badgeX + largeurBadge / 2, badgeY + hauteurBadge / 2 + 1);
+			ctx.restore();
+		} else {
+			ctx.fillStyle = couleursForce[forceActuelle] || "#ffffff";
+			ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+			ctx.textBaseline = "top";
+			ctx.fillText(`${forceActuelle * 5}%`, jaugeXActif + (jaugeW / 2), basJaugeY + 8);
+		}
 	}
+
 
 
 
@@ -5401,6 +5434,17 @@ document.addEventListener('keydown', (e) => {
 		return;
 	}
     
+	if ((e.key === 'Delete' || e.key === 'Backspace') && window.formeTactiqueSelectionnee) {
+    e.preventDefault();
+    const idx = window.dessinsSauvegardes.indexOf(window.formeTactiqueSelectionnee);
+    if (idx !== -1) {
+        window.dessinsSauvegardes.splice(idx, 1);
+        window.formeTactiqueSelectionnee = null;
+        window.redessinerToutesLesLignes();
+    }
+    return;
+}
+
     
 
 	if (e.key === 'Shift') {
