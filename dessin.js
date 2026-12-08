@@ -451,11 +451,26 @@ function lancerAnimationGhost() {
 	};
 	forme.expireBadgeLe = 0;
 
-	const COEFF_RESTITUTION_BANDE = 0.85;
+		const COEFF_RESTITUTION_BANDE = 0.85;
 	const force = Math.max(1, (animData.force || 10) / 2);
 	const v0Blanche = 260 + (Math.pow(force, 1.35) * 110);
 
-	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
+	const aUnImpact = animData.indexImpactBlanche > 0;
+	const stopShotAuChoc = aUnImpact && (animData.cheminBlanche.length - 1 === animData.indexImpactBlanche);
+
+	// Calcul du facteur physique de conservation de vitesse sur la tangente :
+	// - Coupe très fine (ex: 5%)  -> facteur ~ 0.99 (conserve presque toute sa vitesse)
+	// - Demi-bille (50%)          -> facteur ~ 0.86
+	// - Coupe épaisse (ex: 85%)   -> facteur ~ 0.52 (ralentit nettement)
+	// - Pleine bille (100%)       -> facteur minimal (0.15 pour un coulé/rétro doux)
+	const ratioImpact = (animData.pctImpact !== null && animData.pctImpact !== undefined)
+		? Math.max(0, Math.min(1, animData.pctImpact / 100))
+		: 0.5;
+	const facteurVitessePostImpact = aUnImpact
+		? Math.max(0.15, Math.sqrt(Math.max(0, 1 - Math.pow(ratioImpact, 2))))
+		: 1.0;
+
+	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true, indexChoc = -1, coeffPostChoc = 1.0) => {
 		const setRebonds = new Set(indicesRebonds || []);
 		const timeline = [];
 		let tempsCumuleSec = 0;
@@ -481,22 +496,25 @@ function lancerAnimationGhost() {
 				coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
 			}
 
+			// Applique la perte d'énergie cinétique transférée à la bille objet dès le segment après le choc
+			const coeffImpactActif = (indexChoc > 0 && i >= indexChoc) ? coeffPostChoc : 1.0;
+
 			const ratioDebut = distParcourue / distTotaleParcours;
 			const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
 			const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
 
-			const vTheoDebut = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioDebut));
-			const v0 = Math.min(vitessePrecedente, Math.max(18, vTheoDebut));
+			const vTheoDebut = vInit * coeffBandeCumule * coeffImpactActif * Math.sqrt(Math.max(0.01, 1 - ratioDebut));
+			const v0 = Math.min(vitessePrecedente, Math.max(15, vTheoDebut));
 
 			let vFin;
 			if (estDernierSegment) {
-				vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * 0.65);
+				vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * coeffImpactActif * 0.65);
 			} else {
-				const vTheoFin = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioFin));
-				vFin = Math.min(v0, Math.max(18, vTheoFin));
+				const vTheoFin = vInit * coeffBandeCumule * coeffImpactActif * Math.sqrt(Math.max(0.01, 1 - ratioFin));
+				vFin = Math.min(v0, Math.max(15, vTheoFin));
 			}
 
-			const vMoyenne = Math.max(18, (v0 + vFin) / 2);
+			const vMoyenne = Math.max(15, (v0 + vFin) / 2);
 			const dureeSegSec = Math.min(4.5, dist / vMoyenne);
 
 			timeline.push({
@@ -517,25 +535,28 @@ function lancerAnimationGhost() {
 
 		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
 	};
-	const aUnImpact = animData.indexImpactBlanche > 0;
-	const stopShotAuChoc = aUnImpact && (animData.cheminBlanche.length - 1 === animData.indexImpactBlanche);
 
 	const chronoBlanche = construireChronologieSegments(
 		animData.cheminBlanche,
 		animData.rebondsBlanche,
 		v0Blanche,
-		!stopShotAuChoc
+		!stopShotAuChoc,
+		animData.indexImpactBlanche,
+		facteurVitessePostImpact
 	);
+
+
 
 	let tempsImpactMs = chronoBlanche.dureeTotaleMs;
 	let vBlancheAuChoc = v0Blanche * 0.95;
 	const idxSegChoc = animData.indexImpactBlanche - 1;
 
-	if (idxSegChoc >= 0 && idxSegChoc < chronoBlanche.timeline.length) {
+		if (idxSegChoc >= 0 && idxSegChoc < chronoBlanche.timeline.length) {
 		const segChoc = chronoBlanche.timeline[idxSegChoc];
 		tempsImpactMs = segChoc.tFinMs;
-		vBlancheAuChoc = Math.max(v0Blanche * 0.85, segChoc.vFin);
+		vBlancheAuChoc = segChoc.vFin;
 	}
+
 
 	const animsCascade = [];
 	const sauvegardesBilles = new Map();
@@ -564,9 +585,14 @@ function lancerAnimationGhost() {
 			distTotaleBille += Math.hypot(traj.points[i + 1].x - traj.points[i].x, traj.points[i + 1].y - traj.points[i].y);
 		}
 
+		const vImpactInitiale = vBlancheAuChoc * Math.max(0.12, ratioImpact * 0.95);
 		const vPhysiqueSelonDistance = Math.min(v0Blanche * 0.95, 25 + Math.sqrt(distTotaleBille) * 22);
 		let tDepartMs = tempsImpactMs;
-		let vDepartBille = vPhysiqueSelonDistance;
+		let vDepartBille = (traj.profondeur === 0)
+			? (traj.empochee ? vImpactInitiale : Math.min(vImpactInitiale, vPhysiqueSelonDistance))
+			: vPhysiqueSelonDistance;
+
+
 
 		if (traj.parentTrajRef && traj.parentTrajRef._chrono && traj.parentSegIndex >= 0) {
 			const segParent = traj.parentTrajRef._chrono.timeline.find(s => s.origIndex === traj.parentSegIndex);
@@ -576,15 +602,29 @@ function lancerAnimationGhost() {
 				const vMaxTransmise = Math.max(18, segParent.vFin * 0.92);
 				vDepartBille = traj.empochee ? vMaxTransmise : Math.min(vPhysiqueSelonDistance, vMaxTransmise);
 			}
-		} else if (traj.parentBallId === '0' && idxSegChoc >= 0 && traj.parentSegIndex >= 0) {
+				} else if (traj.parentBallId === '0' && idxSegChoc >= 0 && traj.parentSegIndex >= 0) {
 			const targetOrigIdx = traj._exactBlancheSegIndex ?? (idxSegChoc + 1 + traj.parentSegIndex);
 			const segTrouve = chronoBlanche.timeline.find(s => s.origIndex === targetOrigIdx);
 			if (segTrouve) {
 				tDepartMs = segTrouve.tFinMs;
-				const vMaxTransmise = Math.max(18, segTrouve.vFin * 0.92);
-				vDepartBille = traj.empochee ? vMaxTransmise : Math.min(vPhysiqueSelonDistance, vMaxTransmise);
+
+				// Ratio de longueur de tangente restante par rapport à la tangente totale
+				const distTangenteRestante = chronoBlanche.timeline
+					.filter(s => s.origIndex > targetOrigIdx)
+					.reduce((acc, s) => acc + s.dist, 0);
+				const distTangenteTotale = chronoBlanche.timeline
+					.filter(s => s.origIndex >= animData.indexImpactBlanche)
+					.reduce((acc, s) => acc + s.dist, 0);
+
+				const ratioLongueurRestante = distTangenteTotale > 0.1
+					? Math.max(0.15, (distTangenteRestante + distTotaleBille) / (distTangenteTotale + distTotaleBille))
+					: 0.5;
+
+				// Vitesse proportionnelle à la vitesse d'arrivée de la blanche et à la longueur restante
+				vDepartBille = Math.max(18, segTrouve.vFin * 0.92 * ratioLongueurRestante);
 			}
 		}
+
 
 		
 
@@ -2880,14 +2920,33 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	if (cibleCentre) {
 		const angleImpact = Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX);
 
-		// --- PARAMÈTRES D'ÉNERGIE ---
+				// --- PARAMÈTRES D'ÉNERGIE ---
 		const panneauEffetObj = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 		const forceObj = (panneauEffetObj ? (panneauEffetObj.force ?? 10) : (window.niveauForceCourant || 10)) / 2;
 		const multiplicateurForce = forceObj > 0 ? Math.pow(forceObj / 5, 2.0) : 1;
 
-		const ratioImpact = (pctCalcule !== null) ? (pctCalcule / 100) : 1;
-		const facteurTransfert = 0.35 + (0.65 * Math.sqrt(ratioImpact));
-				const energieInitialeObjet = Math.round(900 * multiplicateurForce * facteurTransfert);
+		// Distance totale parcourue par la blanche avant d'atteindre le Ghost (direct + rebonds)
+		let distParcourueAvantChoc = 0;
+		if (blancheCentre) {
+			let prevPt = blancheCentre;
+			pointsRebondsSuccessifs.forEach(pt => {
+				distParcourueAvantChoc += Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
+				prevPt = pt;
+			});
+			distParcourueAvantChoc += Math.hypot(ghostX - prevPt.x, ghostY - prevPt.y);
+		}
+
+		// Énergie maximale disponible selon la force choisie, diminuée du trajet et des rebonds
+		const budgetInitialForce = 200 + (Math.pow(forceObj > 0 ? forceObj : 5, 1.65) * 96);
+		const coeffRebondsAvantChoc = Math.pow(0.82, pointsRebondsSuccessifs.length);
+		const ratioEnergieRestanteAuChoc = pointsRebondsSuccessifs.length > 0
+			? Math.max(0.05, Math.min(1, ((budgetInitialForce * coeffRebondsAvantChoc) - distParcourueAvantChoc) / budgetInitialForce))
+			: 1.0;
+
+		const ratioImpact = (pctCalcule !== null) ? Math.max(0, Math.min(1, pctCalcule / 100)) : 1;
+		const facteurTransfert = Math.pow(ratioImpact, 1.15) * 0.95 * ratioEnergieRestanteAuChoc;
+		const energieInitialeObjet = Math.round(900 * multiplicateurForce * facteurTransfert);
+
 
 
 		const pochesActiveesParGhost = new Map();
@@ -2949,7 +3008,10 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		const multiplicateurForceBlanche = forceEffetActif > 0 ? Math.pow(forceEffetActif / 5, 3.0) : 1;
 		const ratioImpactBlanche = (pctCalcule !== null) ? (pctCalcule / 100) : 0.5;
 		const facteurConservationBlanche = 1.0 + (1.2 * (1 - ratioImpactBlanche));
-		const LONGUEUR_TANGENTE_BLANCHE = Math.round(180 * multiplicateurForceBlanche * facteurConservationBlanche);
+				const LONGUEUR_TANGENTE_BLANCHE = Math.round(
+			180 * multiplicateurForceBlanche * facteurConservationBlanche * ratioEnergieRestanteAuChoc
+		);
+
 
 		let angleTangenteNaturelle = angleDeviation;
 
@@ -2962,7 +3024,8 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 			angleTangenteNaturelle = angleImpact + (sensRotation * Math.PI / 2);
 
-			if (estPlein) {
+					if (estPlein) {
+				estTrajectoireCourbe = false;
 				if (typeVertical === 1 && forceEffetActif > 0) {
 					angleDeviation = angleArrivee;
 				} else if (typeVertical === -1 && forceEffetActif > 0) {
@@ -2971,6 +3034,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					afficherDeviation = false;
 				}
 			} else {
+
 				const ratioFinesse = Math.max(0.2, (pctCalcule !== null ? pctCalcule : 50) / 100);
 				const amplitudeRadian = ((forceEffetActif / 10) * (Math.PI / 3.2)) * ratioFinesse;
 
@@ -3139,56 +3203,98 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				}
 			}
 
-			if (segments.length > 0) {
+						if (segments.length > 0) {
 				const couleurBase = typeVertical === 1 ? "#2ecc71" : (typeVertical === -1 ? "#e74c3c" : "#ffffff");
-				const distTotale = segments.reduce((acc, s) => acc + s.longueur, 0);
-				let distParcourue = 0;
+				const estPleinCourbe = (pctCalcule !== null && pctCalcule >= 99);
+				const appliquerCourbe = (!estPleinCourbe && estTrajectoireCourbe && segments[0].longueur > 20);
+
+				// 1. Géométrie unique partagée entre le dessin et l'animation
+				const pointsGeometrieTangente = [{ x: segments[0].x1, y: segments[0].y1 }];
+				const rebondsTangenteSet = new Set();
+				const mapSegVersIndexReel = new Map();
 
 				segments.forEach((seg, idx) => {
-					const ratioDebut = distParcourue / distTotale;
-					const ratioFin = (distParcourue + seg.longueur) / distTotale;
-					const opDebut = 1 - ratioDebut * 0.75;
-					const opFin = 1 - ratioFin * 0.75;
-
-					ctx.save();
-					ctx.beginPath();
-					ctx.setLineDash(idx > 0 ? [5, 5] : []);
-					ctx.lineWidth = 2.5;
-					ctx.lineCap = "round";
-
-					const grad = ctx.createLinearGradient(seg.x1, seg.y1, seg.x2, seg.y2);
-					grad.addColorStop(0, couleurAvecOpacite(couleurBase, opDebut));
-					grad.addColorStop(1, couleurAvecOpacite(couleurBase, opFin));
-
-					ctx.strokeStyle = grad;
-					ctx.moveTo(seg.x1, seg.y1);
-
-					if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
+					if (idx === 0 && appliquerCourbe) {
 						const distControle = seg.longueur * 0.45;
 						const ctrlX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
 						const ctrlY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
-						ctx.quadraticCurveTo(ctrlX, ctrlY, seg.x2, seg.y2);
-					} else {
-						ctx.lineTo(seg.x2, seg.y2);
-					}
-					ctx.stroke();
+						const steps = 16;
 
-					if (idx === segments.length - 1) {
-						let departFlecheX = seg.x1;
-						let departFlecheY = seg.y1;
-						if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
-							const distControle = seg.longueur * 0.45;
-							departFlecheX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
-							departFlecheY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
+						for (let step = 1; step <= steps; step++) {
+							const t = step / steps;
+							const invT = 1 - t;
+							const bx = invT * invT * seg.x1 + 2 * invT * t * ctrlX + t * t * seg.x2;
+							const by = invT * invT * seg.y1 + 2 * invT * t * ctrlY + t * t * seg.y2;
+
+							if (step === steps && idx < segments.length - 1) {
+								rebondsTangenteSet.add(pointsGeometrieTangente.length);
+							}
+							pointsGeometrieTangente.push({ x: bx, y: by });
 						}
-						dessinerPointeFleche(departFlecheX, departFlecheY, seg.x2, seg.y2, couleurAvecOpacite(couleurBase, opFin));
+					} else {
+						if (idx < segments.length - 1) {
+							rebondsTangenteSet.add(pointsGeometrieTangente.length);
+						}
+						pointsGeometrieTangente.push({ x: seg.x2, y: seg.y2 });
 					}
-
-					ctx.restore();
-					distParcourue += seg.longueur;
+					mapSegVersIndexReel.set(idx, pointsGeometrieTangente.length - 1);
 				});
+
+				segments._pointsReels = pointsGeometrieTangente;
+				segments._rebondsReels = rebondsTangenteSet;
+				segments._mapSegIndex = mapSegVersIndexReel;
+
+				// 2. Dessin continu avec dégradé et pointe de flèche alignée
+				let distTotaleReelle = 0;
+				const distsMicro = [];
+				for (let i = 0; i < pointsGeometrieTangente.length - 1; i++) {
+					const d = Math.hypot(
+						pointsGeometrieTangente[i + 1].x - pointsGeometrieTangente[i].x,
+						pointsGeometrieTangente[i + 1].y - pointsGeometrieTangente[i].y
+					);
+					distsMicro.push(d);
+					distTotaleReelle += d;
+				}
+
+				if (distTotaleReelle > 0.5) {
+					let distParcourue = 0;
+					const indexFinPremierSeg = mapSegVersIndexReel.get(0);
+
+					for (let i = 0; i < pointsGeometrieTangente.length - 1; i++) {
+						const pA = pointsGeometrieTangente[i];
+						const pB = pointsGeometrieTangente[i + 1];
+						const d = distsMicro[i];
+						if (d <= 0.05) continue;
+
+						const opDebut = 1 - (distParcourue / distTotaleReelle) * 0.75;
+						const opFin = 1 - ((distParcourue + d) / distTotaleReelle) * 0.75;
+
+						ctx.save();
+						ctx.beginPath();
+						ctx.setLineDash(i >= indexFinPremierSeg ? [5, 5] : []);
+						ctx.lineWidth = 2.5;
+						ctx.lineCap = "round";
+
+						const grad = ctx.createLinearGradient(pA.x, pA.y, pB.x, pB.y);
+						grad.addColorStop(0, couleurAvecOpacite(couleurBase, opDebut));
+						grad.addColorStop(1, couleurAvecOpacite(couleurBase, opFin));
+
+						ctx.strokeStyle = grad;
+						ctx.moveTo(pA.x, pA.y);
+						ctx.lineTo(pB.x, pB.y);
+						ctx.stroke();
+
+						if (i === pointsGeometrieTangente.length - 2) {
+							dessinerPointeFleche(pA.x, pA.y, pB.x, pB.y, couleurAvecOpacite(couleurBase, opFin));
+						}
+						ctx.restore();
+
+						distParcourue += d;
+					}
+				}
 			}
 		}
+
 
 		// 3. Met à jour la position d'arrêt réelle de la bille blanche après sa tangente
 		if (segmentsTangentePourAnim && segmentsTangentePourAnim.length > 0) {
@@ -3652,7 +3758,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		let blancheEmpocheeAnim = false;
 		const mapSegmentVersIndexAnim = new Map(); // Lie chaque segment de tangente à son index réel
 
-		if (blancheCentre) {
+				if (blancheCentre) {
 			cheminBlancheAnim.push({ x: blancheCentre.x, y: blancheCentre.y });
 			pointsRebondsSuccessifs.forEach(pt => {
 				rebondsBlanche.add(cheminBlancheAnim.length);
@@ -3660,48 +3766,25 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			});
 			cheminBlancheAnim.push({ x: ghostX, y: ghostY });
 
-			// Variables locales pour reproduire la courbe exacte du canvas (Coulé / Rétro)
-			const pointEffetAnim = panneauEffetAnim ? (panneauEffetAnim.pointEffet || 0) : (window.indexPointEffetCourant || 0);
-			const typeVerticalAnim = [1, 5, 6].includes(pointEffetAnim) ? 1 : ([2, 7, 8].includes(pointEffetAnim) ? -1 : 0);
-			const estCourbeAnim = (typeVerticalAnim !== 0 && forceAnim > 0);
-			const angleImpactAnim = cibleCentre ? Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX) : 0;
-			const pointDepartAnim = pointsRebondsSuccessifs.length > 0 ? pointsRebondsSuccessifs[pointsRebondsSuccessifs.length - 1] : blancheCentre;
-			const angleArriveeAnim = Math.atan2(ghostY - pointDepartAnim.y, ghostX - pointDepartAnim.x);
-			const sensRotAnim = Math.sin(angleArriveeAnim - angleImpactAnim) >= 0 ? 1 : -1;
-			const angleTangenteAnim = angleImpactAnim + (sensRotAnim * Math.PI / 2);
+			if (segmentsTangentePourAnim && segmentsTangentePourAnim._pointsReels) {
+				const offsetDepart = cheminBlancheAnim.length - 1;
+				const ptsReels = segmentsTangentePourAnim._pointsReels;
 
-			segmentsTangentePourAnim.forEach((s, idx) => {
-				// 1. Échantillonnage en 8 points de la courbe de Bézier sur le 1er segment (Coulé / Rétro)
-				if (idx === 0 && estCourbeAnim && s.longueur > 20) {
-					const distControle = s.longueur * 0.45;
-					const ctrlX = s.x1 + Math.cos(angleTangenteAnim) * distControle;
-					const ctrlY = s.y1 + Math.sin(angleTangenteAnim) * distControle;
-					const steps = 8;
-
-					for (let step = 1; step <= steps; step++) {
-						const t = step / steps;
-						const invT = 1 - t;
-						const bx = invT * invT * s.x1 + 2 * invT * t * ctrlX + t * t * s.x2;
-						const by = invT * invT * s.y1 + 2 * invT * t * ctrlY + t * t * s.y2;
-
-						if (step === steps && idx < segmentsTangentePourAnim.length - 1) {
-							rebondsBlanche.add(cheminBlancheAnim.length);
-						}
-						cheminBlancheAnim.push({ x: bx, y: by });
-					}
-				} else {
-					if (idx < segmentsTangentePourAnim.length - 1) {
+				for (let k = 1; k < ptsReels.length; k++) {
+					if (segmentsTangentePourAnim._rebondsReels.has(k)) {
 						rebondsBlanche.add(cheminBlancheAnim.length);
 					}
-					cheminBlancheAnim.push({ x: s.x2, y: s.y2 });
+					cheminBlancheAnim.push(ptsReels[k]);
 				}
 
-				// Mémorise l'index exact de fin de ce segment pour synchroniser les collisions secondaires
-				mapSegmentVersIndexAnim.set(idx, cheminBlancheAnim.length - 2);
-			});
+				if (segmentsTangentePourAnim._mapSegIndex) {
+					segmentsTangentePourAnim._mapSegIndex.forEach((idxReel, segIdx) => {
+						mapSegmentVersIndexAnim.set(segIdx, offsetDepart + idxReel - 1);
+					});
+				}
+			}
 
-			// 2. Détection de l'empochement de la bille blanche (Scratch)
-			if (segmentsTangentePourAnim.length > 0) {
+			if (segmentsTangentePourAnim && segmentsTangentePourAnim.length > 0) {
 				const dernierPtBlanche = cheminBlancheAnim[cheminBlancheAnim.length - 1];
 				const estDansPoche = pochesTapis.some(p => Math.hypot(dernierPtBlanche.x - p.x, dernierPtBlanche.y - p.y) <= 28);
 				if (estDansPoche) {
@@ -3710,6 +3793,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 
+
 		// 3. Synchronise l'index exact des billes percutées par la tangente de la blanche
 		collisionsSecondairesPourAnim.forEach(traj => {
 			if (traj.parentBallId === '0' && mapSegmentVersIndexAnim.has(traj.parentSegIndex)) {
@@ -3717,14 +3801,16 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		});
 
-		donneeFigee._animData = {
+				donneeFigee._animData = {
 			cheminBlanche: cheminBlancheAnim,
 			rebondsBlanche: Array.from(rebondsBlanche),
 			indexImpactBlanche: blancheCentre ? (pointsRebondsSuccessifs.length + 1) : -1,
 			trajectoiresCascade: collisionsSecondairesPourAnim,
 			blancheEmpochee: blancheEmpocheeAnim,
-			force: forceAnim
+			force: forceAnim,
+			pctImpact: pctCalcule
 		};
+
 	}
 
 
