@@ -458,68 +458,70 @@ function lancerAnimationGhost() {
 	const v0Blanche = 260 + (Math.pow(force, 1.35) * 110);
 
 		const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
-		const setRebonds = new Set(indicesRebonds || []);
-		const timeline = [];
-		let tempsCumuleSec = 0;
+			const setRebonds = new Set(indicesRebonds || []);
+			const timeline = [];
+			let tempsCumuleSec = 0;
 
-		const distances = [];
-		let distTotaleParcours = 0;
-		for (let i = 0; i < pts.length - 1; i++) {
-			const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-			distances.push(d);
-			distTotaleParcours += d;
-		}
-		if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
-
-		const calculerVitesseProfil = (ratioParcouru, coeffBande, estFinDeTrajet) => {
-			if (estFinDeTrajet) {
-				// Arrêt progressif jusqu'à 0 au lieu d'une coupure nette à 35 px/s
-				return sArreteALaFin ? 0 : (vInit * coeffBande * 0.55);
+			const distances = [];
+			let distTotaleParcours = 0;
+			for (let i = 0; i < pts.length - 1; i++) {
+				const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+				distances.push(d);
+				distTotaleParcours += d;
 			}
-			const ratioRestant = Math.max(0.05, 1 - ratioParcouru);
-			const facteurDecel = Math.pow(ratioRestant, 0.55);
-			return Math.max(55, vInit * coeffBande * facteurDecel);
+			if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
+
+			let distParcourue = 0;
+			let coeffBandeCumule = 1.0;
+			let vitessePrecedente = vInit; // Garantit que la vitesse ne remonte JAMAIS
+
+			for (let i = 0; i < pts.length - 1; i++) {
+				const dist = distances[i];
+				if (dist <= 0.1) continue;
+
+				if (i > 0 && setRebonds.has(i)) {
+					coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
+				}
+
+				const ratioDebut = distParcourue / distTotaleParcours;
+				const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
+				const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
+
+				// Vitesse théorique basée sur la friction physique (√ratioRestant) sans plancher artificiel
+				const vTheoDebut = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioDebut));
+				const v0 = Math.min(vitessePrecedente, Math.max(18, vTheoDebut));
+
+				let vFin;
+				if (estDernierSegment) {
+					vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * 0.45);
+				} else {
+					const vTheoFin = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioFin));
+					vFin = Math.min(v0, Math.max(18, vTheoFin));
+				}
+
+				// Pas de plafond à 1.1s (on met juste une sécurité max à 4.5s pour les très longs trajets)
+				const vMoyenne = Math.max(18, (v0 + vFin) / 2);
+				const dureeSegSec = Math.min(4.5, dist / vMoyenne);
+
+				timeline.push({
+					origIndex: i,
+					p1: pts[i],
+					p2: pts[i + 1],
+					dist,
+					tDebutMs: tempsCumuleSec * 1000,
+					tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
+					v0,
+					vFin
+				});
+
+				vitessePrecedente = vFin;
+				tempsCumuleSec += dureeSegSec;
+				distParcourue += dist;
+			}
+
+			return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
 		};
 
-		let distParcourue = 0;
-		let coeffBandeCumule = 1.0;
-
-		for (let i = 0; i < pts.length - 1; i++) {
-			const dist = distances[i];
-			if (dist <= 0.1) continue;
-
-			if (i > 0 && setRebonds.has(i)) {
-				coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
-			}
-
-			const ratioDebut = distParcourue / distTotaleParcours;
-			const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
-			const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
-
-			const v0 = calculerVitesseProfil(ratioDebut, coeffBandeCumule, false);
-			const vFin = calculerVitesseProfil(ratioFin, coeffBandeCumule, estDernierSegment);
-
-			// Durée basée sur la vitesse moyenne effective du segment
-			const vMoyenne = Math.max(45, (v0 + vFin) / 2);
-			const dureeSegSec = Math.min(1.1, dist / vMoyenne);
-
-			timeline.push({
-				origIndex: i,
-				p1: pts[i],
-				p2: pts[i + 1],
-				dist,
-				tDebutMs: tempsCumuleSec * 1000,
-				tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
-				v0,
-				vFin
-			});
-
-			tempsCumuleSec += dureeSegSec;
-			distParcourue += dist;
-		}
-
-		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
-	};
 
 
 	const chronoBlanche = construireChronologieSegments(
@@ -570,8 +572,9 @@ function lancerAnimationGhost() {
 				vDepartBille = Math.max(180, segParent.vFin * 0.90);
 			}
 		} else if (traj.parentBallId === '0' && idxSegChoc >= 0 && traj.parentSegIndex >= 0) {
-			const targetOrigIdx = idxSegChoc + 1 + traj.parentSegIndex;
+			const targetOrigIdx = traj._exactBlancheSegIndex ?? (idxSegChoc + 1 + traj.parentSegIndex);
 			const segTrouve = chronoBlanche.timeline.find(s => s.origIndex === targetOrigIdx);
+
 			if (segTrouve) {
 				tDepartMs = segTrouve.tFinMs;
 				vDepartBille = Math.max(180, segTrouve.vFin * 0.90);
@@ -675,6 +678,10 @@ function lancerAnimationGhost() {
 					cueBall.style.left = `${posB.x - 12}px`;
 					cueBall.style.top = `${posB.y - 12}px`;
 				}
+			}
+			
+			if (animData.blancheEmpochee && ecoule >= chronoBlanche.dureeTotaleMs * 0.96) {
+				cueBall.style.display = 'none';
 			}
 
 			// 2. Mouvement des autres billes en cascade (hors bille blanche déjà gérée au-dessus)
@@ -3020,8 +3027,11 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 					const angleCoupe = Math.atan2(Math.sin(angleEjection - curAngle), Math.cos(angleEjection - curAngle));
 					const cosCoupe = Math.max(0.15, Math.cos(angleCoupe));
 
-					const energieTransmise = Math.max(85, distRestante * cosCoupe * 0.90);
-					const energieConservee = distRestante * (1 - cosCoupe * 0.75);
+					const ratioTransmission = cosCoupe * cosCoupe; // Loi physique exacte (cos² θ)
+					const rendementChoc = 0.92; // 8% de perte au contact
+					const energieTransmise = distRestante * rendementChoc * ratioTransmission;
+					const energieConservee = distRestante * rendementChoc * (1 - ratioTransmission);
+
 
 					ctx.save();
 					ctx.beginPath();
@@ -3669,13 +3679,15 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	}
 
 		// --- ENREGISTREMENT DES TRAJECTOIRES POUR L'ANIMATION ---
+		// --- ENREGISTREMENT DES TRAJECTOIRES POUR L'ANIMATION ---
 	if (donneeFigee) {
 		const panneauEffetAnim = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 		const forceAnim = panneauEffetAnim ? (panneauEffetAnim.force ?? 10) : (window.niveauForceCourant || 10);
 
-
 		const cheminBlancheAnim = [];
 		const rebondsBlanche = new Set(); // Indices des sommets qui sont des rebonds sur bande
+		let blancheEmpocheeAnim = false;
+		const mapSegmentVersIndexAnim = new Map(); // Lie chaque segment de tangente à son index réel
 
 		if (blancheCentre) {
 			cheminBlancheAnim.push({ x: blancheCentre.x, y: blancheCentre.y });
@@ -3685,27 +3697,73 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			});
 			cheminBlancheAnim.push({ x: ghostX, y: ghostY });
 
+			// Variables locales pour reproduire la courbe exacte du canvas (Coulé / Rétro)
+			const pointEffetAnim = panneauEffetAnim ? (panneauEffetAnim.pointEffet || 0) : (window.indexPointEffetCourant || 0);
+			const typeVerticalAnim = [1, 5, 6].includes(pointEffetAnim) ? 1 : ([2, 7, 8].includes(pointEffetAnim) ? -1 : 0);
+			const estCourbeAnim = (typeVerticalAnim !== 0 && forceAnim > 0);
+			const angleImpactAnim = cibleCentre ? Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX) : 0;
+			const pointDepartAnim = pointsRebondsSuccessifs.length > 0 ? pointsRebondsSuccessifs[pointsRebondsSuccessifs.length - 1] : blancheCentre;
+			const angleArriveeAnim = Math.atan2(ghostY - pointDepartAnim.y, ghostX - pointDepartAnim.x);
+			const sensRotAnim = Math.sin(angleArriveeAnim - angleImpactAnim) >= 0 ? 1 : -1;
+			const angleTangenteAnim = angleImpactAnim + (sensRotAnim * Math.PI / 2);
+
 			segmentsTangentePourAnim.forEach((s, idx) => {
-				// Chaque fin de segment intermédiaire de la blanche (avant le dernier) est un rebond bande
-				if (idx < segmentsTangentePourAnim.length - 1) {
-					rebondsBlanche.add(cheminBlancheAnim.length);
+				// 1. Échantillonnage en 8 points de la courbe de Bézier sur le 1er segment (Coulé / Rétro)
+				if (idx === 0 && estCourbeAnim && s.longueur > 20) {
+					const distControle = s.longueur * 0.45;
+					const ctrlX = s.x1 + Math.cos(angleTangenteAnim) * distControle;
+					const ctrlY = s.y1 + Math.sin(angleTangenteAnim) * distControle;
+					const steps = 8;
+
+					for (let step = 1; step <= steps; step++) {
+						const t = step / steps;
+						const invT = 1 - t;
+						const bx = invT * invT * s.x1 + 2 * invT * t * ctrlX + t * t * s.x2;
+						const by = invT * invT * s.y1 + 2 * invT * t * ctrlY + t * t * s.y2;
+
+						if (step === steps && idx < segmentsTangentePourAnim.length - 1) {
+							rebondsBlanche.add(cheminBlancheAnim.length);
+						}
+						cheminBlancheAnim.push({ x: bx, y: by });
+					}
+				} else {
+					if (idx < segmentsTangentePourAnim.length - 1) {
+						rebondsBlanche.add(cheminBlancheAnim.length);
+					}
+					cheminBlancheAnim.push({ x: s.x2, y: s.y2 });
 				}
-				cheminBlancheAnim.push({ x: s.x2, y: s.y2 });
+
+				// Mémorise l'index exact de fin de ce segment pour synchroniser les collisions secondaires
+				mapSegmentVersIndexAnim.set(idx, cheminBlancheAnim.length - 2);
 			});
+
+			// 2. Détection de l'empochement de la bille blanche (Scratch)
+			if (segmentsTangentePourAnim.length > 0) {
+				const dernierPtBlanche = cheminBlancheAnim[cheminBlancheAnim.length - 1];
+				const estDansPoche = pochesTapis.some(p => Math.hypot(dernierPtBlanche.x - p.x, dernierPtBlanche.y - p.y) <= 28);
+				if (estDansPoche) {
+					blancheEmpocheeAnim = true;
+				}
+			}
 		}
 
-		
+		// 3. Synchronise l'index exact des billes percutées par la tangente de la blanche
+		collisionsSecondairesPourAnim.forEach(traj => {
+			if (traj.parentBallId === '0' && mapSegmentVersIndexAnim.has(traj.parentSegIndex)) {
+				traj._exactBlancheSegIndex = mapSegmentVersIndexAnim.get(traj.parentSegIndex);
+			}
+		});
 
 		donneeFigee._animData = {
 			cheminBlanche: cheminBlancheAnim,
 			rebondsBlanche: Array.from(rebondsBlanche),
 			indexImpactBlanche: blancheCentre ? (pointsRebondsSuccessifs.length + 1) : -1,
 			trajectoiresCascade: collisionsSecondairesPourAnim,
+			blancheEmpochee: blancheEmpocheeAnim,
 			force: forceAnim
 		};
-
-
 	}
+
 
 
 
