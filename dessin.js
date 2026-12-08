@@ -424,8 +424,6 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 	window.redessinerToutesLesLignes();
 }
 
-
-
 window.animationGhostEnCours = false;
 
 function lancerAnimationGhost() {
@@ -457,87 +455,86 @@ function lancerAnimationGhost() {
 	const force = Math.max(1, (animData.force || 10) / 2);
 	const v0Blanche = 260 + (Math.pow(force, 1.35) * 110);
 
-		const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
-			const setRebonds = new Set(indicesRebonds || []);
-			const timeline = [];
-			let tempsCumuleSec = 0;
+	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
+		const setRebonds = new Set(indicesRebonds || []);
+		const timeline = [];
+		let tempsCumuleSec = 0;
 
-			const distances = [];
-			let distTotaleParcours = 0;
-			for (let i = 0; i < pts.length - 1; i++) {
-				const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-				distances.push(d);
-				distTotaleParcours += d;
-			}
-			if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
+		const distances = [];
+		let distTotaleParcours = 0;
+		for (let i = 0; i < pts.length - 1; i++) {
+			const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+			distances.push(d);
+			distTotaleParcours += d;
+		}
+		if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
 
-			let distParcourue = 0;
-			let coeffBandeCumule = 1.0;
-			let vitessePrecedente = vInit; // Garantit que la vitesse ne remonte JAMAIS
+		let distParcourue = 0;
+		let coeffBandeCumule = 1.0;
+		let vitessePrecedente = vInit;
 
-			for (let i = 0; i < pts.length - 1; i++) {
-				const dist = distances[i];
-				if (dist <= 0.1) continue;
+		for (let i = 0; i < pts.length - 1; i++) {
+			const dist = distances[i];
+			if (dist <= 0.1) continue;
 
-				if (i > 0 && setRebonds.has(i)) {
-					coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
-				}
-
-				const ratioDebut = distParcourue / distTotaleParcours;
-				const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
-				const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
-
-				// Vitesse théorique basée sur la friction physique (√ratioRestant) sans plancher artificiel
-				const vTheoDebut = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioDebut));
-				const v0 = Math.min(vitessePrecedente, Math.max(18, vTheoDebut));
-
-				let vFin;
-				if (estDernierSegment) {
-					vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * 0.45);
-				} else {
-					const vTheoFin = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioFin));
-					vFin = Math.min(v0, Math.max(18, vTheoFin));
-				}
-
-				// Pas de plafond à 1.1s (on met juste une sécurité max à 4.5s pour les très longs trajets)
-				const vMoyenne = Math.max(18, (v0 + vFin) / 2);
-				const dureeSegSec = Math.min(4.5, dist / vMoyenne);
-
-				timeline.push({
-					origIndex: i,
-					p1: pts[i],
-					p2: pts[i + 1],
-					dist,
-					tDebutMs: tempsCumuleSec * 1000,
-					tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
-					v0,
-					vFin
-				});
-
-				vitessePrecedente = vFin;
-				tempsCumuleSec += dureeSegSec;
-				distParcourue += dist;
+			if (i > 0 && setRebonds.has(i)) {
+				coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
 			}
 
-			return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
-		};
+			const ratioDebut = distParcourue / distTotaleParcours;
+			const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
+			const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
 
+			const vTheoDebut = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioDebut));
+			const v0 = Math.min(vitessePrecedente, Math.max(18, vTheoDebut));
 
+			let vFin;
+			if (estDernierSegment) {
+				vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * 0.65);
+			} else {
+				const vTheoFin = vInit * coeffBandeCumule * Math.sqrt(Math.max(0.01, 1 - ratioFin));
+				vFin = Math.min(v0, Math.max(18, vTheoFin));
+			}
+
+			const vMoyenne = Math.max(18, (v0 + vFin) / 2);
+			const dureeSegSec = Math.min(4.5, dist / vMoyenne);
+
+			timeline.push({
+				origIndex: i,
+				p1: pts[i],
+				p2: pts[i + 1],
+				dist,
+				tDebutMs: tempsCumuleSec * 1000,
+				tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
+				v0,
+				vFin
+			});
+
+			vitessePrecedente = vFin;
+			tempsCumuleSec += dureeSegSec;
+			distParcourue += dist;
+		}
+
+		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
+	};
+	const aUnImpact = animData.indexImpactBlanche > 0;
+	const stopShotAuChoc = aUnImpact && (animData.cheminBlanche.length - 1 === animData.indexImpactBlanche);
 
 	const chronoBlanche = construireChronologieSegments(
 		animData.cheminBlanche,
 		animData.rebondsBlanche,
-		v0Blanche
+		v0Blanche,
+		!stopShotAuChoc
 	);
 
 	let tempsImpactMs = chronoBlanche.dureeTotaleMs;
-	let vBlancheAuChoc = v0Blanche * 0.92;
+	let vBlancheAuChoc = v0Blanche * 0.95;
 	const idxSegChoc = animData.indexImpactBlanche - 1;
 
 	if (idxSegChoc >= 0 && idxSegChoc < chronoBlanche.timeline.length) {
 		const segChoc = chronoBlanche.timeline[idxSegChoc];
 		tempsImpactMs = segChoc.tFinMs;
-		vBlancheAuChoc = Math.max(220, segChoc.vFin);
+		vBlancheAuChoc = Math.max(v0Blanche * 0.85, segChoc.vFin);
 	}
 
 	const animsCascade = [];
@@ -562,24 +559,34 @@ function lancerAnimationGhost() {
 			});
 		}
 
+				let distTotaleBille = 0;
+		for (let i = 0; i < traj.points.length - 1; i++) {
+			distTotaleBille += Math.hypot(traj.points[i + 1].x - traj.points[i].x, traj.points[i + 1].y - traj.points[i].y);
+		}
+
+		const vPhysiqueSelonDistance = Math.min(v0Blanche * 0.95, 25 + Math.sqrt(distTotaleBille) * 22);
 		let tDepartMs = tempsImpactMs;
-		let vDepartBille = vBlancheAuChoc * 0.92;
+		let vDepartBille = vPhysiqueSelonDistance;
 
 		if (traj.parentTrajRef && traj.parentTrajRef._chrono && traj.parentSegIndex >= 0) {
 			const segParent = traj.parentTrajRef._chrono.timeline.find(s => s.origIndex === traj.parentSegIndex);
 			if (segParent) {
 				tDepartMs = traj.parentTrajRef._tDepartMs + segParent.tFinMs;
-				vDepartBille = Math.max(180, segParent.vFin * 0.90);
+				// La vitesse transmise ne peut jamais dépasser la vitesse d'arrivée du parent (ex: après 3 bandes)
+				const vMaxTransmise = Math.max(18, segParent.vFin * 0.92);
+				vDepartBille = traj.empochee ? vMaxTransmise : Math.min(vPhysiqueSelonDistance, vMaxTransmise);
 			}
 		} else if (traj.parentBallId === '0' && idxSegChoc >= 0 && traj.parentSegIndex >= 0) {
 			const targetOrigIdx = traj._exactBlancheSegIndex ?? (idxSegChoc + 1 + traj.parentSegIndex);
 			const segTrouve = chronoBlanche.timeline.find(s => s.origIndex === targetOrigIdx);
-
 			if (segTrouve) {
 				tDepartMs = segTrouve.tFinMs;
-				vDepartBille = Math.max(180, segTrouve.vFin * 0.90);
+				const vMaxTransmise = Math.max(18, segTrouve.vFin * 0.92);
+				vDepartBille = traj.empochee ? vMaxTransmise : Math.min(vPhysiqueSelonDistance, vMaxTransmise);
 			}
 		}
+
+		
 
 		const chronoBille = construireChronologieSegments(
 			traj.points,
@@ -606,7 +613,7 @@ function lancerAnimationGhost() {
 		dureeTotaleMs = Math.max(dureeTotaleMs, a.tDepartMs + a.chrono.dureeTotaleMs);
 	});
 
-		const obtenirPositionSurTimeline = (chrono, ecouleMs) => {
+	const obtenirPositionSurTimeline = (chrono, ecouleMs) => {
 		if (!chrono.timeline.length) return null;
 		if (ecouleMs <= 0) return chrono.timeline[0].p1;
 		if (ecouleMs >= chrono.dureeTotaleMs) return chrono.timeline[chrono.timeline.length - 1].p2;
@@ -617,8 +624,6 @@ function lancerAnimationGhost() {
 		const dureeSegMs = Math.max(1, seg.tFinMs - seg.tDebutMs);
 		const u = Math.max(0, Math.min(1, (ecouleMs - seg.tDebutMs) / dureeSegMs));
 
-		// Interpolation cubique Hermite monotone : garantit une continuité parfaite
-		// de vitesse entre les segments et un arrêt à 0 sans aucun retour en arrière ni jumpcut
 		const vSum = seg.v0 + seg.vFin;
 		let ratio = u;
 		if (vSum > 0.001) {
@@ -635,8 +640,6 @@ function lancerAnimationGhost() {
 			y: seg.p1.y + (seg.p2.y - seg.p1.y) * ratio
 		};
 	};
-
-
 	const cueEl = document.getElementById('pool-cue-stick');
 	const posBlancheInit = {
 		x: (parseFloat(posInitBlanche.left) || 0) + 12,
@@ -658,7 +661,7 @@ function lancerAnimationGhost() {
 	function demarrerMouvementBilles() {
 		const debutAnim = performance.now();
 
-			function animerFrame(maintenant) {
+		function animerFrame(maintenant) {
 			const ecoule = maintenant - debutAnim;
 
 			// 1. Mouvement de la bille blanche (initial, puis reprise si refrappée par une autre bille)
@@ -672,6 +675,9 @@ function lancerAnimationGhost() {
 					cueBall.style.left = `${posB.x - 12}px`;
 					cueBall.style.top = `${posB.y - 12}px`;
 				}
+				if (derniereCascadeBlanche.empoche && ecouleB >= derniereCascadeBlanche.chrono.dureeTotaleMs * 0.96) {
+					cueBall.style.display = 'none';
+				}
 			} else if (chronoBlanche.dureeTotaleMs > 0) {
 				const posB = obtenirPositionSurTimeline(chronoBlanche, ecoule);
 				if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
@@ -679,7 +685,7 @@ function lancerAnimationGhost() {
 					cueBall.style.top = `${posB.y - 12}px`;
 				}
 			}
-			
+
 			if (animData.blancheEmpochee && ecoule >= chronoBlanche.dureeTotaleMs * 0.96) {
 				cueBall.style.display = 'none';
 			}
@@ -705,7 +711,6 @@ function lancerAnimationGhost() {
 					}
 				}
 			});
-
 
 			if (ecoule < dureeTotaleMs) {
 				requestAnimationFrame(animerFrame);
@@ -777,6 +782,9 @@ function lancerAnimationGhost() {
 
 	requestAnimationFrame(animerBaguette);
 }
+
+
+
 
 
 function majBarreReglageGhost() {
@@ -2869,9 +2877,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.restore();
 	}
 
-
-
-		if (cibleCentre) {
+	if (cibleCentre) {
 		const angleImpact = Math.atan2(cibleCentre.y - ghostY, cibleCentre.x - ghostX);
 
 		// --- PARAMÈTRES D'ÉNERGIE ---
@@ -2881,12 +2887,13 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		const ratioImpact = (pctCalcule !== null) ? (pctCalcule / 100) : 1;
 		const facteurTransfert = 0.35 + (0.65 * Math.sqrt(ratioImpact));
-		const energieInitialeObjet = Math.round(900 * multiplicateurForce * facteurTransfert);
+				const energieInitialeObjet = Math.round(900 * multiplicateurForce * facteurTransfert);
+
 
 		const pochesActiveesParGhost = new Map();
 		const trajectoiresCascade = [];
 
-		// 1. Inventaire de toutes les billes visibles (avec leur ID pour l'animation)
+		// 1. Inventaire de toutes les billes visibles (y compris la blanche à sa position d'impact)
 		const toutesLesBillesTable = [];
 		let cibleBallId = null;
 
@@ -2914,14 +2921,289 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			});
 		}
 
-		
+		// Ajoute la bille blanche à sa position d'impact (Ghost) pour permettre les retours sur stop-shot
+		if (blancheCentre) {
+			toutesLesBillesTable.push({
+				id: '0',
+				x: ghostX,
+				y: ghostY,
+				couleur: '#ffffff',
+				empochee: false
+			});
+		}
 
-		// 2. Moteur récursif de simulation des multi-collisions
+		// 2. Trajectoire dynamique de la bille blanche (Courbe + Force + Finesse)
+		const panneauEffet = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
+		const pointEffetActif = panneauEffet ? (panneauEffet.pointEffet || 0) : (window.indexPointEffetCourant || 0);
+		const forceEffetActif = (panneauEffet ? (panneauEffet.force ?? 10) : (window.niveauForceCourant || 10)) / 2;
+
+		const typeVertical = [1, 5, 6].includes(pointEffetActif) ? 1 : ([2, 7, 8].includes(pointEffetActif) ? -1 : 0);
+		const typeLateral = [3, 5, 7].includes(pointEffetActif) ? 1 : ([4, 6, 8].includes(pointEffetActif) ? -1 : 0);
+
+		const masquerTangente = Boolean(donneeFigee && donneeFigee.masquerTangente);
+		let afficherDeviation = !estCoupImpossible && !masquerTangente;
+
+		let angleDeviation = angleImpact + Math.PI / 2;
+		let estTrajectoireCourbe = false;
+
+		const multiplicateurForceBlanche = forceEffetActif > 0 ? Math.pow(forceEffetActif / 5, 3.0) : 1;
+		const ratioImpactBlanche = (pctCalcule !== null) ? (pctCalcule / 100) : 0.5;
+		const facteurConservationBlanche = 1.0 + (1.2 * (1 - ratioImpactBlanche));
+		const LONGUEUR_TANGENTE_BLANCHE = Math.round(180 * multiplicateurForceBlanche * facteurConservationBlanche);
+
+		let angleTangenteNaturelle = angleDeviation;
+
+		if (blancheCentre && afficherDeviation) {
+			const angleArrivee = Math.atan2(ghostY - pointDepartTir.y, ghostX - pointDepartTir.x);
+
+			const diff = Math.sin(angleArrivee - angleImpact);
+			const sensRotation = diff >= 0 ? 1 : -1;
+			const estPlein = (Math.cos(angleArrivee - angleImpact) > 0 && Math.abs(diff) <= seuilPleinRadian);
+
+			angleTangenteNaturelle = angleImpact + (sensRotation * Math.PI / 2);
+
+			if (estPlein) {
+				if (typeVertical === 1 && forceEffetActif > 0) {
+					angleDeviation = angleArrivee;
+				} else if (typeVertical === -1 && forceEffetActif > 0) {
+					angleDeviation = angleArrivee + Math.PI;
+				} else {
+					afficherDeviation = false;
+				}
+			} else {
+				const ratioFinesse = Math.max(0.2, (pctCalcule !== null ? pctCalcule : 50) / 100);
+				const amplitudeRadian = ((forceEffetActif / 10) * (Math.PI / 3.2)) * ratioFinesse;
+
+				if (typeVertical === 1 && forceEffetActif > 0) {
+					angleDeviation = angleTangenteNaturelle - (sensRotation * amplitudeRadian);
+					estTrajectoireCourbe = true;
+				} else if (typeVertical === -1 && forceEffetActif > 0) {
+					angleDeviation = angleTangenteNaturelle + (sensRotation * amplitudeRadian * 1.15);
+					estTrajectoireCourbe = true;
+				} else {
+					angleDeviation = angleTangenteNaturelle;
+				}
+			}
+		}
+		if (afficherDeviation) {
+			const maxSegmentsTangente = forceEffetActif >= 8 ? 6 : (forceEffetActif >= 6 ? 4 : 3);
+			const margeTangente = 6;
+			const rayonCapturePoche = 26;
+
+			const segments = [];
+			segmentsTangentePourAnim = segments;
+			let curX = ghostX;
+			let curY = ghostY;
+			let curAngle = angleDeviation;
+			let distRestante = LONGUEUR_TANGENTE_BLANCHE;
+			let billesDejaToucheesTangente = new Set(['0']);
+			if (cibleBallId) billesDejaToucheesTangente.add(cibleBallId);
+
+			for (let r = 0; r < maxSegmentsTangente && distRestante > 2; r++) {
+				const cos = Math.cos(curAngle);
+				const sin = Math.sin(curAngle);
+
+				const finSeg = limiterAuTapis(curX, curY, curAngle, distRestante, false, margeTangente);
+				let distEvenementT = finSeg.longueur;
+				let typeEvenementT = (finSeg.longueur < distRestante - 0.5) ? 'bande' : 'fin';
+				let billeCollisionT = null;
+
+				let pocheScratch = null;
+				pochesTapis.forEach(poche => {
+					const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
+					if (estPocheCentrale && Math.abs(sin) < 0.26) return;
+
+					const dx = poche.x - curX;
+					const dy = poche.y - curY;
+					const proj = dx * cos + dy * sin;
+
+					if (proj > 4 && proj <= distEvenementT + 16) {
+						const distPerp = Math.abs(dx * sin - dy * cos);
+						const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
+
+						if (distPerp <= rayonCapture) {
+							distEvenementT = Math.max(0, proj - 4);
+							typeEvenementT = 'poche';
+							pocheScratch = poche;
+						}
+					}
+				});
+
+				toutesLesBillesTable.forEach(autre => {
+					if (billesDejaToucheesTangente.has(autre.id) || autre.empochee) return;
+					const dx = autre.x - curX;
+					const dy = autre.y - curY;
+					const proj = dx * cos + dy * sin;
+
+					if (proj > 0) {
+						const distPerpSq = (dx * dx + dy * dy) - (proj * proj);
+						const diametreSq = distanceContact * distanceContact;
+
+						if (distPerpSq < diametreSq - 0.5) {
+							const distImpact = proj - Math.sqrt(Math.max(0, diametreSq - distPerpSq));
+							if (distImpact >= 0 && distImpact < distEvenementT) {
+								distEvenementT = distImpact;
+								typeEvenementT = 'bille';
+								billeCollisionT = autre;
+								pocheScratch = null;
+							}
+						}
+					}
+				});
+
+				if (distEvenementT <= 0.5 && typeEvenementT !== 'bille') break;
+
+				const nextX = curX + cos * distEvenementT;
+				const nextY = curY + sin * distEvenementT;
+
+				segments.push({
+					x1: curX,
+					y1: curY,
+					x2: nextX,
+					y2: nextY,
+					longueur: distEvenementT
+				});
+
+				distRestante -= distEvenementT;
+
+				if (typeEvenementT === 'poche') {
+					if (pocheScratch && !estCoupImpossible && !pochesActiveesParGhost.has(pocheScratch.id)) {
+						pochesActiveesParGhost.set(pocheScratch.id, '#ffffff');
+					}
+					const entryBlanche = toutesLesBillesTable.find(b => b.id === '0');
+					if (entryBlanche) entryBlanche.empochee = true;
+					break;
+				}
+				if (typeEvenementT === 'fin') {
+					break;
+				} else if (typeEvenementT === 'bille' && billeCollisionT) {
+					billesDejaToucheesTangente.add(billeCollisionT.id);
+
+					const angleEjectionBilleT = Math.atan2(billeCollisionT.y - nextY, billeCollisionT.x - nextX);
+					const angleCoupeT = Math.atan2(Math.sin(angleEjectionBilleT - curAngle), Math.cos(angleEjectionBilleT - curAngle));
+					const cosCoupeT = Math.max(0, Math.cos(angleCoupeT));
+					const ratioTransmisT = cosCoupeT * cosCoupeT;
+					const energieTransmiseT = distRestante * 0.90 * ratioTransmisT;
+
+					ctx.save();
+					ctx.beginPath();
+					ctx.arc(nextX, nextY, rayon, 0, 2 * Math.PI);
+					ctx.setLineDash([3, 3]);
+					ctx.lineWidth = 1.2;
+					ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+					ctx.stroke();
+					ctx.restore();
+
+					const distBlancheApresChoc = segments.reduce((acc, s) => acc + s.longueur, 0);
+
+					simulerCascadeBille({
+						startX: billeCollisionT.x,
+						startY: billeCollisionT.y,
+						angle: angleEjectionBilleT,
+						energiePx: energieTransmiseT,
+						couleur: billeCollisionT.couleur,
+						ballId: billeCollisionT.id,
+						parentBallId: '0',
+						parentSegIndex: segments.length - 1,
+						tDepartRatio: distBlancheApresChoc,
+						declencheurBlanche: true,
+						profondeur: 1
+					});
+
+					const diffSensT = Math.sin(curAngle - angleEjectionBilleT);
+					if (Math.abs(diffSensT) <= seuilPleinRadian) {
+						break;
+					}
+					const sensTangenteT = diffSensT >= 0 ? 1 : -1;
+					curAngle = angleEjectionBilleT + (sensTangenteT * Math.PI / 2);
+					curX = nextX;
+					curY = nextY;
+					distRestante = Math.min(distRestante * 0.90 * (1 - ratioTransmisT), LONGUEUR_TANGENTE_BLANCHE);
+
+				} else if (typeEvenementT === 'bande') {
+					const toucheGaucheOuDroite = (cos < 0 && nextX <= minX - margeTangente + 0.5) || (cos > 0 && nextX >= maxX + margeTangente - 0.5);
+					const toucheHorizontale = (sin < 0 && nextY <= minY - margeTangente + 0.5) || (sin > 0 && nextY >= maxY + margeTangente - 0.5);
+
+					const angleEffetBande = typeLateral * (forceEffetActif / 10) * 0.24;
+
+					if (toucheGaucheOuDroite) {
+						curAngle = Math.PI - curAngle + angleEffetBande;
+					} else if (toucheHorizontale) {
+						curAngle = -curAngle + angleEffetBande;
+					} else {
+						break;
+					}
+
+					curX = nextX;
+					curY = nextY;
+				}
+			}
+
+			if (segments.length > 0) {
+				const couleurBase = typeVertical === 1 ? "#2ecc71" : (typeVertical === -1 ? "#e74c3c" : "#ffffff");
+				const distTotale = segments.reduce((acc, s) => acc + s.longueur, 0);
+				let distParcourue = 0;
+
+				segments.forEach((seg, idx) => {
+					const ratioDebut = distParcourue / distTotale;
+					const ratioFin = (distParcourue + seg.longueur) / distTotale;
+					const opDebut = 1 - ratioDebut * 0.75;
+					const opFin = 1 - ratioFin * 0.75;
+
+					ctx.save();
+					ctx.beginPath();
+					ctx.setLineDash(idx > 0 ? [5, 5] : []);
+					ctx.lineWidth = 2.5;
+					ctx.lineCap = "round";
+
+					const grad = ctx.createLinearGradient(seg.x1, seg.y1, seg.x2, seg.y2);
+					grad.addColorStop(0, couleurAvecOpacite(couleurBase, opDebut));
+					grad.addColorStop(1, couleurAvecOpacite(couleurBase, opFin));
+
+					ctx.strokeStyle = grad;
+					ctx.moveTo(seg.x1, seg.y1);
+
+					if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
+						const distControle = seg.longueur * 0.45;
+						const ctrlX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
+						const ctrlY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
+						ctx.quadraticCurveTo(ctrlX, ctrlY, seg.x2, seg.y2);
+					} else {
+						ctx.lineTo(seg.x2, seg.y2);
+					}
+					ctx.stroke();
+
+					if (idx === segments.length - 1) {
+						let departFlecheX = seg.x1;
+						let departFlecheY = seg.y1;
+						if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
+							const distControle = seg.longueur * 0.45;
+							departFlecheX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
+							departFlecheY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
+						}
+						dessinerPointeFleche(departFlecheX, departFlecheY, seg.x2, seg.y2, couleurAvecOpacite(couleurBase, opFin));
+					}
+
+					ctx.restore();
+					distParcourue += seg.longueur;
+				});
+			}
+		}
+
+		// 3. Met à jour la position d'arrêt réelle de la bille blanche après sa tangente
+		if (segmentsTangentePourAnim && segmentsTangentePourAnim.length > 0) {
+			const dernierSeg = segmentsTangentePourAnim[segmentsTangentePourAnim.length - 1];
+			const entryBlanche = toutesLesBillesTable.find(b => b.id === '0');
+			if (entryBlanche) {
+				entryBlanche.x = dernierSeg.x2;
+				entryBlanche.y = dernierSeg.y2;
+			}
+		}
+		// 4. Moteur récursif de simulation des multi-collisions
 		function simulerCascadeBille(params) {
 			const { startX, startY, angle, energiePx, couleur, ballId, tDepartRatio, declencheurBlanche = false, profondeur } = params;
 			if (profondeur > 5 || energiePx < 10 || estCoupImpossible) return;
 
-			// Objet trajectoire créé dès le départ pour que les enfants puissent s'y rattacher directement
 			const objTrajCourant = {
 				ballId,
 				parentBallId: params.parentBallId ?? null,
@@ -3010,7 +3292,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				segments.push({ x1: curX, y1: curY, x2: nextX, y2: nextY, longueur: distEvenement });
 				distRestante -= distEvenement;
 				distParcourueDepuisDepart += distEvenement;
-
 				if (typeEvenement === 'poche') {
 					if (pocheCiblee && !pochesActiveesParGhost.has(pocheCiblee.id)) {
 						pochesActiveesParGhost.set(pocheCiblee.id, couleur);
@@ -3025,10 +3306,10 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 					const angleEjection = Math.atan2(billeCollision.y - nextY, billeCollision.x - nextX);
 					const angleCoupe = Math.atan2(Math.sin(angleEjection - curAngle), Math.cos(angleEjection - curAngle));
-					const cosCoupe = Math.max(0.15, Math.cos(angleCoupe));
+					const cosCoupe = Math.max(0, Math.cos(angleCoupe));
 
-					const ratioTransmission = cosCoupe * cosCoupe; // Loi physique exacte (cos² θ)
-					const rendementChoc = 0.92; // 8% de perte au contact
+					const ratioTransmission = cosCoupe * cosCoupe;
+					const rendementChoc = 0.78; // Perte réaliste au choc + mise en roulement sur le tapis
 					const energieTransmise = distRestante * rendementChoc * ratioTransmission;
 					const energieConservee = distRestante * rendementChoc * (1 - ratioTransmission);
 
@@ -3058,7 +3339,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						}
 					}
 
-					// Lancement récursif avec référence directe au parent (objTrajCourant)
 					simulerCascadeBille({
 						startX: billeCollision.x,
 						startY: billeCollision.y,
@@ -3094,7 +3374,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 					curX = nextX;
 					curY = nextY;
-					distRestante *= 0.82;
+					distRestante *= 0.75; // Perte réaliste d'énergie cinétique sur bande (~35%)
 				}
 			}
 
@@ -3131,325 +3411,9 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			});
 		}
 
-		// On conserve la référence pour l'enregistrement de _animData
 		collisionsSecondairesPourAnim = trajectoiresCascade;
 
-
-
-
-
-		
-
-		// C. Trajectoire dynamique de la bille blanche (Courbe + Force + Finesse)
-		const panneauEffet = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
-		const pointEffetActif = panneauEffet ? (panneauEffet.pointEffet || 0) : (window.indexPointEffetCourant || 0);
-		const forceEffetActif = (panneauEffet ? (panneauEffet.force ?? 10) : (window.niveauForceCourant || 10)) / 2;
-
-
-		// Classification de l'effet : 1 = Coulé, -1 = Rétro, 0 = Neutre
-		const typeVertical = [1, 5, 6].includes(pointEffetActif) ? 1 : ([2, 7, 8].includes(pointEffetActif) ? -1 : 0);
-		// Classification latérale : 1 = Effet Gauche, -1 = Effet Droite
-		const typeLateral = [3, 5, 7].includes(pointEffetActif) ? 1 : ([4, 6, 8].includes(pointEffetActif) ? -1 : 0);
-
-		const masquerTangente = Boolean(donneeFigee && donneeFigee.masquerTangente);
-		let afficherDeviation = !estCoupImpossible && !masquerTangente;
-
-		let angleDeviation = angleImpact + Math.PI / 2;
-		let estTrajectoireCourbe = false;
-
-		// 1. Multiplicateur lié à la jauge de Force (courbe progressive)
-		const multiplicateurForceBlanche = forceEffetActif > 0 ? Math.pow(forceEffetActif / 5, 3.0) : 1;
-
-		// 2. Facteur de conservation d'énergie selon la finesse (1.0x en impact plein -> 2.2x en coupe rasante)
-		const ratioImpactBlanche = (pctCalcule !== null) ? (pctCalcule / 100) : 0.5;
-		const facteurConservationBlanche = 1.0 + (1.2 * (1 - ratioImpactBlanche));
-
-		const LONGUEUR_TANGENTE_BLANCHE = Math.round(180 * multiplicateurForceBlanche * facteurConservationBlanche);
-
-
-		
-		let angleTangenteNaturelle = angleDeviation;
-
-		if (blancheCentre && afficherDeviation) {
-			const angleArrivee = Math.atan2(ghostY - pointDepartTir.y, ghostX - pointDepartTir.x);
-
-			const diff = Math.sin(angleArrivee - angleImpact);
-			const sensRotation = diff >= 0 ? 1 : -1;
-			const estPlein = (Math.cos(angleArrivee - angleImpact) > 0 && Math.abs(diff) <= seuilPleinRadian);
-
-			angleTangenteNaturelle = angleImpact + (sensRotation * Math.PI / 2);
-
-			if (estPlein) {
-				if (typeVertical === 1 && forceEffetActif > 0) {
-					angleDeviation = angleArrivee;
-				} else if (typeVertical === -1 && forceEffetActif > 0) {
-					angleDeviation = angleArrivee + Math.PI;
-				} else {
-					afficherDeviation = false;
-				}
-			} else {
-				const ratioFinesse = Math.max(0.2, (pctCalcule !== null ? pctCalcule : 50) / 100);
-				const amplitudeRadian = ((forceEffetActif / 10) * (Math.PI / 3.2)) * ratioFinesse;
-
-				if (typeVertical === 1 && forceEffetActif > 0) {
-					angleDeviation = angleTangenteNaturelle - (sensRotation * amplitudeRadian);
-					estTrajectoireCourbe = true;
-				} else if (typeVertical === -1 && forceEffetActif > 0) {
-					angleDeviation = angleTangenteNaturelle + (sensRotation * amplitudeRadian * 1.15);
-					estTrajectoireCourbe = true;
-				} else {
-					angleDeviation = angleTangenteNaturelle;
-				}
-			}
-		}
-
-
-		if (afficherDeviation) {
-			const maxSegmentsTangente = forceEffetActif >= 8 ? 6 : (forceEffetActif >= 6 ? 4 : 3);
-			const margeTangente = 6;
-			const rayonCapturePoche = 26;
-
-
-
-
-			const segments = [];
-			segmentsTangentePourAnim = segments;
-			let curX = ghostX;
-			let curY = ghostY;
-			let curAngle = angleDeviation;
-			let distRestante = LONGUEUR_TANGENTE_BLANCHE;
-						let billesDejaToucheesTangente = new Set();
-			// Empêche la blanche de détecter immédiatement la 1ère bille qu'elle vient de frapper
-			if (cibleBallId) billesDejaToucheesTangente.add(cibleBallId);
-
-			// Distance parcourue par la blanche AVANT le 1er impact (blanche -> rebonds -> ghost)
-			let distBlancheAvant1erChoc = 0;
-			if (blancheCentre) {
-				let prevPt = blancheCentre;
-				pointsRebondsSuccessifs.forEach(pt => {
-					distBlancheAvant1erChoc += Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
-					prevPt = pt;
-				});
-				distBlancheAvant1erChoc += Math.hypot(ghostX - prevPt.x, ghostY - prevPt.y);
-			}
-
-
-			for (let r = 0; r < maxSegmentsTangente && distRestante > 2; r++) {
-				const cos = Math.cos(curAngle);
-				const sin = Math.sin(curAngle);
-
-				// 1. Distance jusqu'à la bande
-				const finSeg = limiterAuTapis(curX, curY, curAngle, distRestante, false, margeTangente);
-				let distEvenementT = finSeg.longueur;
-				let typeEvenementT = (finSeg.longueur < distRestante - 0.5) ? 'bande' : 'fin';
-				let billeCollisionT = null;
-
-				// 2. Détection d'entrée dans une poche (scratch)
-				let pocheScratch = null;
-				pochesTapis.forEach(poche => {
-					const estPocheCentrale = (poche.id === 'tc' || poche.id === 'bc');
-					if (estPocheCentrale && Math.abs(sin) < 0.26) return;
-
-					const dx = poche.x - curX;
-					const dy = poche.y - curY;
-					const proj = dx * cos + dy * sin;
-
-					if (proj > 4 && proj <= distEvenementT + 16) {
-						const distPerp = Math.abs(dx * sin - dy * cos);
-						const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
-
-						if (distPerp <= rayonCapture) {
-							distEvenementT = Math.max(0, proj - 4);
-							typeEvenementT = 'poche';
-							pocheScratch = poche;
-						}
-					}
-				});
-
-							// 3. Détection de collision avec une autre bille (utilise toutesLesBillesTable)
-				toutesLesBillesTable.forEach(autre => {
-					if (billesDejaToucheesTangente.has(autre.id) || autre.empochee) return;
-					const dx = autre.x - curX;
-					const dy = autre.y - curY;
-					const proj = dx * cos + dy * sin;
-
-					if (proj > 0) {
-						const distPerpSq = (dx * dx + dy * dy) - (proj * proj);
-						const diametreSq = distanceContact * distanceContact;
-
-						if (distPerpSq < diametreSq - 0.5) {
-							const distImpact = proj - Math.sqrt(diametreSq - distPerpSq);
-							if (distImpact >= 0 && distImpact < distEvenementT) {
-								distEvenementT = distImpact;
-								typeEvenementT = 'bille';
-								billeCollisionT = autre;
-								pocheScratch = null;
-							}
-						}
-					}
-				});
-
-				if (distEvenementT <= 0.5 && typeEvenementT !== 'bille') break;
-
-				const nextX = curX + cos * distEvenementT;
-				const nextY = curY + sin * distEvenementT;
-
-				segments.push({
-					x1: curX,
-					y1: curY,
-					x2: nextX,
-					y2: nextY,
-					longueur: distEvenementT
-				});
-
-				distRestante -= distEvenementT;
-
-				if (typeEvenementT === 'poche') {
-					if (pocheScratch && !estCoupImpossible && !pochesActiveesParGhost.has(pocheScratch.id)) {
-						pochesActiveesParGhost.set(pocheScratch.id, '#ffffff');
-					}
-					break;
-				}
-				if (typeEvenementT === 'fin') {
-					break;
-							} else if (typeEvenementT === 'bille' && billeCollisionT) {
-					billesDejaToucheesTangente.add(billeCollisionT.id);
-
-					const angleEjectionBilleT = Math.atan2(billeCollisionT.y - nextY, billeCollisionT.x - nextX);
-					const angleCoupeT = Math.atan2(Math.sin(angleEjectionBilleT - curAngle), Math.cos(angleEjectionBilleT - curAngle));
-					const cosCoupeT = Math.max(0.15, Math.cos(angleCoupeT));
-					const energieTransmiseT = Math.max(60, distRestante * cosCoupeT * 0.85);
-
-					// Cercle pointillé au point d'impact secondaire de la blanche
-					ctx.save();
-					ctx.beginPath();
-					ctx.arc(nextX, nextY, rayon, 0, 2 * Math.PI);
-					ctx.setLineDash([3, 3]);
-					ctx.lineWidth = 1.2;
-					ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-					ctx.stroke();
-					ctx.restore();
-
-					// Distance totale parcourue par la blanche depuis le coup de queue jusqu'à ce 2e impact
-					const distBlancheApresChoc = segments.reduce((acc, s) => acc + s.longueur, 0);
-
-					// Lance la cascade récursive sur la bille percutée par la blanche
-					simulerCascadeBille({
-						startX: billeCollisionT.x,
-						startY: billeCollisionT.y,
-						angle: angleEjectionBilleT,
-						energiePx: energieTransmiseT,
-						couleur: billeCollisionT.couleur,
-						ballId: billeCollisionT.id,
-						parentBallId: '0',
-						parentSegIndex: segments.length - 1,
-						tDepartRatio: distBlancheApresChoc,
-						declencheurBlanche: true,
-						profondeur: 1
-					});
-
-
-					const diffSensT = Math.sin(curAngle - angleEjectionBilleT);
-					if (Math.abs(diffSensT) <= seuilPleinRadian) {
-						break;
-					}
-					const sensTangenteT = diffSensT >= 0 ? 1 : -1;
-					curAngle = angleEjectionBilleT + (sensTangenteT * Math.PI / 2);
-					curX = nextX;
-					curY = nextY;
-					distRestante = Math.min(distRestante * (1 - cosCoupeT * 0.7), LONGUEUR_TANGENTE_BLANCHE);
-				
-
-				} else if (typeEvenementT === 'bande') {
-					const toucheGaucheOuDroite = (cos < 0 && nextX <= minX - margeTangente + 0.5) || (cos > 0 && nextX >= maxX + margeTangente - 0.5);
-					const toucheHorizontale = (sin < 0 && nextY <= minY - margeTangente + 0.5) || (sin > 0 && nextY >= maxY + margeTangente - 0.5);
-
-					const angleEffetBande = typeLateral * (forceEffetActif / 10) * 0.24;
-
-					if (toucheGaucheOuDroite) {
-						curAngle = Math.PI - curAngle + angleEffetBande;
-					} else if (toucheHorizontale) {
-						curAngle = -curAngle + angleEffetBande;
-					} else {
-						break;
-					}
-
-					curX = nextX;
-					curY = nextY;
-				}
-			}
-
-					
-
-			// 3. RENDU GRAPHIQUE AVEC COURBE DE BÉZIER + DÉGRADÉ + POINTE DE FLÈCHE
-			if (segments.length > 0) {
-				const couleurBase = typeVertical === 1 ? "#2ecc71" : (typeVertical === -1 ? "#e74c3c" : "#ffffff");
-				const distTotale = segments.reduce((acc, s) => acc + s.longueur, 0);
-				let distParcourue = 0;
-
-				segments.forEach((seg, idx) => {
-					const ratioDebut = distParcourue / distTotale;
-					const ratioFin = (distParcourue + seg.longueur) / distTotale;
-					const opDebut = 1 - ratioDebut * 0.75;
-					const opFin = 1 - ratioFin * 0.75;
-
-					ctx.save();
-					ctx.beginPath();
-					ctx.setLineDash(idx > 0 ? [5, 5] : []);
-					ctx.lineWidth = 2.5;
-					ctx.lineCap = "round";
-
-					const grad = ctx.createLinearGradient(seg.x1, seg.y1, seg.x2, seg.y2);
-					grad.addColorStop(0, couleurAvecOpacite(couleurBase, opDebut));
-					grad.addColorStop(1, couleurAvecOpacite(couleurBase, opFin));
-
-					ctx.strokeStyle = grad;
-					ctx.moveTo(seg.x1, seg.y1);
-
-					// Applique la courbe sur le 1er segment si Coulé ou Rétro actif
-					if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
-						const distControle = seg.longueur * 0.45;
-						const ctrlX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
-						const ctrlY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
-						ctx.quadraticCurveTo(ctrlX, ctrlY, seg.x2, seg.y2);
-					} else {
-						ctx.lineTo(seg.x2, seg.y2);
-					}
-					ctx.stroke();
-
-					// Pointe de flèche orientée dans le prolongement exact de la courbe
-					if (idx === segments.length - 1) {
-						let departFlecheX = seg.x1;
-						let departFlecheY = seg.y1;
-						if (idx === 0 && estTrajectoireCourbe && seg.longueur > 20) {
-							const distControle = seg.longueur * 0.45;
-							departFlecheX = seg.x1 + Math.cos(angleTangenteNaturelle) * distControle;
-							departFlecheY = seg.y1 + Math.sin(angleTangenteNaturelle) * distControle;
-						}
-						dessinerPointeFleche(departFlecheX, departFlecheY, seg.x2, seg.y2, couleurAvecOpacite(couleurBase, opFin));
-					}
-
-					ctx.restore();
-					distParcourue += seg.longueur;
-				});
-			}
-		}
-
-		// Calcule la position finale d'arrêt de la bille blanche après sa tangente
-		let posFinaleBlanche = { x: ghostX, y: ghostY };
-		if (segmentsTangentePourAnim && segmentsTangentePourAnim.length > 0) {
-			const dernierSeg = segmentsTangentePourAnim[segmentsTangentePourAnim.length - 1];
-			posFinaleBlanche = { x: dernierSeg.x2, y: dernierSeg.y2 };
-		}
-
-		// Si la bille blanche s'est arrêtée ailleurs ou reste sur place après un carreau plein,
-		// on permet la détection d'un retour de la bille objet sur cette position réelle :
-		if (blancheCentre && Math.hypot(posFinaleBlanche.x - ghostX, posFinaleBlanche.y - ghostY) > 1) {
-			// La blanche s'est déplacée : on peut simuler un retour sur sa position finale
-		}
-
-	
-// --- MISE À JOUR VISUELLE DES INDICATEURS DE POCHES (À REMETTRE ICI) ---
+		// --- MISE À JOUR VISUELLE DES INDICATEURS DE POCHES ---
 		pochesTapis.forEach(poche => {
 			const elPoche = document.querySelector(`.pocket.${poche.id}`);
 			if (!elPoche) return;
@@ -3462,13 +3426,12 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 				delete elPoche.dataset.ghostAutoPocket;
 			}
 		});
+	}
 
 	
-
-
-
-
-	}
+	
+	
+	
 
 		// 4. Dessin de la Bille Fantôme (Cercle si contact bille, Flèche courte pointillée en dégradé si tir dans le vide)
 	ctx.save();
