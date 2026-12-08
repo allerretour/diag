@@ -457,7 +457,7 @@ function lancerAnimationGhost() {
 	const force = Math.max(1, (animData.force || 10) / 2);
 	const v0Blanche = 260 + (Math.pow(force, 1.35) * 110);
 
-	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
+		const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true) => {
 		const setRebonds = new Set(indicesRebonds || []);
 		const timeline = [];
 		let tempsCumuleSec = 0;
@@ -473,11 +473,12 @@ function lancerAnimationGhost() {
 
 		const calculerVitesseProfil = (ratioParcouru, coeffBande, estFinDeTrajet) => {
 			if (estFinDeTrajet) {
-				return sArreteALaFin ? 35 : (vInit * coeffBande * 0.55);
+				// Arrêt progressif jusqu'à 0 au lieu d'une coupure nette à 35 px/s
+				return sArreteALaFin ? 0 : (vInit * coeffBande * 0.55);
 			}
 			const ratioRestant = Math.max(0.05, 1 - ratioParcouru);
-			const facteurDecel = Math.pow(ratioRestant, 0.5);
-			return Math.max(65, vInit * coeffBande * facteurDecel);
+			const facteurDecel = Math.pow(ratioRestant, 0.55);
+			return Math.max(55, vInit * coeffBande * facteurDecel);
 		};
 
 		let distParcourue = 0;
@@ -498,8 +499,9 @@ function lancerAnimationGhost() {
 			const v0 = calculerVitesseProfil(ratioDebut, coeffBandeCumule, false);
 			const vFin = calculerVitesseProfil(ratioFin, coeffBandeCumule, estDernierSegment);
 
-			const dureeSegSec = Math.min(0.9, (2 * dist) / Math.max(80, v0 + vFin));
-			const decelSeg = (v0 - vFin) / Math.max(0.001, dureeSegSec);
+			// Durée basée sur la vitesse moyenne effective du segment
+			const vMoyenne = Math.max(45, (v0 + vFin) / 2);
+			const dureeSegSec = Math.min(1.1, dist / vMoyenne);
 
 			timeline.push({
 				origIndex: i,
@@ -509,8 +511,7 @@ function lancerAnimationGhost() {
 				tDebutMs: tempsCumuleSec * 1000,
 				tFinMs: (tempsCumuleSec + dureeSegSec) * 1000,
 				v0,
-				vFin,
-				decel: decelSeg
+				vFin
 			});
 
 			tempsCumuleSec += dureeSegSec;
@@ -519,6 +520,7 @@ function lancerAnimationGhost() {
 
 		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
 	};
+
 
 	const chronoBlanche = construireChronologieSegments(
 		animData.cheminBlanche,
@@ -601,7 +603,7 @@ function lancerAnimationGhost() {
 		dureeTotaleMs = Math.max(dureeTotaleMs, a.tDepartMs + a.chrono.dureeTotaleMs);
 	});
 
-	const obtenirPositionSurTimeline = (chrono, ecouleMs) => {
+		const obtenirPositionSurTimeline = (chrono, ecouleMs) => {
 		if (!chrono.timeline.length) return null;
 		if (ecouleMs <= 0) return chrono.timeline[0].p1;
 		if (ecouleMs >= chrono.dureeTotaleMs) return chrono.timeline[chrono.timeline.length - 1].p2;
@@ -609,15 +611,28 @@ function lancerAnimationGhost() {
 		const seg = chrono.timeline.find(s => ecouleMs >= s.tDebutMs && ecouleMs <= s.tFinMs)
 			|| chrono.timeline[chrono.timeline.length - 1];
 
-		const dtSec = Math.max(0, (ecouleMs - seg.tDebutMs) / 1000);
-		const dParcourue = Math.min(seg.dist, Math.max(0, seg.v0 * dtSec - 0.5 * seg.decel * dtSec * dtSec));
-		const ratio = seg.dist > 0 ? (dParcourue / seg.dist) : 1;
+		const dureeSegMs = Math.max(1, seg.tFinMs - seg.tDebutMs);
+		const u = Math.max(0, Math.min(1, (ecouleMs - seg.tDebutMs) / dureeSegMs));
+
+		// Interpolation cubique Hermite monotone : garantit une continuité parfaite
+		// de vitesse entre les segments et un arrêt à 0 sans aucun retour en arrière ni jumpcut
+		const vSum = seg.v0 + seg.vFin;
+		let ratio = u;
+		if (vSum > 0.001) {
+			const m0 = (2 * seg.v0) / vSum;
+			const m1 = (2 * seg.vFin) / vSum;
+			const u2 = u * u;
+			const u3 = u2 * u;
+			ratio = (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) + (u3 - u2) * m1;
+			ratio = Math.max(0, Math.min(1, ratio));
+		}
 
 		return {
 			x: seg.p1.x + (seg.p2.x - seg.p1.x) * ratio,
 			y: seg.p1.y + (seg.p2.y - seg.p1.y) * ratio
 		};
 	};
+
 
 	const cueEl = document.getElementById('pool-cue-stick');
 	const posBlancheInit = {
@@ -3092,20 +3107,6 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			}
 		}
 
-// Ajoute la bille blanche pour détecter un retour après bande (ignorée sur le 1er segment direct)
-		if (blancheCentre) {
-			toutesLesBillesTable.push({
-				id: '0',
-				x: ghostX,
-				y: ghostY,
-				couleur: '#ffffff',
-				empochee: false
-			});
-		}
-	
-
-		
-
 		// Lancement initial sur la 1ère bille cible
 		if (cibleBallId) {
 			simulerCascadeBille({
@@ -3122,6 +3123,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		// On conserve la référence pour l'enregistrement de _animData
 		collisionsSecondairesPourAnim = trajectoiresCascade;
+
 
 
 
