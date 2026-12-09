@@ -952,6 +952,27 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 					return dessin;
 				}
 
+
+				if (dessin._animData) {
+    const cheminB = dessin._animData.cheminBlanche;
+    if (cheminB && cheminB.length > dessin._animData.indexImpactBlanche) {
+        const finB = cheminB[cheminB.length - 1];
+        if (estProchePoint(clicX, clicY, finB.x, finB.y, 18)) {
+            dessin._modeEditionLigne = 'orienter-tangente-ghost';
+            return dessin;
+        }
+    }
+    const trajObj = dessin._animData.trajectoiresCascade?.[0]?.points;
+    if (trajObj && trajObj.length >= 2) {
+        const finO = trajObj[trajObj.length - 1];
+        if (estProchePoint(clicX, clicY, finO.x, finO.y, 18)) {
+            dessin._modeEditionLigne = 'orienter-objet-ghost';
+            return dessin;
+        }
+    }
+}
+
+
 				const distAuCentre = Math.hypot(clicX - pt.x, clicY - pt.y);
 				if (distAuCentre <= 8) {
 					dessin._modeEditionLigne = 'rotate-ghost';
