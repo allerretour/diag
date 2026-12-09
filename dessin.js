@@ -425,10 +425,51 @@ function pivoterGhostSelectionne(deltaDegres, reinitialiserPlein = false) {
 }
 
 window.animationGhostEnCours = false;
+window.vitesseAnimationGhost = 1; // 1 = Normal, 0.5 = Ralenti, 0.25 = Super ralenti
+window.maintenirPositionFinaleGhost = false;
+window.etatInitialBillesAvantAnim = null;
+
+window.replacerBillesApresAnimation = function() {
+	if (!window.etatInitialBillesAvantAnim) return;
+
+	window.etatInitialBillesAvantAnim.forEach(({ el, etatInit }) => {
+		el.classList.remove('pocketing');
+		el.style.removeProperty('--drop-duration');
+		el.style.removeProperty('--num-x');
+		el.style.removeProperty('--num-y');
+		el.style.removeProperty('--num-rot');
+		el.style.removeProperty('--num-scale');
+		el.style.removeProperty('--num-opacity');
+		el.style.removeProperty('--stripe-dir');
+		el.style.removeProperty('--stripe-shift');
+		delete el.dataset.rollPrevX;
+		delete el.dataset.rollPrevY;
+		delete el.dataset.nx;
+		delete el.dataset.ny;
+		delete el.dataset.nz;
+		delete el.dataset.stripePhase;
+		el.style.left = etatInit.left;
+		el.style.top = etatInit.top;
+		el.style.display = etatInit.display;
+	});
+
+	window.etatInitialBillesAvantAnim = null;
+	if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+	if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
+};
+
 
 function lancerAnimationGhost() {
+
+	
+
+
+	if (window.etatInitialBillesAvantAnim) {
+		window.replacerBillesApresAnimation();
+	}
 	const forme = window.formeTactiqueSelectionnee;
 	if (!forme || !forme.estGhostBall || window.animationGhostEnCours) return;
+
 
 	const cueBall = Array.isArray(activeBalls) ? activeBalls.find(b => b.getAttribute('data-id') === '0') : null;
 	if (!cueBall || cueBall.style.display === 'none') return;
@@ -688,23 +729,114 @@ function lancerAnimationGhost() {
 	const cibleVisee = forme.pointRebond || { x: forme.points[0].x, y: forme.points[0].y };
 	const angleDegBaguette = Math.atan2(posBlancheInit.y - cibleVisee.y, posBlancheInit.x - cibleVisee.x) * (180 / Math.PI);
 
+	const vitesse = window.vitesseAnimationGhost || 1;
 	const reculMax = 25 + (force * 4);
 	const NB_LIMAGES = 3;
-	const DUREE_LIMAGE_MS = 1200;
-	const DUREE_ELAN_MS = 280;
-	const DUREE_FRAPPE_MS = 70;
-	const DUREE_ACCOMPAGNEMENT_MS = 150;
+	const DUREE_LIMAGE_MS = 1200 / vitesse;
+	const DUREE_ELAN_MS = 280 / vitesse;
+	const DUREE_FRAPPE_MS = 70 / vitesse;
+	const DUREE_ACCOMPAGNEMENT_MS = 150 / vitesse;
 
 	const debutAnimBaguette = performance.now();
+
 	let billesLancees = false;
 
 	function demarrerMouvementBilles() {
 		const debutAnim = performance.now();
 
-		function animerFrame(maintenant) {
-			const ecoule = maintenant - debutAnim;
+		// Récupère l'effet vertical actif (1 = Coulé, -1 = Rétro, 0 = Neutre)
+		const panneauEffetAnim = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
+		const ptEffetAnim = panneauEffetAnim ? (panneauEffetAnim.pointEffet || 0) : (window.indexPointEffetCourant || 0);
+		const effetRetroCoulé = [1, 5, 6].includes(ptEffetAnim) ? 1 : ([2, 7, 8].includes(ptEffetAnim) ? -1 : 0);
 
-			// 1. Mouvement de la bille blanche (initial, puis reprise si refrappée par une autre bille)
+				// Calcule le roulement sphérique 3D réel dans l'axe de déplacement (dx, dy)
+		const appliquerRoulementBille = (billeEl, newX, newY, estBlancheAvantChoc = false) => {
+			const prevX = parseFloat(billeEl.dataset.rollPrevX);
+			const prevY = parseFloat(billeEl.dataset.rollPrevY);
+
+			if (!Number.isNaN(prevX) && !Number.isNaN(prevY)) {
+				const dx = newX - prevX;
+				const dy = newY - prevY;
+				const dist = Math.hypot(dx, dy);
+
+				if (dist > 0.05) {
+					// Direction unitaire du mouvement sur le tapis
+					const ux = dx / dist;
+					const uy = dy / dist;
+
+					// Angle de rotation sur la sphère (rayon = 12px)
+					let dTheta = dist / 12;
+					if (estBlancheAvantChoc && effetRetroCoulé === -1) {
+						dTheta = -dTheta * 1.35; // Patinage rétro (rotation inverse)
+					} else if (estBlancheAvantChoc && effetRetroCoulé === 1) {
+						dTheta = dTheta * 1.25;  // Coulé appuyé
+					}
+
+					// Vecteur normal 3D de la pastille sur la sphère (départ au sommet : 0, 0, 1)
+					let nx = parseFloat(billeEl.dataset.nx ?? '0');
+					let ny = parseFloat(billeEl.dataset.ny ?? '0');
+					let nz = parseFloat(billeEl.dataset.nz ?? '1');
+
+					// Formule de rotation de Rodrigues autour de l'axe perpendiculaire (-uy, ux, 0)
+					const proj = nx * ux + ny * uy;
+					const cosT = Math.cos(dTheta);
+					const sinT = Math.sin(dTheta);
+
+					const nxNew = nx + (cosT - 1) * proj * ux + sinT * nz * ux;
+					const nyNew = ny + (cosT - 1) * proj * uy + sinT * nz * uy;
+					const nzNew = nz * cosT - proj * sinT;
+
+					billeEl.dataset.nx = nxNew.toFixed(4);
+					billeEl.dataset.ny = nyNew.toFixed(4);
+					billeEl.dataset.nz = nzNew.toFixed(4);
+
+					// Projection sur le disque 2D (rayon 11px pour rester dans le bord)
+					const moveAngleDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
+					const rayonProj = 11;
+
+					billeEl.style.setProperty('--num-x', `${(nxNew * rayonProj).toFixed(2)}px`);
+					billeEl.style.setProperty('--num-y', `${(nyNew * rayonProj).toFixed(2)}px`);
+					billeEl.style.setProperty('--num-rot', `${moveAngleDeg.toFixed(1)}deg`);
+					// Aplatissement en perspective quand le numéro approche du bord (nz -> 0)
+					billeEl.style.setProperty('--num-scale', `${Math.max(0.15, Math.abs(nzNew)).toFixed(2)}`);
+					// Masquage fluide quand le numéro passe sous la bille (nz < 0)
+					billeEl.style.setProperty('--num-opacity', nzNew >= -0.05 ? '1' : '0');
+
+					// Défilement 3D de la rayure dans le sens exact du roulement
+					const phaseRayure = (parseFloat(billeEl.dataset.stripePhase || '0') + dTheta) % (Math.PI * 2);
+					billeEl.dataset.stripePhase = phaseRayure.toFixed(4);
+					const decalagePct = Math.sin(phaseRayure) * 28;
+
+					billeEl.style.setProperty('--stripe-dir', `${(moveAngleDeg + 90).toFixed(1)}deg`);
+					billeEl.style.setProperty('--stripe-shift', `${decalagePct.toFixed(1)}%`);
+				}
+			}
+
+			billeEl.dataset.rollPrevX = newX;
+			billeEl.dataset.rollPrevY = newY;
+		};
+
+
+		// Calcule la durée de chute en fonction de la vitesse d'arrivée à la poche
+		const declencherChuteProportionnelle = (billeEl, chrono, ecouleItem) => {
+			if (!chrono.timeline.length) return;
+			const dernierSeg = chrono.timeline[chrono.timeline.length - 1];
+			const vArrivee = Math.max(20, dernierSeg.vFin || 150);
+
+			const dureeChuteSec = Math.max(0.08, Math.min(0.38, 26 / vArrivee));
+			const momentDebutChuteMs = Math.max(0, chrono.dureeTotaleMs - (dureeChuteSec * 1000));
+
+			if (ecouleItem >= momentDebutChuteMs && !billeEl.classList.contains('pocketing')) {
+				billeEl.style.setProperty('--drop-duration', `${dureeChuteSec.toFixed(3)}s`);
+				billeEl.classList.add('pocketing');
+			}
+		};
+
+		function animerFrame(maintenant) {
+			const ecoule = (maintenant - debutAnim) * vitesse;
+
+
+			// 1. Mouvement et roulement de la bille blanche
 			const cascadesBlanche = animsCascade.filter(item => item.ballId === '0' && ecoule >= item.tDepartMs);
 			const derniereCascadeBlanche = cascadesBlanche.length > 0 ? cascadesBlanche[cascadesBlanche.length - 1] : null;
 
@@ -714,23 +846,26 @@ function lancerAnimationGhost() {
 				if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
 					cueBall.style.left = `${posB.x - 12}px`;
 					cueBall.style.top = `${posB.y - 12}px`;
+					appliquerRoulementBille(cueBall, posB.x, posB.y, false);
 				}
-				if (derniereCascadeBlanche.empoche && ecouleB >= derniereCascadeBlanche.chrono.dureeTotaleMs * 0.96) {
-					cueBall.style.display = 'none';
+				if (derniereCascadeBlanche.empoche) {
+					declencherChuteProportionnelle(cueBall, derniereCascadeBlanche.chrono, ecouleB);
 				}
 			} else if (chronoBlanche.dureeTotaleMs > 0) {
 				const posB = obtenirPositionSurTimeline(chronoBlanche, ecoule);
 				if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
 					cueBall.style.left = `${posB.x - 12}px`;
 					cueBall.style.top = `${posB.y - 12}px`;
+					const avantImpact = ecoule < tempsImpactMs;
+					appliquerRoulementBille(cueBall, posB.x, posB.y, avantImpact);
 				}
 			}
 
-			if (animData.blancheEmpochee && ecoule >= chronoBlanche.dureeTotaleMs * 0.96) {
-				cueBall.style.display = 'none';
+			if (animData.blancheEmpochee) {
+				declencherChuteProportionnelle(cueBall, chronoBlanche, ecoule);
 			}
 
-			// 2. Mouvement des autres billes en cascade (hors bille blanche déjà gérée au-dessus)
+			// 2. Mouvement et roulement des autres billes en cascade
 			animsCascade.forEach((item, idx) => {
 				if (item.ballId === '0') return;
 
@@ -745,35 +880,69 @@ function lancerAnimationGhost() {
 					if (pos && !Number.isNaN(pos.x) && !Number.isNaN(pos.y)) {
 						item.el.style.left = `${pos.x - 12}px`;
 						item.el.style.top = `${pos.y - 12}px`;
+						appliquerRoulementBille(item.el, pos.x, pos.y, false);
 					}
-					if (item.empoche && ecouleItem >= item.chrono.dureeTotaleMs * 0.96) {
-						item.el.style.display = 'none';
+					if (item.empoche) {
+						declencherChuteProportionnelle(item.el, item.chrono, ecouleItem);
 					}
 				}
 			});
 
-			if (ecoule < dureeTotaleMs) {
+						if (ecoule < dureeTotaleMs) {
 				requestAnimationFrame(animerFrame);
 			} else {
-				setTimeout(() => {
-					cueBall.style.left = posInitBlanche.left;
-					cueBall.style.top = posInitBlanche.top;
-					cueBall.style.display = posInitBlanche.display;
+				const nettoyerBille = (el, etatInit) => {
+					el.classList.remove('pocketing');
+					el.style.removeProperty('--drop-duration');
+					el.style.removeProperty('--num-x');
+					el.style.removeProperty('--num-y');
+					el.style.removeProperty('--num-rot');
+					el.style.removeProperty('--num-scale');
+					el.style.removeProperty('--num-opacity');
+					el.style.removeProperty('--stripe-dir');
+					el.style.removeProperty('--stripe-shift');
+					delete el.dataset.rollPrevX;
+					delete el.dataset.rollPrevY;
+					delete el.dataset.nx;
+					delete el.dataset.ny;
+					delete el.dataset.nz;
+					delete el.dataset.stripePhase;
+					el.style.left = etatInit.left;
+					el.style.top = etatInit.top;
+					el.style.display = etatInit.display;
+				};
 
-					sauvegardesBilles.forEach((etat, el) => {
-						el.style.left = etat.left;
-						el.style.top = etat.top;
-						el.style.display = etat.display;
+				// Mémorisation de l'état initial pour le bouton "Replacer"
+				const listeSauvegarde = [{ el: cueBall, etatInit: posInitBlanche }];
+				sauvegardesBilles.forEach((etatInit, el) => {
+					listeSauvegarde.push({ el, etatInit });
+				});
+				window.etatInitialBillesAvantAnim = listeSauvegarde;
+				window.animationGhostEnCours = false;
+
+				if (window.maintenirPositionFinaleGhost) {
+					// Masque définitivement les billes empochées à la fin de l'animation
+					if (animData.blancheEmpochee) cueBall.style.display = 'none';
+					animsCascade.forEach(item => {
+						if (item.empoche) item.el.style.display = 'none';
 					});
-
-					window.animationGhostEnCours = false;
+					if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
 					window.redessinerToutesLesLignes();
-				}, 500);
+				} else {
+					setTimeout(() => {
+						nettoyerBille(cueBall, posInitBlanche);
+						sauvegardesBilles.forEach((etat, el) => nettoyerBille(el, etat));
+						window.etatInitialBillesAvantAnim = null;
+						window.redessinerToutesLesLignes();
+					}, 500);
+				}
 			}
 		}
 
+
 		requestAnimationFrame(animerFrame);
 	}
+
 
 	function animerBaguette(maintenant) {
 		if (!cueEl) {
@@ -951,22 +1120,64 @@ function majBarreReglageGhost() {
 
 
 
-				// --- BOUTON 3 : JOUER L'ANIMATION DU TIR ---
+		// --- BOUTON 3 : SÉLECTEUR DE VITESSE (SLOW-MOTION) ---
+		const btnVitesse = document.createElement('button');
+		btnVitesse.type = 'button';
+		btnVitesse.id = 'btn-ghost-vitesse-anim';
+		btnVitesse.style.cssText = `${styleBoutonBase} background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);`;
+
+		const cyclerVitesse = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			const vitesses = [1, 0.5, 0.25];
+			const idx = vitesses.indexOf(window.vitesseAnimationGhost || 1);
+			window.vitesseAnimationGhost = vitesses[(idx + 1) % vitesses.length];
+			window.redessinerToutesLesLignes();
+		};
+		btnVitesse.addEventListener('touchstart', cyclerVitesse, { passive: false });
+		btnVitesse.addEventListener('mousedown', (e) => { if (e.button === 0) cyclerVitesse(e); });
+		barre.appendChild(btnVitesse);
+
+		// --- BOUTON 4 : MAINTENIR LA POSITION FINALE ---
+		const btnMaintenir = document.createElement('button');
+		btnMaintenir.type = 'button';
+		btnMaintenir.id = 'btn-ghost-maintenir-fin';
+		btnMaintenir.style.cssText = `${styleBoutonBase} background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);`;
+
+		const alternerMaintien = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			window.maintenirPositionFinaleGhost = !window.maintenirPositionFinaleGhost;
+			if (!window.maintenirPositionFinaleGhost && window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
+				window.replacerBillesApresAnimation();
+			} else {
+				window.redessinerToutesLesLignes();
+			}
+		};
+		btnMaintenir.addEventListener('touchstart', alternerMaintien, { passive: false });
+		btnMaintenir.addEventListener('mousedown', (e) => { if (e.button === 0) alternerMaintien(e); });
+		barre.appendChild(btnMaintenir);
+
+		// --- BOUTON 5 : JOUER / REPLACER L'ANIMATION DU TIR ---
 		const btnJouer = document.createElement('button');
 		btnJouer.type = 'button';
 		btnJouer.id = 'btn-ghost-jouer-anim';
 		btnJouer.innerText = T.ghostJouer || '▶️ Jouer';
 		btnJouer.style.cssText = `${styleBoutonBase} background: rgba(46, 204, 113, 0.28); color: #fff; border: 1px solid rgba(46, 204, 113, 0.6);`;
 
-		const demarrerAnim = (e) => {
+		const demarrerOuReplacerAnim = (e) => {
 			if (e.cancelable) e.preventDefault();
 			e.stopPropagation();
-			lancerAnimationGhost();
+			if (window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
+				window.replacerBillesApresAnimation();
+			} else {
+				lancerAnimationGhost();
+			}
 		};
-
-		btnJouer.addEventListener('touchstart', demarrerAnim, { passive: false });
-		btnJouer.addEventListener('mousedown', (e) => { if (e.button === 0) demarrerAnim(e); });
+		btnJouer.addEventListener('touchstart', demarrerOuReplacerAnim, { passive: false });
+		btnJouer.addEventListener('mousedown', (e) => { if (e.button === 0) demarrerOuReplacerAnim(e); });
 		barre.appendChild(btnJouer);
+
 
 
 
@@ -994,6 +1205,35 @@ function majBarreReglageGhost() {
 		btnTangenteEl.style.borderColor = f.masquerTangente ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
 
+	const btnVitesseEl = document.getElementById('btn-ghost-vitesse-anim');
+	if (btnVitesseEl) {
+		const v = window.vitesseAnimationGhost || 1;
+		btnVitesseEl.innerText = v === 1 ? '⏱️ 1x' : (v === 0.5 ? '🐢 0.5x' : '🐌 0.25x');
+		btnVitesseEl.style.background = v < 1 ? 'rgba(241, 196, 15, 0.3)' : 'rgba(255, 255, 255, 0.14)';
+		btnVitesseEl.style.borderColor = v < 1 ? '#f1c40f' : 'rgba(255, 255, 255, 0.25)';
+	}
+
+		const btnMaintenirEl = document.getElementById('btn-ghost-maintenir-fin');
+	if (btnMaintenirEl) {
+		btnMaintenirEl.innerText = window.maintenirPositionFinaleGhost
+			? (T.ghostFinFixe || '📌 Fin : Fixe')
+			: (T.ghostFinAuto || '📌 Fin : Auto');
+		btnMaintenirEl.style.background = window.maintenirPositionFinaleGhost ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
+		btnMaintenirEl.style.borderColor = window.maintenirPositionFinaleGhost ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+	}
+
+	const btnJouerEl = document.getElementById('btn-ghost-jouer-anim');
+	if (btnJouerEl) {
+		const estFige = Boolean(window.etatInitialBillesAvantAnim);
+		btnJouerEl.innerText = estFige
+			? (T.ghostReplacer || '↩️ Replacer')
+			: (T.ghostJouer || '▶️ Jouer');
+		btnJouerEl.style.background = estFige ? 'rgba(230, 126, 34, 0.35)' : 'rgba(46, 204, 113, 0.28)';
+		btnJouerEl.style.borderColor = estFige ? '#e67e22' : 'rgba(46, 204, 113, 0.6)';
+	}
+
+
+
 		// Positionnement fixe en bas sur la boiserie
 	barre.style.top = 'auto';
 	barre.style.bottom = '5px';
@@ -1005,52 +1245,104 @@ function majBarreReglageGhost() {
 
 
 function majBoutonFlottantJouerGhost() {
-	let btnFlottant = document.getElementById('floating-play-ghost-btn');
+	let conteneurFlottant = document.getElementById('floating-play-ghost-btn');
 	const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
 		? window.formeTactiqueSelectionnee
 		: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
 
 	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	// Masque le bouton s'il n'y a aucun Ghost sur la table ou si les tracés sont cachés
+	// Masque le bloc s'il n'y a aucun Ghost sur la table ou si les tracés sont cachés
 	if (!ghostCible || !dessinsVisibles) {
-		if (btnFlottant) btnFlottant.style.display = 'none';
+		if (conteneurFlottant) conteneurFlottant.style.display = 'none';
 		return;
 	}
 
 	const T = window.TRAD_OUTILS || {};
 
-	if (!btnFlottant) {
-		btnFlottant = document.createElement('button');
-		btnFlottant.id = 'floating-play-ghost-btn';
-		btnFlottant.type = 'button';
-		btnFlottant.style.cssText = `
+	if (!conteneurFlottant) {
+		conteneurFlottant = document.createElement('div');
+		conteneurFlottant.id = 'floating-play-ghost-btn';
+		conteneurFlottant.style.cssText = `
 			position: absolute;
 			top: 5px;
 			right: 18px;
 			background: rgba(11, 15, 23, 0.92);
-			color: #2ecc71;
-			border: 1px solid rgba(46, 204, 113, 0.65);
-			border-radius: 16px;
-			padding: 4px 12px;
-			font-family: system-ui, -apple-system, sans-serif;
-			font-size: 12px;
-			font-weight: 700;
-			cursor: pointer;
-			z-index: 1006;
-			box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+			border: 1px solid rgba(255, 255, 255, 0.22);
+			border-radius: 18px;
+			padding: 3px 6px;
 			display: flex;
 			align-items: center;
 			gap: 5px;
-			transition: transform 0.15s ease, background-color 0.2s ease;
+			z-index: 1006;
+			box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
 			user-select: none;
 			-webkit-user-select: none;
 			touch-action: manipulation;
 		`;
 
-		const declencherAnim = (e) => {
+		const styleMiniBtn = `
+			border-radius: 13px;
+			padding: 3px 9px;
+			font-family: system-ui, -apple-system, sans-serif;
+			font-size: 11px;
+			font-weight: 700;
+			cursor: pointer;
+			line-height: 1.2;
+			white-space: nowrap;
+			transition: background-color 0.2s ease, border-color 0.2s ease;
+		`;
+
+		// 1. Bouton Vitesse (1x / 0.5x / 0.25x)
+		const btnVitesse = document.createElement('button');
+		btnVitesse.type = 'button';
+		btnVitesse.id = 'floating-btn-vitesse';
+		btnVitesse.style.cssText = `${styleMiniBtn} background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2);`;
+
+		const cyclerVitesse = (e) => {
 			if (e.cancelable) e.preventDefault();
 			e.stopPropagation();
+			const vitesses = [1, 0.5, 0.25];
+			const idx = vitesses.indexOf(window.vitesseAnimationGhost || 1);
+			window.vitesseAnimationGhost = vitesses[(idx + 1) % vitesses.length];
+			window.redessinerToutesLesLignes();
+		};
+		btnVitesse.addEventListener('touchstart', cyclerVitesse, { passive: false });
+		btnVitesse.addEventListener('mousedown', (e) => { if (e.button === 0) cyclerVitesse(e); });
+
+		// 2. Bouton Maintien de la position finale
+		const btnMaintenir = document.createElement('button');
+		btnMaintenir.type = 'button';
+		btnMaintenir.id = 'floating-btn-maintenir';
+		btnMaintenir.style.cssText = `${styleMiniBtn} background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2);`;
+
+		const alternerMaintien = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			window.maintenirPositionFinaleGhost = !window.maintenirPositionFinaleGhost;
+			if (!window.maintenirPositionFinaleGhost && window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
+				window.replacerBillesApresAnimation();
+			} else {
+				window.redessinerToutesLesLignes();
+			}
+		};
+		btnMaintenir.addEventListener('touchstart', alternerMaintien, { passive: false });
+		btnMaintenir.addEventListener('mousedown', (e) => { if (e.button === 0) alternerMaintien(e); });
+
+		// 3. Bouton Jouer / Replacer
+		const btnJouer = document.createElement('button');
+		btnJouer.type = 'button';
+		btnJouer.id = 'floating-btn-jouer';
+		btnJouer.style.cssText = `${styleMiniBtn} background: rgba(46, 204, 113, 0.22); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.65);`;
+
+		const declencherAnimOuReplacer = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+
+			if (window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
+				window.replacerBillesApresAnimation();
+				return;
+			}
 
 			const cible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
 				? window.formeTactiqueSelectionnee
@@ -1061,18 +1353,49 @@ function majBoutonFlottantJouerGhost() {
 				lancerAnimationGhost();
 			}
 		};
+		btnJouer.addEventListener('touchstart', declencherAnimOuReplacer, { passive: false });
+		btnJouer.addEventListener('mousedown', (e) => { if (e.button === 0) declencherAnimOuReplacer(e); });
 
-		btnFlottant.addEventListener('touchstart', declencherAnim, { passive: false });
-		btnFlottant.addEventListener('mousedown', (e) => { if (e.button === 0) declencherAnim(e); });
+		conteneurFlottant.appendChild(btnVitesse);
+		conteneurFlottant.appendChild(btnMaintenir);
+		conteneurFlottant.appendChild(btnJouer);
 
 		const conteneurCadre = document.getElementById('table-frame') || table;
-		conteneurCadre.appendChild(btnFlottant);
+		conteneurCadre.appendChild(conteneurFlottant);
 	}
 
-	btnFlottant.innerText = T.ghostJouer || '▶️ Jouer';
-	btnFlottant.style.display = 'flex';
-}
+	// --- SYNCHRONISATION VISUELLE DES 3 BOUTONS ---
+	const btnVitesseEl = document.getElementById('floating-btn-vitesse');
+	if (btnVitesseEl) {
+		const v = window.vitesseAnimationGhost || 1;
+		btnVitesseEl.innerText = v === 1 ? '⏱️ 1x' : (v === 0.5 ? '🐢 0.5x' : '🐌 0.25x');
+		btnVitesseEl.style.background = v < 1 ? 'rgba(241, 196, 15, 0.28)' : 'rgba(255, 255, 255, 0.12)';
+		btnVitesseEl.style.borderColor = v < 1 ? '#f1c40f' : 'rgba(255, 255, 255, 0.2)';
+	}
 
+		const btnMaintenirEl = document.getElementById('floating-btn-maintenir');
+	if (btnMaintenirEl) {
+		btnMaintenirEl.innerText = window.maintenirPositionFinaleGhost
+			? (T.ghostFinCourt || '📌 Fin')
+			: (T.ghostAutoCourt || '🔄 Auto');
+		btnMaintenirEl.style.background = window.maintenirPositionFinaleGhost ? 'rgba(56, 189, 248, 0.32)' : 'rgba(255, 255, 255, 0.12)';
+		btnMaintenirEl.style.borderColor = window.maintenirPositionFinaleGhost ? '#38bdf8' : 'rgba(255, 255, 255, 0.2)';
+	}
+
+	const btnJouerEl = document.getElementById('floating-btn-jouer');
+	if (btnJouerEl) {
+		const estFige = Boolean(window.etatInitialBillesAvantAnim);
+		btnJouerEl.innerText = estFige
+			? (T.ghostReplacer || '↩️ Replacer')
+			: (T.ghostJouer || '▶️ Jouer');
+		btnJouerEl.style.background = estFige ? 'rgba(230, 126, 34, 0.28)' : 'rgba(46, 204, 113, 0.22)';
+		btnJouerEl.style.color = estFige ? '#f39c12' : '#2ecc71';
+		btnJouerEl.style.borderColor = estFige ? 'rgba(230, 126, 34, 0.7)' : 'rgba(46, 204, 113, 0.65)';
+	}
+
+
+	conteneurFlottant.style.display = 'flex';
+}
 
 
 
@@ -5412,19 +5735,24 @@ document.addEventListener('keydown', (e) => {
 		}
 	}
 
-	// LANCEMENT DE L'ANIMATION DU GHOST AVEC LA TOUCHE ESPACE
-	if (e.code === 'Space') {
+		if (e.code === 'Space') {
+		if (window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
+			e.preventDefault();
+			window.replacerBillesApresAnimation();
+			return;
+		}
 		const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
 			? window.formeTactiqueSelectionnee
 			: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
 
 		if (ghostCible && typeof lancerAnimationGhost === "function") {
-			e.preventDefault(); // Empêche le défilement de la page ou le clic sur le dernier bouton actif
+			e.preventDefault();
 			window.formeTactiqueSelectionnee = ghostCible;
 			lancerAnimationGhost();
 			return;
 		}
 	}
+
 
 
 	// 1. Gestion de l'annulation (S'exécute uniquement si isViewMode est faux grâce au return précédent)

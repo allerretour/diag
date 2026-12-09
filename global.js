@@ -208,6 +208,11 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostSansTangente: "🎯 Aim only",
 	ghostAvecTangente: "↪️ Full path",
 	ghostJouer:        "▶️ Play",
+	ghostReplacer:     "↩️ Reset",
+	ghostFinFixe:      "📌 End: Fixed",
+	ghostFinAuto:      "📌 End: Auto",
+	ghostFinCourt:     "📌 End",
+	ghostAutoCourt:    "🔄 Auto",
 	
 	titles: {
 
@@ -439,6 +444,11 @@ msg: {
 	ghostSansTangente: "🎯 Visée seule",
 	ghostAvecTangente: "↪️ Trajets",
 	ghostJouer:        "▶️ Jouer",
+	ghostReplacer:     "↩️ Replacer",
+	ghostFinFixe:      "📌 Fin : Fixe",
+	ghostFinAuto:      "📌 Fin : Auto",
+	ghostFinCourt:     "📌 Fin",
+	ghostAutoCourt:    "🔄 Auto",
 	
 	titles: {
 		optExport: "Exporter le JSON",

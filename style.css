@@ -266,11 +266,10 @@
 			justify-content: center;
 			z-index: 10;
 			box-shadow: 3px 5px 6px rgba(0, 0, 0, 0.4);
-			/* Ombre sur le tapis */
-			touch-action: none; /* Indispensable pour le glisser-déposer fluide sur iPad/mobile */
+			touch-action: none;
 			user-select: none;
 			-webkit-user-select: none;
-
+			overflow: hidden; /* Coupe proprement la pastille sur le bord sphérique */
 		}
 
 		/* Effet de brillance 3D universel (appliqué via un pseudo-élément ::after) */
@@ -293,7 +292,21 @@
 			z-index: 1000;
 		}
 
-		/* Pastille blanche interne pour le numéro */
+		.ball.pocketing {
+	transform: scale(0.35);
+	opacity: 0;
+	filter: brightness(0.4);
+	transition:
+		transform var(--drop-duration, 0.18s) ease-in,
+		opacity var(--drop-duration, 0.18s) ease-in,
+		filter var(--drop-duration, 0.18s) ease-in;
+	z-index: 5 !important;
+}
+
+
+
+
+		/* Pastille blanche interne projetée en 3D sur la sphère */
 		.ball-num {
 			background-color: white;
 			width: 13px;
@@ -305,23 +318,31 @@
 			color: black;
 			font-family: 'Arial Black', sans-serif;
 			font-weight: bold;
-			/* Force l'affichage en gras */
 			font-size: 8px;
 			box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.4);
 			z-index: 2;
-			/* Passe sous le reflet brillant, mais sur la rayure */
+			transform:
+				translate(var(--num-x, 0px), var(--num-y, 0px))
+				rotate(var(--num-rot, 0deg))
+				scaleX(var(--num-scale, 1));
+			opacity: var(--num-opacity, 1);
+			will-change: transform, opacity;
 		}
 
-		/* NOURRITURE VISUELLE : Vraie rayure de billard américain (9 à 15) */
-		/* Utilise la couleur de fond héritée (b.color) injectée par le JS pour créer la bande centrale */
+
+		
+
+
+		/* Rayure 3D qui défile dans l'axe exact du roulement */
 		.striped {
 			background-color: white !important;
-			/* Les calottes polaires deviennent blanches */
-			background-image: linear-gradient(to bottom,
-					#ffffff 22%,
-					var(--ball-color) 22%,
-					var(--ball-color) 78%,
-					#ffffff 78%) !important;
+			background-image: linear-gradient(
+				var(--stripe-dir, 180deg),
+				#ffffff calc(22% + var(--stripe-shift, 0%)),
+				var(--ball-color) calc(22% + var(--stripe-shift, 0%)),
+				var(--ball-color) calc(78% + var(--stripe-shift, 0%)),
+				#ffffff calc(78% + var(--stripe-shift, 0%))
+			) !important;
 		}
 
 		/* Assurez-vous que votre table est bien en position relative */
