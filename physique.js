@@ -888,11 +888,18 @@ window.detecterEtEffacerDessin = function(clicX, clicY) {
 					return true;
 				}
 			}
-		} else if (dessin.estDroite && dessin.points.length >= 2) {
-			if (estProcheLigne(clicX, clicY, dessin.points[0], dessin.points[dessin.points.length - 1], 6)) {
-				window.dessinsSauvegardes.splice(i, 1);
-				window.redessinerToutesLesLignes();
-				return true;
+					} else if (dessin.estDroite && dessin.points.length >= 2) {
+			const segments = echantillonnerCourbeQuadratique(
+				dessin.points[0],
+				dessin.controlPoint,
+				dessin.points[dessin.points.length - 1]
+			);
+			for (let j = 0; j < segments.length - 1; j++) {
+				if (estProcheLigne(clicX, clicY, segments[j], segments[j + 1], 6)) {
+					window.dessinsSauvegardes.splice(i, 1);
+					window.redessinerToutesLesLignes();
+					return true;
+				}
 			}
 		} else if (dessin.points && dessin.points.length >= 2) {
 			for (let j = 0; j < dessin.points.length - 1; j++) {
@@ -903,6 +910,8 @@ window.detecterEtEffacerDessin = function(clicX, clicY) {
 				}
 			}
 		}
+
+
 	}
 	return false;
 };
@@ -965,10 +974,18 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 				return dessin;
 			}
 		}
-		// Détection des lignes droites et des flèches
+				// Détection des lignes droites et des flèches (extrêmités, poignée centrale de courbure, corps)
 		else if ((dessin.estDroite || dessin.avecFleche) && dessin.points && dessin.points.length >= 2) {
 			const p1 = dessin.points[0];
 			const p2 = dessin.points[dessin.points.length - 1];
+
+			// Position du sommet de la courbe (poignée ambre)
+			const midX = dessin.controlPoint
+				? 0.25 * p1.x + 0.5 * dessin.controlPoint.x + 0.25 * p2.x
+				: (p1.x + p2.x) / 2;
+			const midY = dessin.controlPoint
+				? 0.25 * p1.y + 0.5 * dessin.controlPoint.y + 0.25 * p2.y
+				: (p1.y + p2.y) / 2;
 
 			if (estProchePoint(clicX, clicY, p1.x, p1.y, 16)) {
 				dessin._modeEditionLigne = 'start';
@@ -978,11 +995,20 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 				dessin._modeEditionLigne = 'end';
 				return dessin;
 			}
-			if (estProcheLigne(clicX, clicY, p1, p2, 12)) {
-				dessin._modeEditionLigne = 'move';
+			if (estProchePoint(clicX, clicY, midX, midY, 16)) {
+				dessin._modeEditionLigne = 'curve';
 				return dessin;
 			}
+
+			const segments = echantillonnerCourbeQuadratique(p1, dessin.controlPoint, p2);
+			for (let j = 0; j < segments.length - 1; j++) {
+				if (estProcheLigne(clicX, clicY, segments[j], segments[j + 1], 12)) {
+					dessin._modeEditionLigne = 'move';
+					return dessin;
+				}
+			}
 		}
+
 		// === DÉTECTION DES TRACÉS LIBRES (CRAYON) : DÉBUT, FIN OU DÉPLACEMENT ===
 else if (!dessin.estZoneGrille && dessin.points && dessin.points.length >= 2) {
 	const p1 = dessin.points[0];

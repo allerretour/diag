@@ -157,6 +157,26 @@ boutonsOutils.forEach(btn => {
 	});
 });
 
+
+// Échantillonne une courbe de Bézier quadratique en segments pour une détection précise
+function echantillonnerCourbeQuadratique(p1, cp, p2, steps = 16) {
+	if (!cp) return [p1, p2];
+	const pts = [];
+	for (let i = 0; i <= steps; i++) {
+		const t = i / steps;
+		const invT = 1 - t;
+		pts.push({
+			x: invT * invT * p1.x + 2 * invT * t * cp.x + t * t * p2.x,
+			y: invT * invT * p1.y + 2 * invT * t * cp.y + t * t * p2.y
+		});
+	}
+	return pts;
+}
+
+
+
+
+
 // Fonction utilitaire pour convertir le format rgb(r, g, b) du DOM en hexadécimal #ffffff requis par l'input color
 function rgb2hex(rgb) {
 	if (!rgb) return null;
@@ -1578,16 +1598,18 @@ function majBoutonFlottantJouerGhost() {
 				if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
 			}
 
-			if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
+							if (formeTrouvee.estDroite || formeTrouvee.avecFleche) {
 				const p1 = formeTrouvee.points[0];
 				const p2 = formeTrouvee.points[formeTrouvee.points.length - 1];
 				formeTrouvee._dragOrigin = {
 					clicX: coords.x,
 					clicY: coords.y,
 					p1: { x: p1.x, y: p1.y },
-					p2: { x: p2.x, y: p2.y }
+					p2: { x: p2.x, y: p2.y },
+					cp: formeTrouvee.controlPoint ? { ...formeTrouvee.controlPoint } : null
 				};
 			} else if (formeTrouvee._modeEditionLigne === 'move-freehand') {
+
 				formeTrouvee._dragOrigin = {
 					clicX: coords.x,
 					clicY: coords.y,
@@ -1874,7 +1896,7 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 			return;
 		}
 
-		// --- ÉDITION D'UNE LIGNE DROITE OU D'UNE FLÈCHE ---
+				// --- ÉDITION D'UNE LIGNE DROITE OU D'UNE FLÈCHE (EXTRÉMITÉS, COURBURE OU DÉPLACEMENT) ---
 		if (window.formeTactiqueSelectionnee.estDroite || window.formeTactiqueSelectionnee.avecFleche) {
 			const f = window.formeTactiqueSelectionnee;
 			const mode = f._modeEditionLigne || 'move';
@@ -1886,17 +1908,42 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 			} else if (mode === 'end') {
 				const nouvelleArrivee = calculerAimantationExtremiteLigne(coords.x, coords.y, e.shiftKey);
 				f.points = [{ x: orig.p1.x, y: orig.p1.y }, nouvelleArrivee];
+			} else if (mode === 'curve') {
+				const p1 = f.points[0];
+				const p2 = f.points[f.points.length - 1];
+				const ptClampe = clampPositionDessin(coords.x, coords.y);
+
+				// Aimantation en ligne droite si le curseur est proche de l'axe [p1, p2]
+				if (!e.shiftKey && estProcheLigne(ptClampe.x, ptClampe.y, p1, p2, 8)) {
+					f.controlPoint = null;
+				} else {
+					// Formule inverse de Bézier quadratique : la courbe passe exactement sous le doigt/curseur
+					f.controlPoint = {
+						x: Math.round(2 * ptClampe.x - 0.5 * (p1.x + p2.x)),
+						y: Math.round(2 * ptClampe.y - 0.5 * (p1.y + p2.y))
+					};
+				}
 			} else if (mode === 'move' && orig) {
 				const dx = coords.x - orig.clicX;
 				const dy = coords.y - orig.clicY;
 				const p1Clampe = clampPositionDessin(orig.p1.x + dx, orig.p1.y + dy);
 				const p2Clampe = clampPositionDessin(orig.p2.x + dx, orig.p2.y + dy);
 				f.points = [p1Clampe, p2Clampe];
+
+				if (orig.cp) {
+					const deltaReelX = p1Clampe.x - orig.p1.x;
+					const deltaReelY = p1Clampe.y - orig.p1.y;
+					f.controlPoint = {
+						x: orig.cp.x + deltaReelX,
+						y: orig.cp.y + deltaReelY
+					};
+				}
 			}
 
 			window.redessinerToutesLesLignes();
 			return;
 		}
+
 
 		let newX = coords.x - dragOffsetFormeX;
 		let newY = coords.y - dragOffsetFormeY;
@@ -4178,7 +4225,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 
 
-	function configurerStyleDessin(couleur, estPointille) {
+		function configurerStyleDessin(couleur, estPointille, epaisseur = 3) {
 		if (couleur) {
 			ctx.strokeStyle = couleur;
 		} else if (window.billeSelectionneeCourante) {
@@ -4186,16 +4233,18 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		} else {
 			ctx.strokeStyle = colorSelect ? colorSelect.value : '#ffffff';
 		}
-		ctx.lineWidth = 3;
+		ctx.lineWidth = epaisseur || 3;
 		ctx.lineCap = 'round';
 		ctx.lineJoin = 'round';
 
 		if (estPointille) {
-			ctx.setLineDash([4, 8]);
+			const pas = Math.max(4, (epaisseur || 3) * 1.4);
+			ctx.setLineDash([pas, pas * 2]);
 		} else {
 			ctx.setLineDash([]);
 		}
 	}
+
 
 	function dessinerEffetsBilleBlanche(x, y, couleur, forceFige, pointIndexFige, estEnZoom = false) {
 	ctx.save();
@@ -4604,23 +4653,21 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.stroke();
 	}
 
-	function dessinerPointeFleche(fromX, fromY, toX, toY, couleur) {
-		const arrowLength = 14;
+		function dessinerPointeFleche(fromX, fromY, toX, toY, couleur, epaisseur = 3) {
+		const scale = 1 + ((epaisseur || 3) - 3) * 0.22;
+		const arrowLength = 14 * scale;
 		const arrowAngle = Math.PI / 6;
 		const angle = Math.atan2(toY - fromY, toX - fromX);
 
-		// Ajustement : Augmentez cette valeur pour avancer la pointe (ex: 2 ou 3 pixels, ou ctx.lineWidth / 2)
-		const offset = 4;
+		const offset = 4 + ((epaisseur || 3) - 3) * 0.6;
 		const tipX = toX + offset * Math.cos(angle);
 		const tipY = toY + offset * Math.sin(angle);
 
 		ctx.save();
 		ctx.setLineDash([]);
-
 		ctx.fillStyle = couleur || (colorSelect ? colorSelect.value : '#ffffff');
 
 		ctx.beginPath();
-		// On part du nouveau point ajusté (tipX, tipY) au lieu de (toX, toY)
 		ctx.moveTo(tipX, tipY);
 		ctx.lineTo(
 			tipX - arrowLength * Math.cos(angle - arrowAngle),
@@ -4634,6 +4681,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 		ctx.fill();
 		ctx.restore();
 	}
+
 
 	function dessinerCible(x, y, couleur) {
 	ctx.save();
@@ -5180,17 +5228,30 @@ if (dessin.estPostIt) {
 
 			// Gestion des tracés standards et lignes droites
 			if (dessin.points.length < 2) return;
-			configurerStyleDessin(dessin.couleur, dessin.estPointille);
+			const epaisseurTrait = dessin.epaisseur || 3;
+			configurerStyleDessin(dessin.couleur, dessin.estPointille, epaisseurTrait);
 			ctx.beginPath();
 			ctx.moveTo(dessin.points[0].x, dessin.points[0].y);
 
 			if (dessin.estDroite) {
-				const d_point = dessin.points[dessin.points.length - 1];
-				ctx.lineTo(d_point.x, d_point.y);
-				ctx.stroke();
+				const p1 = dessin.points[0];
+				const p2 = dessin.points[dessin.points.length - 1];
+				const cp = dessin.controlPoint;
 
-				if (dessin.avecFleche) {
-					dessinerPointeFleche(dessin.points[0].x, dessin.points[0].y, d_point.x, d_point.y, dessin.couleur);
+				if (cp) {
+					ctx.quadraticCurveTo(cp.x, cp.y, p2.x, p2.y);
+					ctx.stroke();
+
+					if (dessin.avecFleche) {
+						dessinerPointeFleche(cp.x, cp.y, p2.x, p2.y, dessin.couleur, epaisseurTrait);
+					}
+				} else {
+					ctx.lineTo(p2.x, p2.y);
+					ctx.stroke();
+
+					if (dessin.avecFleche) {
+						dessinerPointeFleche(p1.x, p1.y, p2.x, p2.y, dessin.couleur, epaisseurTrait);
+					}
 				}
 			} else {
 				for (let i = 1; i < dessin.points.length; i++) {
@@ -5276,22 +5337,50 @@ if (dessin.estPostIt) {
 				ctx.arc(pt.x, pt.y, 16, 0, 2 * Math.PI);
 				ctx.stroke();
 			}
-			// NOUVEAU : Poignées visuelles aux extrémités de la ligne ou flèche sélectionnée
-			else if ((f.estDroite || f.avecFleche) && f.points.length >= 2) {
-	const p1 = f.points[0];
-	const p2 = f.points[f.points.length - 1];
+						else if ((f.estDroite || f.avecFleche) && f.points.length >= 2) {
+				const p1 = f.points[0];
+				const p2 = f.points[f.points.length - 1];
 
-	ctx.setLineDash([]);
-	[p1, p2].forEach((extremite, idx) => {
-		ctx.beginPath();
-		ctx.arc(extremite.x, extremite.y, 6, 0, 2 * Math.PI);
-		ctx.fillStyle = idx === 0 ? "#2ecc71" : "#38bdf8";
-		ctx.fill();
-		ctx.lineWidth = 2;
-		ctx.strokeStyle = "#ffffff";
-		ctx.stroke();
-	});
-}
+				// Calcul du sommet réel de la courbe (t = 0.5 sur la Bézier quadratique)
+				const midX = f.controlPoint
+					? 0.25 * p1.x + 0.5 * f.controlPoint.x + 0.25 * p2.x
+					: (p1.x + p2.x) / 2;
+				const midY = f.controlPoint
+					? 0.25 * p1.y + 0.5 * f.controlPoint.y + 0.25 * p2.y
+					: (p1.y + p2.y) / 2;
+
+				// Ligne guide discrète vers le point de contrôle si la flèche est courbée
+				if (f.controlPoint) {
+					ctx.save();
+					ctx.setLineDash([2, 3]);
+					ctx.lineWidth = 1;
+					ctx.strokeStyle = "rgba(245, 158, 11, 0.55)";
+					ctx.beginPath();
+					ctx.moveTo(p1.x, p1.y);
+					ctx.lineTo(f.controlPoint.x, f.controlPoint.y);
+					ctx.lineTo(p2.x, p2.y);
+					ctx.stroke();
+					ctx.restore();
+				}
+
+				ctx.setLineDash([]);
+				const poignees = [
+					{ x: p1.x, y: p1.y, color: "#2ecc71", radius: 6 },   // Départ (Vert)
+					{ x: midX, y: midY, color: "#f59e0b", radius: 5.5 }, // Courbure (Ambre)
+					{ x: p2.x, y: p2.y, color: "#38bdf8", radius: 6 }    // Arrivée (Bleu)
+				];
+
+				poignees.forEach(ptHandle => {
+					ctx.beginPath();
+					ctx.arc(ptHandle.x, ptHandle.y, ptHandle.radius, 0, 2 * Math.PI);
+					ctx.fillStyle = ptHandle.color;
+					ctx.fill();
+					ctx.lineWidth = 2;
+					ctx.strokeStyle = "#ffffff";
+					ctx.stroke();
+				});
+			}
+
 // === CADRE EN POINTILLÉS + POIGNÉES D'EXTRÉMITÉS POUR LE TRACÉ LIBRE ===
 else if (!f.estZoneGrille && f.points.length >= 2) {
 	const xs = f.points.map(p => p.x);
@@ -6710,40 +6799,148 @@ async function editerPostIt(forme) {
 	}
 }
 
-	// Détection du double-tap tactile sur iPad / iPhone
-	let dernierTapPostIt = 0;
-	table.addEventListener('touchstart', (e) => {
-		if (window.isViewMode || window.outilTraceActif !== "select" || isDraggingForme) return;
-		if (e.touches.length > 1) return;
+let timerBadgeEpaisseur = null;
 
-		const coords = obtenirCoordonneesEvenement(e, table);
-		const forme = window.trouverFormeTactiqueProche(coords.x, coords.y);
+function afficherBadgeEpaisseurTemporaire(forme, coordsClic) {
+	const tableEl = document.getElementById('pool-table');
+	if (!tableEl) return;
 
-		if (forme && forme.estPostIt) {
-			const maintenant = Date.now();
-			const delai = maintenant - dernierTapPostIt;
+	let badge = document.getElementById('line-thickness-live-badge');
+	if (!badge) {
+		badge = document.createElement('div');
+		badge.id = 'line-thickness-live-badge';
+		badge.style.cssText = `
+			position: absolute;
+			background-color: rgba(11, 15, 23, 0.94);
+			color: #ffffff;
+			font-family: system-ui, -apple-system, sans-serif;
+			font-weight: 700;
+			font-size: 12px;
+			padding: 5px 10px;
+			border-radius: 8px;
+			border: 1px solid rgba(255, 255, 255, 0.25);
+			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+			pointer-events: none;
+			white-space: nowrap;
+			z-index: 1005;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			transform: translate(-50%, -100%);
+			transition: opacity 0.25s ease;
+		`;
+		tableEl.appendChild(badge);
+	}
 
-			if (delai > 40 && delai < 320) {
-				if (e.cancelable) e.preventDefault();
-				isDraggingForme = false;
-				dernierTapPostIt = 0;
+	const ep = forme.epaisseur || 3;
+	const labelsEpaisseur = { 2: "Fin", 3: "Normal", 5: "Moyen", 8: "Épais" };
+	const nomPalier = labelsEpaisseur[ep] || `${ep} px`;
+	const couleurTrait = forme.couleur || "#ffffff";
+
+	// Point de référence : endroit cliqué ou milieu du tracé
+	let refX = coordsClic?.x;
+	let refY = coordsClic?.y;
+	if (refX === undefined || refY === undefined) {
+		const midIdx = Math.floor(forme.points.length / 2);
+		refX = forme.points[midIdx].x;
+		refY = forme.points[midIdx].y;
+	}
+
+	const posX = Math.max(60, Math.min(732, refX));
+	const posY = Math.max(44, refY - 14);
+
+	badge.innerHTML = `
+		<span style="display:inline-block; width:18px; height:${ep}px; background:${couleurTrait}; border-radius:99px;"></span>
+		<span>${nomPalier} · ${ep} px</span>
+	`;
+
+	badge.style.left = `${posX}px`;
+	badge.style.top = `${posY}px`;
+	badge.style.opacity = "1";
+
+	if (timerBadgeEpaisseur) clearTimeout(timerBadgeEpaisseur);
+	timerBadgeEpaisseur = setTimeout(() => {
+		badge.style.opacity = "0";
+		setTimeout(() => {
+			if (badge.style.opacity === "0") badge.remove();
+		}, 260);
+	}, 1100);
+}
+
+function cyclerEpaisseurTrace(forme, coordsClic = null) {
+	const palierEpaisseurs = new Array(3, 5, 8, 2);
+	const actuelle = forme.epaisseur || 3;
+	const idx = palierEpaisseurs.indexOf(actuelle);
+	forme.epaisseur = palierEpaisseurs[(idx + 1) % palierEpaisseurs.length];
+	window.formeTactiqueSelectionnee = forme;
+	window.redessinerToutesLesLignes();
+	afficherBadgeEpaisseurTemporaire(forme, coordsClic);
+}
+
+
+// Détection du double-tap tactile sur iPad / iPhone (Post-It & Épaisseur de tracé)
+let dernierTapElement = 0;
+let dernierElementTape = null;
+
+table.addEventListener('touchstart', (e) => {
+	if (window.isViewMode || window.outilTraceActif !== "select") return;
+	if (e.touches.length > 1) return;
+
+	const coords = obtenirCoordonneesEvenement(e, table);
+	const forme = window.trouverFormeTactiqueProche(coords.x, coords.y);
+	if (!forme) {
+		dernierElementTape = null;
+		return;
+	}
+
+	const estTraceModifiable = !forme.estZoneGrille && (
+		forme.estDroite ||
+		forme.avecFleche ||
+		(!forme.estCible && !forme.estCarre && !forme.estEffetBlanche && !forme.estRepereX && !forme.estPointContact && !forme.estGhostBall && !forme.estPostIt && forme.points?.length >= 2)
+	);
+
+	if (forme.estPostIt || estTraceModifiable) {
+		const maintenant = Date.now();
+		const delai = maintenant - dernierTapElement;
+
+		if (dernierElementTape === forme && delai > 40 && delai < 320) {
+			if (e.cancelable) e.preventDefault();
+			isDraggingForme = false;
+			dernierTapElement = 0;
+			dernierElementTape = null;
+
+			if (forme.estPostIt) {
 				setTimeout(() => editerPostIt(forme), 10);
 			} else {
-				dernierTapPostIt = maintenant;
+				cyclerEpaisseurTrace(forme);
 			}
+		} else {
+			dernierTapElement = maintenant;
+			dernierElementTape = forme;
 		}
-	}, { passive: false });
+	}
+}, { passive: false });
 
-	// Écouteur double-clic PC / Mac
-	table.addEventListener('dblclick', (e) => {
-		if (window.isViewMode || window.outilTraceActif !== "select") return;
-		const coords = obtenirCoordonneesEvenement(e, table);
-		const forme = window.trouverFormeTactiqueProche(coords.x, coords.y);
+// Écouteur double-clic PC / Mac (Post-It & Épaisseur de tracé)
+table.addEventListener('dblclick', (e) => {
+	if (window.isViewMode || window.outilTraceActif !== "select") return;
+	const coords = obtenirCoordonneesEvenement(e, table);
+	const forme = window.trouverFormeTactiqueProche(coords.x, coords.y);
+	if (!forme) return;
 
-		if (forme && forme.estPostIt) {
-			editerPostIt(forme);
-		}
-	});
+	const estTraceModifiable = !forme.estZoneGrille && (
+		forme.estDroite ||
+		forme.avecFleche ||
+		(!forme.estCible && !forme.estCarre && !forme.estEffetBlanche && !forme.estRepereX && !forme.estPointContact && !forme.estGhostBall && !forme.estPostIt && forme.points?.length >= 2)
+	);
+
+	if (forme.estPostIt) {
+		editerPostIt(forme);
+	} else if (estTraceModifiable) {
+		cyclerEpaisseurTrace(forme);
+	}
+});
+
 
 
 
