@@ -256,10 +256,18 @@ window.TRAD_OUTILS = estAnglais ? {
 		serie:         "Start a series from this diagram",
 		postit:        "Add a tactical note",
 
-		ghostVitesse:   "Animation speed (1x / 0.5x / 0.25x)",
-		ghostMaintenir: "Keep balls at their final resting position after the shot",
-		ghostJouer:     "Play shot animation (Spacebar)",
-		ghostReplacer:  "Reset balls to their starting position (Spacebar)",
+		ghostGaucheFort:   "Rotate cut angle left by 1° (Shift + Left Arrow)",
+		ghostGaucheFin:    "Fine-tune cut angle left by 0.2° (Left Arrow)",
+		ghostPleinReset:   "Reset to 100% full ball hit (0°)",
+		ghostDroiteFin:    "Fine-tune cut angle right by 0.2° (Right Arrow)",
+		ghostDroiteFort:   "Rotate cut angle right by 1° (Shift + Right Arrow)",
+		ghostModeBande:    "Switch between Direct shot and 1-Cushion bank/kick shot",
+		ghostModeTangente: "Show or hide post-impact trajectories (cue ball tangent & object ball)",
+		ghostVitesse:      "Animation speed (1x / 0.5x / 0.25x)",
+		ghostMaintenir:    "Keep balls at their final resting position after the shot",
+		ghostJouer:        "Play shot animation (Spacebar)",
+		ghostReplacer:     "Reset balls to their starting position (Spacebar)",
+
 
 		
 		options:        "Open Options",
@@ -497,10 +505,18 @@ msg: {
 		serie:         "Démarrer une série à partir de ce diagramme",
 		postit:        "Ajouter une note tactique",
 
-		ghostVitesse:   "Vitesse de l'animation (1x / 0.5x / 0.25x)",
-		ghostMaintenir: "Maintenir les billes à leur position finale après le coup",
-		ghostJouer:     "Jouer l'animation du coup (Barre d'espace)",
-		ghostReplacer:  "Replacer les billes à leur position de départ (Barre d'espace)",
+		ghostGaucheFort:   "Pivoter l'angle à gauche de 1° (Shift + Flèche Gauche)",
+		ghostGaucheFin:    "Ajustement fin à gauche de 0.2° (Flèche Gauche)",
+		ghostPleinReset:   "Revenir à un impact plein de 100% (0.0°)",
+		ghostDroiteFin:    "Ajustement fin à droite de 0.2° (Flèche Droite)",
+		ghostDroiteFort:   "Pivoter l'angle à droite de 1° (Shift + Flèche Droite)",
+		ghostModeBande:    "Alterner entre tir direct et tir avec 1 bande avant contact",
+		ghostModeTangente: "Afficher ou masquer les trajectoires après impact (tangente et bille objet)",
+		ghostVitesse:      "Vitesse de l'animation (1x / 0.5x / 0.25x)",
+		ghostMaintenir:    "Maintenir les billes à leur position finale après le coup",
+		ghostJouer:        "Jouer l'animation du coup (Barre d'espace)",
+		ghostReplacer:     "Replacer les billes à leur position de départ (Barre d'espace)",
+
 
 
 		options:        "Ouvrir les Options",

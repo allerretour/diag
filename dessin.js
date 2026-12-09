@@ -1019,14 +1019,14 @@ function lancerAnimationGhost() {
 function majBarreReglageGhost() {
 	let barre = document.getElementById('ghost-angle-tuner');
 
-	// Cible le Ghost sélectionné en priorité, ou automatiquement le dernier Ghost posé sur la table
+	// Cible UNIQUEMENT le Ghost actuellement sélectionné
 	const f = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
 		? window.formeTactiqueSelectionnee
-		: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+		: null;
 
 	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	if (!f || !f.estGhostBall || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode || !dessinsVisibles) {
+	if (!f || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode || !dessinsVisibles) {
 		if (barre) barre.style.display = 'none';
 		return;
 	}
@@ -1052,18 +1052,20 @@ function majBarreReglageGhost() {
 		`;
 
 
-		const pasBoutons = [
-			{ label: T.ghostGaucheFort || '⏪ G (-1°)', delta: -1.0 },
-			{ label: T.ghostGaucheFin  || '◀ G (-0.2°)', delta: -0.2 },
-			{ label: '🎯 100%', delta: 0, reset: true },
-			{ label: T.ghostDroiteFin  || 'D (+0.2°) ▶', delta: 0.2 },
-			{ label: T.ghostDroiteFort || 'D (+1°) ⏩', delta: 1.0 }
+				const pasBoutons = [
+			{ label: T.ghostGaucheFort || '⏪ G (-1°)',   title: TT.ghostGaucheFort || "Pivoter l'angle à gauche de 1° (Shift + Flèche Gauche)", delta: -1.0 },
+			{ label: T.ghostGaucheFin  || '◀ G (-0.2°)', title: TT.ghostGaucheFin  || "Ajustement fin à gauche de 0.2° (Flèche Gauche)", delta: -0.2 },
+			{ label: '🎯 100%',                          title: TT.ghostPleinReset || "Revenir à un impact plein de 100% (0.0°)", delta: 0, reset: true },
+			{ label: T.ghostDroiteFin  || 'D (+0.2°) ▶', title: TT.ghostDroiteFin  || "Ajustement fin à droite de 0.2° (Flèche Droite)", delta: 0.2 },
+			{ label: T.ghostDroiteFort || 'D (+1°) ⏩',   title: TT.ghostDroiteFort || "Pivoter l'angle à droite de 1° (Shift + Flèche Droite)", delta: 1.0 }
 		];
 
 		pasBoutons.forEach(item => {
 			const btn = document.createElement('button');
 			btn.type = 'button';
 			btn.innerText = item.label;
+			btn.title = item.title;
+
 
 			const bgStyle = item.reset ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.14)';
 			const borderStyle = item.reset ? '1px solid rgba(56, 189, 248, 0.5)' : 'none';
@@ -1218,19 +1220,21 @@ function majBarreReglageGhost() {
 		btnBandeEl.innerText = f.modeBandeAvant
 			? (T.ghost1Bande || '🧱 Bande')
 			: (T.ghostDirect || '🧱 Direct');
+		btnBandeEl.title = TT.ghostModeBande || "Alterner entre tir direct et tir avec 1 bande avant contact";
 		btnBandeEl.style.background = f.modeBandeAvant ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
 		btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
-
 
 	const btnTangenteEl = document.getElementById('btn-ghost-toggle-tangente');
 	if (btnTangenteEl) {
 		btnTangenteEl.innerText = f.masquerTangente
 			? (T.ghostSansTangente || '🎯 Visée seule')
 			: (T.ghostAvecTangente || '↪️ Trajets');
+		btnTangenteEl.title = TT.ghostModeTangente || "Afficher ou masquer les trajectoires après impact (tangente et bille objet)";
 		btnTangenteEl.style.background = f.masquerTangente ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
 		btnTangenteEl.style.borderColor = f.masquerTangente ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
+
 
 		const btnVitesseEl = document.getElementById('btn-ghost-vitesse-anim');
 	if (btnVitesseEl) {
@@ -6556,7 +6560,20 @@ if (outilTactiqueActif === 'ghostBall') {
 
 
 
-				window.dessinsSauvegardes.push(nouvelElement);
+							window.dessinsSauvegardes.push(nouvelElement);
+
+			// Sélectionne automatiquement le Ghost dès son dépôt sur la table
+			if (outilTactiqueActif === 'ghostBall') {
+				window.formeTactiqueSelectionnee = nouvelElement;
+
+				if (window.billeSelectionneeCourante) {
+					window.billeSelectionneeCourante.style.outline = 'none';
+					window.billeSelectionneeCourante.style.outlineOffset = '';
+					window.billeSelectionneeCourante = null;
+					if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+				}
+			}
+
 			// Nettoyage des états
 			isDrawing = false;
 			outilActif = null;
@@ -6573,6 +6590,7 @@ if (outilTactiqueActif === 'ghostBall') {
 
 			if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
 			return;
+
 		}
 
 		// Fin de tracé standard (Crayon, Ligne, Flèche) pour PC/iPad
