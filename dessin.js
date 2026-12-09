@@ -1590,7 +1590,21 @@ function majBoutonFlottantJouerGhost() {
 			}
 
 			window.formeTactiqueSelectionnee = formeTrouvee;
-			isDraggingForme = true;
+isDraggingForme = true;
+
+// --- NOUVEAU : Affiche le badge d'épaisseur dès la sélection d'un tracé ---
+const estTraceModifiable = !formeTrouvee.estZoneGrille && (
+	formeTrouvee.estDroite ||
+	formeTrouvee.avecFleche ||
+	(!formeTrouvee.estCible && !formeTrouvee.estCarre && !formeTrouvee.estEffetBlanche && 
+	 !formeTrouvee.estRepereX && !formeTrouvee.estPointContact && !formeTrouvee.estGhostBall && 
+	 !formeTrouvee.estPostIt && formeTrouvee.points?.length >= 2)
+);
+
+if (estTraceModifiable && typeof window.afficherBadgeEpaisseurTemporaire === "function") {
+	window.afficherBadgeEpaisseurTemporaire(formeTrouvee, coords);
+}
+
 
 			if (window.billeSelectionneeCourante) {
 				window.billeSelectionneeCourante.style.outline = 'none';
@@ -1629,9 +1643,12 @@ function majBoutonFlottantJouerGhost() {
 
 			window.redessinerToutesLesLignes();
 		} else if (window.formeTactiqueSelectionnee) {
-			window.formeTactiqueSelectionnee = null;
-			window.redessinerToutesLesLignes();
-		}
+	window.formeTactiqueSelectionnee = null;
+	const badgeEpaisseur = document.getElementById('line-thickness-live-badge');
+	if (badgeEpaisseur) badgeEpaisseur.remove();
+	window.redessinerToutesLesLignes();
+}
+
 	}
 
 
@@ -6801,7 +6818,7 @@ async function editerPostIt(forme) {
 
 let timerBadgeEpaisseur = null;
 
-function afficherBadgeEpaisseurTemporaire(forme, coordsClic) {
+window.afficherBadgeEpaisseurTemporaire = function(forme, coordsClic) {
 	const tableEl = document.getElementById('pool-table');
 	if (!tableEl) return;
 
@@ -6874,7 +6891,8 @@ function cyclerEpaisseurTrace(forme, coordsClic = null) {
 	forme.epaisseur = palierEpaisseurs[(idx + 1) % palierEpaisseurs.length];
 	window.formeTactiqueSelectionnee = forme;
 	window.redessinerToutesLesLignes();
-	afficherBadgeEpaisseurTemporaire(forme, coordsClic);
+	window.afficherBadgeEpaisseurTemporaire(forme, coordsClic);
+
 }
 
 
