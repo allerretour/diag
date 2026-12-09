@@ -998,7 +998,12 @@ function lancerAnimationGhost() {
 
 function majBarreReglageGhost() {
 	let barre = document.getElementById('ghost-angle-tuner');
-	const f = window.formeTactiqueSelectionnee;
+
+	// Cible le Ghost sélectionné en priorité, ou automatiquement le dernier Ghost posé sur la table
+	const f = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+		? window.formeTactiqueSelectionnee
+		: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+
 	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
 	if (!f || !f.estGhostBall || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode || !dessinsVisibles) {
@@ -1007,6 +1012,7 @@ function majBarreReglageGhost() {
 	}
 
 	const T = window.TRAD_OUTILS || {};
+	const TT = T.titles || {}; // <-- CORRECTION DU CRASH "TT is not defined"
 
 	if (!barre) {
 		barre = document.createElement('div');
@@ -1014,16 +1020,17 @@ function majBarreReglageGhost() {
 		barre.style.cssText = `
 			position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
 			background: rgba(11, 15, 23, 0.94); border: 1px solid rgba(255, 255, 255, 0.25);
-			border-radius: 18px; padding: 3px 10px; display: flex; align-items: center; gap: 6px;
+			border-radius: 18px; padding: 3px 8px; display: flex; align-items: center; gap: 4px;
 			z-index: 1005; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); touch-action: manipulation;
-			height: 32px; box-sizing: border-box; max-width: 840px;
+			height: 32px; box-sizing: border-box; max-width: 850px;
 		`;
 
 		const styleBoutonBase = `
-			border-radius: 12px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+			border-radius: 12px; padding: 4px 7px; font-size: 11px; font-weight: 700;
 			line-height: 1.2; cursor: pointer; font-family: system-ui, -apple-system, sans-serif;
 			user-select: none; -webkit-user-select: none; white-space: nowrap;
 		`;
+
 
 		const pasBoutons = [
 			{ label: T.ghostGaucheFort || '⏪ G (-1°)', delta: -1.0 },
@@ -1205,19 +1212,21 @@ function majBarreReglageGhost() {
 		btnTangenteEl.style.borderColor = f.masquerTangente ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
 
-	const btnVitesseEl = document.getElementById('btn-ghost-vitesse-anim');
+		const btnVitesseEl = document.getElementById('btn-ghost-vitesse-anim');
 	if (btnVitesseEl) {
 		const v = window.vitesseAnimationGhost || 1;
 		btnVitesseEl.innerText = v === 1 ? '⏱️ 1x' : (v === 0.5 ? '🐢 0.5x' : '🐌 0.25x');
+		btnVitesseEl.title = TT.ghostVitesse || "Vitesse de l'animation (1x / 0.5x / 0.25x)";
 		btnVitesseEl.style.background = v < 1 ? 'rgba(241, 196, 15, 0.3)' : 'rgba(255, 255, 255, 0.14)';
 		btnVitesseEl.style.borderColor = v < 1 ? '#f1c40f' : 'rgba(255, 255, 255, 0.25)';
 	}
 
-		const btnMaintenirEl = document.getElementById('btn-ghost-maintenir-fin');
+	const btnMaintenirEl = document.getElementById('btn-ghost-maintenir-fin');
 	if (btnMaintenirEl) {
 		btnMaintenirEl.innerText = window.maintenirPositionFinaleGhost
 			? (T.ghostFinFixe || '📌 Fin : Fixe')
 			: (T.ghostFinAuto || '📌 Fin : Auto');
+		btnMaintenirEl.title = TT.ghostMaintenir || "Maintenir les billes à leur position finale après le coup";
 		btnMaintenirEl.style.background = window.maintenirPositionFinaleGhost ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.14)';
 		btnMaintenirEl.style.borderColor = window.maintenirPositionFinaleGhost ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
@@ -1228,9 +1237,13 @@ function majBarreReglageGhost() {
 		btnJouerEl.innerText = estFige
 			? (T.ghostReplacer || '↩️ Replacer')
 			: (T.ghostJouer || '▶️ Jouer');
+		btnJouerEl.title = estFige
+			? (TT.ghostReplacer || "Replacer les billes à leur position de départ (Barre d'espace)")
+			: (TT.ghostJouer || "Jouer l'animation du coup (Barre d'espace)");
 		btnJouerEl.style.background = estFige ? 'rgba(230, 126, 34, 0.35)' : 'rgba(46, 204, 113, 0.28)';
 		btnJouerEl.style.borderColor = estFige ? '#e67e22' : 'rgba(46, 204, 113, 0.6)';
 	}
+
 
 
 
@@ -1259,6 +1272,7 @@ function majBoutonFlottantJouerGhost() {
 	}
 
 	const T = window.TRAD_OUTILS || {};
+	const TT = T.titles || {};
 
 	if (!conteneurFlottant) {
 		conteneurFlottant = document.createElement('div');
@@ -1364,20 +1378,22 @@ function majBoutonFlottantJouerGhost() {
 		conteneurCadre.appendChild(conteneurFlottant);
 	}
 
-	// --- SYNCHRONISATION VISUELLE DES 3 BOUTONS ---
+	// --- SYNCHRONISATION VISUELLE ET INFOBULLES DES 3 BOUTONS ---
 	const btnVitesseEl = document.getElementById('floating-btn-vitesse');
 	if (btnVitesseEl) {
 		const v = window.vitesseAnimationGhost || 1;
 		btnVitesseEl.innerText = v === 1 ? '⏱️ 1x' : (v === 0.5 ? '🐢 0.5x' : '🐌 0.25x');
+		btnVitesseEl.title = TT.ghostVitesse || "Vitesse de l'animation (1x / 0.5x / 0.25x)";
 		btnVitesseEl.style.background = v < 1 ? 'rgba(241, 196, 15, 0.28)' : 'rgba(255, 255, 255, 0.12)';
 		btnVitesseEl.style.borderColor = v < 1 ? '#f1c40f' : 'rgba(255, 255, 255, 0.2)';
 	}
 
-		const btnMaintenirEl = document.getElementById('floating-btn-maintenir');
+	const btnMaintenirEl = document.getElementById('floating-btn-maintenir');
 	if (btnMaintenirEl) {
 		btnMaintenirEl.innerText = window.maintenirPositionFinaleGhost
 			? (T.ghostFinCourt || '📌 Fin')
 			: (T.ghostAutoCourt || '🔄 Auto');
+		btnMaintenirEl.title = TT.ghostMaintenir || "Maintenir les billes à leur position finale après le coup";
 		btnMaintenirEl.style.background = window.maintenirPositionFinaleGhost ? 'rgba(56, 189, 248, 0.32)' : 'rgba(255, 255, 255, 0.12)';
 		btnMaintenirEl.style.borderColor = window.maintenirPositionFinaleGhost ? '#38bdf8' : 'rgba(255, 255, 255, 0.2)';
 	}
@@ -1388,11 +1404,13 @@ function majBoutonFlottantJouerGhost() {
 		btnJouerEl.innerText = estFige
 			? (T.ghostReplacer || '↩️ Replacer')
 			: (T.ghostJouer || '▶️ Jouer');
+		btnJouerEl.title = estFige
+			? (TT.ghostReplacer || "Replacer les billes à leur position de départ (Barre d'espace)")
+			: (TT.ghostJouer || "Jouer l'animation du coup (Barre d'espace)");
 		btnJouerEl.style.background = estFige ? 'rgba(230, 126, 34, 0.28)' : 'rgba(46, 204, 113, 0.22)';
 		btnJouerEl.style.color = estFige ? '#f39c12' : '#2ecc71';
 		btnJouerEl.style.borderColor = estFige ? 'rgba(230, 126, 34, 0.7)' : 'rgba(46, 204, 113, 0.65)';
 	}
-
 
 	conteneurFlottant.style.display = 'flex';
 }

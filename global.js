@@ -255,6 +255,12 @@ window.TRAD_OUTILS = estAnglais ? {
 		ghostBall:     "Ghost Ball (Shortcut: G)",
 		serie:         "Start a series from this diagram",
 		postit:        "Add a tactical note",
+
+		ghostVitesse:   "Animation speed (1x / 0.5x / 0.25x)",
+		ghostMaintenir: "Keep balls at their final resting position after the shot",
+		ghostJouer:     "Play shot animation (Spacebar)",
+		ghostReplacer:  "Reset balls to their starting position (Spacebar)",
+
 		
 		options:        "Open Options",
 		importer:       "Import a configuration (.diag)",
@@ -490,6 +496,12 @@ msg: {
 		ghostBall:     "Bille Fantôme (Raccourci : G)",
 		serie:         "Démarrer une série à partir de ce diagramme",
 		postit:        "Ajouter une note tactique",
+
+		ghostVitesse:   "Vitesse de l'animation (1x / 0.5x / 0.25x)",
+		ghostMaintenir: "Maintenir les billes à leur position finale après le coup",
+		ghostJouer:     "Jouer l'animation du coup (Barre d'espace)",
+		ghostReplacer:  "Replacer les billes à leur position de départ (Barre d'espace)",
+
 
 		options:        "Ouvrir les Options",
 		importer:       "Importer une configuration (.diag)",
