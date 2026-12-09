@@ -6912,7 +6912,7 @@ table.addEventListener('touchstart', (e) => {
 			if (forme.estPostIt) {
 				setTimeout(() => editerPostIt(forme), 10);
 			} else {
-				cyclerEpaisseurTrace(forme);
+				cyclerEpaisseurTrace(forme, coords);
 			}
 		} else {
 			dernierTapElement = maintenant;
@@ -6937,7 +6937,7 @@ table.addEventListener('dblclick', (e) => {
 	if (forme.estPostIt) {
 		editerPostIt(forme);
 	} else if (estTraceModifiable) {
-		cyclerEpaisseurTrace(forme);
+		cyclerEpaisseurTrace(forme, coords);
 	}
 });
 
