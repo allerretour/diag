@@ -1280,6 +1280,196 @@ function majBarreReglageGhost() {
 
 
 
+async function enregistrerAnimationGhostEnVideo() {
+	const tableFrame = document.getElementById('table-frame');
+	if (!tableFrame || window.animationGhostEnCours) return;
+
+	const ghostCible = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+		? window.formeTactiqueSelectionnee
+		: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+
+	if (!ghostCible) return;
+
+	window.enregistrementVideoEnCours = true;
+
+	// 1. Masquer les barres d'interface pendant la vidéo
+	const elementsAMasquer = [
+		document.getElementById('ghost-angle-tuner'),
+		document.getElementById('floating-play-ghost-btn'),
+		document.getElementById('ball-drag-live-badge'),
+		document.getElementById('playlist-nav-bar')
+	];
+	const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
+	elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
+
+	const formeSelPrecedente = window.formeTactiqueSelectionnee;
+	const billeSelPrecedente = window.billeSelectionneeCourante;
+	window.formeTactiqueSelectionnee = null;
+	if (billeSelPrecedente) billeSelPrecedente.style.outline = 'none';
+	if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
+
+	let stream = null;
+	let animBoucleId = null;
+	let arretCapture = false;
+
+	try {
+		const dpr = window.devicePixelRatio || 1;
+
+		// 2. Capture native pleine résolution (sans compression préalable de l'onglet)
+		stream = await navigator.mediaDevices.getDisplayMedia({
+			video: {
+				displaySurface: "browser",
+				cursor: "never",
+				frameRate: { ideal: 60, max: 60 },
+				width: { ideal: Math.round(window.innerWidth * dpr) },
+				height: { ideal: Math.round(window.innerHeight * dpr) }
+			},
+			audio: false,
+			preferCurrentTab: true
+		});
+
+		const video = document.createElement('video');
+		video.srcObject = stream;
+		video.muted = true;
+		await video.play();
+
+		// 3. Stabilisation après l'apparition de la bannière de partage
+		await new Promise(r => setTimeout(r, 200));
+		await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+		// Calcul unique de la zone avec dimensions PAIRES (obligatoire pour la netteté H.264/VP8)
+		const rect = tableFrame.getBoundingClientRect();
+		const scaleX = video.videoWidth / window.innerWidth;
+		const scaleY = video.videoHeight / window.innerHeight;
+		const marge = 6;
+
+		const cropX = Math.max(0, Math.round((rect.left - marge) * scaleX));
+		const cropY = Math.max(0, Math.round((rect.top - marge) * scaleY));
+		let cropW = Math.min(video.videoWidth - cropX, Math.round((rect.width + marge * 2) * scaleX));
+		let cropH = Math.min(video.videoHeight - cropY, Math.round((rect.height + marge * 2) * scaleY));
+
+		// Force un multiple de 2 pour éviter le flou de sous-échantillonnage chroma des codecs vidéo
+		cropW = cropW - (cropW % 2);
+		cropH = cropH - (cropH % 2);
+
+		const recCanvas = document.createElement('canvas');
+		recCanvas.width = cropW;
+		recCanvas.height = cropH;
+		const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true });
+		recCtx.imageSmoothingEnabled = false; // Copie pixel-à-pixel 1:1 sans flou de rééchantillonnage
+
+		// 4. Flux manuel pur (captureStream(0)) + haut débit 25 Mbps
+				const mimeType = [
+			'video/mp4;codecs=avc1.42E01E',
+			'video/mp4;codecs=avc1',
+			'video/mp4',
+			'video/webm;codecs=h264',
+			'video/webm;codecs=vp8',
+			'video/webm'
+		].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
+
+
+		const canvasStream = recCanvas.captureStream(0);
+		const trackVideo = canvasStream.getVideoTracks()[0];
+
+		const recorder = new MediaRecorder(canvasStream, {
+			mimeType,
+			videoBitsPerSecond: 25000000 // 25 Mbps : qualité quasi sans perte (netteté texte et billes)
+		});
+
+		const chunks = [];
+		recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+		const promesseFinVideo = new Promise(resolve => {
+			recorder.onstop = () => {
+				const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+				const blob = new Blob(chunks, { type: mimeType });
+				const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
+					.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
+
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `${titreBrut}.${ext}`;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+				resolve();
+			};
+		});
+
+		// Boucle cadencée exclusivement sur chaque image réelle du navigateur (zéro doublon)
+		const copierFrame = () => {
+			if (arretCapture) return;
+			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+			if (trackVideo && typeof trackVideo.requestFrame === 'function') {
+				trackVideo.requestFrame();
+			}
+			if (typeof video.requestVideoFrameCallback === 'function') {
+				video.requestVideoFrameCallback(copierFrame);
+			} else {
+				animBoucleId = requestAnimationFrame(copierFrame);
+			}
+		};
+
+		// 5. Démarrage de l'enregistrement + lancement automatique du coup
+		recorder.start();
+		copierFrame();
+		await new Promise(r => setTimeout(r, 250));
+
+		window.formeTactiqueSelectionnee = ghostCible;
+		const origRedessiner = window.redessinerToutesLesLignes;
+		window.redessinerToutesLesLignes = function() {
+			const selTemp = window.formeTactiqueSelectionnee;
+			window.formeTactiqueSelectionnee = null;
+			origRedessiner();
+			window.formeTactiqueSelectionnee = selTemp;
+		};
+
+		lancerAnimationGhost();
+
+		await new Promise(resolve => {
+			const verifierFin = setInterval(() => {
+				if (!window.animationGhostEnCours) {
+					clearInterval(verifierFin);
+					resolve();
+				}
+			}, 60);
+		});
+
+		await new Promise(r => setTimeout(r, 700));
+		window.redessinerToutesLesLignes = origRedessiner;
+
+		arretCapture = true;
+		recorder.stop();
+		await promesseFinVideo;
+
+	} catch (err) {
+		if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+			console.error("Erreur lors de l'enregistrement vidéo :", err);
+		}
+	} finally {
+		arretCapture = true;
+		window.enregistrementVideoEnCours = false;
+		if (animBoucleId) cancelAnimationFrame(animBoucleId);
+		if (stream) stream.getTracks().forEach(t => t.stop());
+
+		elementsAMasquer.forEach((el, i) => {
+			if (el && etatsInitiaux[i] !== null) el.style.display = etatsInitiaux[i];
+		});
+		window.formeTactiqueSelectionnee = formeSelPrecedente;
+		if (billeSelPrecedente) {
+			billeSelPrecedente.style.outline = '2px solid #ffffff';
+			billeSelPrecedente.style.outlineOffset = '2px';
+		}
+		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
+	}
+}
+
+
+
+
 
 function majBoutonFlottantJouerGhost() {
 	let conteneurFlottant = document.getElementById('floating-play-ghost-btn');
@@ -1289,8 +1479,8 @@ function majBoutonFlottantJouerGhost() {
 
 	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	// Masque le bloc s'il n'y a aucun Ghost sur la table ou si les tracés sont cachés
-	if (!ghostCible || !dessinsVisibles) {
+	// Masque le bloc s'il n'y a aucun Ghost, si les tracés sont cachés, ou pendant un enregistrement vidéo
+	if (!ghostCible || !dessinsVisibles || window.enregistrementVideoEnCours) {
 		if (conteneurFlottant) conteneurFlottant.style.display = 'none';
 		return;
 	}
@@ -1391,6 +1581,32 @@ function majBoutonFlottantJouerGhost() {
 				lancerAnimationGhost();
 			}
 		};
+
+
+		// 4. Bouton Enregistrer en Vidéo (.webm) - PC / Mac (Chrome, Edge, Firefox)
+		const ua = navigator.userAgent;
+		const estSafari = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(ua);
+		const estMobileOuTablette = /iPad|iPhone|iPod|Android/i.test(ua) ||
+			(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+		if (!estSafari && !estMobileOuTablette && navigator.mediaDevices?.getDisplayMedia) {
+			const btnVideo = document.createElement('button');
+			btnVideo.type = 'button';
+			btnVideo.id = 'floating-btn-video';
+			btnVideo.innerText = T.ghostVideo || '🎬 Vidéo';
+			btnVideo.title = TT.ghostVideo || "Enregistrer l'animation du coup en vidéo (.webm)";
+			btnVideo.style.cssText = `${styleMiniBtn} background: rgba(231, 76, 60, 0.22); color: #ff7675; border: 1px solid rgba(231, 76, 60, 0.65);`;
+
+			const declencherVideo = (e) => {
+				if (e.cancelable) e.preventDefault();
+				e.stopPropagation();
+				enregistrerAnimationGhostEnVideo();
+			};
+			btnVideo.addEventListener('mousedown', (e) => { if (e.button === 0) declencherVideo(e); });
+			conteneurFlottant.appendChild(btnVideo);
+		}
+
+
 		btnJouer.addEventListener('touchstart', declencherAnimOuReplacer, { passive: false });
 		btnJouer.addEventListener('mousedown', (e) => { if (e.button === 0) declencherAnimOuReplacer(e); });
 
