@@ -838,19 +838,21 @@ function lancerAnimationGhost() {
 
 
 		// Calcule la durée de chute en fonction de la vitesse d'arrivée à la poche
+		
 		const declencherChuteProportionnelle = (billeEl, chrono, ecouleItem) => {
-			if (!chrono.timeline.length) return;
-			const dernierSeg = chrono.timeline[chrono.timeline.length - 1];
-			const vArrivee = Math.max(20, dernierSeg.vFin || 150);
+	if (!chrono.timeline.length) return;
+	const dernierSeg = chrono.timeline[chrono.timeline.length - 1];
+	const vArrivee = Math.max(20, dernierSeg.vFin || 150);
 
-			const dureeChuteSec = Math.max(0.08, Math.min(0.38, 26 / vArrivee));
-			const momentDebutChuteMs = Math.max(0, chrono.dureeTotaleMs - (dureeChuteSec * 1000));
+	// Chute rapide et nette une fois arrivée au milieu de la poche
+	const dureeChuteSec = Math.max(0.08, Math.min(0.18, 16 / vArrivee));
 
-			if (ecouleItem >= momentDebutChuteMs && !billeEl.classList.contains('pocketing')) {
-				billeEl.style.setProperty('--drop-duration', `${dureeChuteSec.toFixed(3)}s`);
-				billeEl.classList.add('pocketing');
-			}
-		};
+	if (ecouleItem >= chrono.dureeTotaleMs - 25 && !billeEl.classList.contains('pocketing')) {
+		billeEl.style.setProperty('--drop-duration', `${dureeChuteSec.toFixed(3)}s`);
+		billeEl.classList.add('pocketing');
+	}
+};
+
 
 		function animerFrame(maintenant) {
 			const ecoule = (maintenant - debutAnim) * vitesse;
@@ -940,15 +942,18 @@ function lancerAnimationGhost() {
 				window.etatInitialBillesAvantAnim = listeSauvegarde;
 				window.animationGhostEnCours = false;
 
-				if (window.maintenirPositionFinaleGhost) {
-					// Masque définitivement les billes empochées à la fin de l'animation
-					if (animData.blancheEmpochee) cueBall.style.display = 'none';
-					animsCascade.forEach(item => {
-						if (item.empoche) item.el.style.display = 'none';
-					});
-					if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
-					window.redessinerToutesLesLignes();
+												if (window.maintenirPositionFinaleGhost) {
+					setTimeout(() => {
+						if (animData.blancheEmpochee) cueBall.style.display = 'none';
+						animsCascade.forEach(item => {
+							if (item.empoche) item.el.style.display = 'none';
+						});
+						if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
+						window.redessinerToutesLesLignes();
+					}, 180);
 				} else {
+
+
 					setTimeout(() => {
 						nettoyerBille(cueBall, posInitBlanche);
 						sauvegardesBilles.forEach((etat, el) => nettoyerBille(el, etat));
@@ -3711,10 +3716,11 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
 
 						if (distPerp <= rayonCapture) {
-							distEvenementT = Math.max(0, proj - 4);
-							typeEvenementT = 'poche';
-							pocheScratch = poche;
-						}
+	distEvenementT = Math.max(0, proj); // Avance jusqu'au centre de la poche
+	typeEvenementT = 'poche';
+	pocheScratch = poche;
+}
+
 					}
 				});
 
@@ -3984,10 +3990,11 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 						const distPerp = Math.abs(dx * sin - dy * cos);
 						const rayonCapture = estPocheCentrale ? 16 : rayonCapturePoche;
 						if (distPerp <= rayonCapture) {
-							distEvenement = Math.max(0, proj - 4);
-							typeEvenement = 'poche';
-							pocheCiblee = poche;
-						}
+	distEvenement = Math.max(0, proj); // Avance jusqu'au centre de la poche
+	typeEvenement = 'poche';
+	pocheCiblee = poche;
+}
+
 					}
 				});
 
