@@ -2231,33 +2231,14 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 
 if (f._modeEditionLigne === 'orienter-tangente-ghost') {
 	const origine = f.points[0];
-	const idxImpact = f._animData?.indexImpactBlanche ?? 1;
-	const cheminB = f._animData?.cheminBlanche || [];
-	const aRebondi = cheminB.length > idxImpact + 2;
-
-	if (aRebondi) {
-		// Calcule la distance déjà parcourue à travers tous les rebonds jusqu'au dernier coin touché
-		let distJusquAuDernierRebond = 0;
-		for (let i = idxImpact; i < cheminB.length - 2; i++) {
-			distJusquAuDernierRebond += Math.hypot(cheminB[i + 1].x - cheminB[i].x, cheminB[i + 1].y - cheminB[i].y);
-		}
-		const dernierRebond = cheminB[cheminB.length - 2];
-		const distApresRebond = Math.hypot(coords.x - dernierRebond.x, coords.y - dernierRebond.y);
-
-		// Conserve l'angle de départ et étire uniquement la longueur totale
-		if (f.angleTangenteManuel === undefined || f.angleTangenteManuel === null) {
-			f.angleTangenteManuel = Math.atan2(cheminB[idxImpact + 1].y - origine.y, cheminB[idxImpact + 1].x - origine.x);
-		}
-		f.longueurTangenteManuelle = Math.max(15, distJusquAuDernierRebond + distApresRebond);
-	} else {
-		// Comportement direct : oriente librement l'angle et la longueur
-		f.angleTangenteManuel = Math.atan2(coords.y - origine.y, coords.x - origine.x);
-		f.longueurTangenteManuelle = Math.max(15, Math.hypot(coords.x - origine.x, coords.y - origine.y));
-	}
+	f.angleTangenteManuel = Math.atan2(coords.y - origine.y, coords.x - origine.x);
+	f.longueurTangenteManuelle = Math.max(25, Math.hypot(coords.x - origine.x, coords.y - origine.y));
 
 	window.redessinerToutesLesLignes();
 	return;
 }
+
+
 
 if (f._modeEditionLigne === 'orienter-objet-ghost') {
 	const origine = f.cibleCentre || f.points[0];
