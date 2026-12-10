@@ -1315,10 +1315,11 @@ async function enregistrerAnimationGhostEnVideo() {
 
 	// 1. Masquer les barres d'interface pendant la vidéo
 	const elementsAMasquer = [
-		document.getElementById('ghost-angle-tuner'),
-		document.getElementById('floating-play-ghost-btn'),
-		document.getElementById('ball-drag-live-badge'),
-		document.getElementById('playlist-nav-bar')
+	document.getElementById('ghost-angle-tuner'),
+	document.getElementById('floating-play-ghost-btn'),
+	document.getElementById('ball-drag-live-badge'),
+	document.getElementById('playlist-nav-bar'),
+	document.getElementById('btn-toggle-notes')
 	];
 	const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
 	elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
@@ -1500,11 +1501,12 @@ function majBoutonFlottantJouerGhost() {
 
 	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	// Masque le bloc s'il n'y a aucun Ghost, si les tracés sont cachés, ou pendant un enregistrement vidéo
-	if (!ghostCible || !dessinsVisibles || window.enregistrementVideoEnCours) {
+		// Masque le bloc s'il n'y a aucun Ghost, si les tracés sont cachés, pendant une vidéo ou une capture d'écran
+	if (!ghostCible || !dessinsVisibles || window.enregistrementVideoEnCours || window.captureEcranEnCours) {
 		if (conteneurFlottant) conteneurFlottant.style.display = 'none';
 		return;
 	}
+
 
 	const T = window.TRAD_OUTILS || {};
 	const TT = T.titles || {};

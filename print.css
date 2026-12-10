@@ -49,10 +49,12 @@
 	#btn-toggle-balls-sidebar,
 	#chk-toggle-balls-list,
 	#playlist-nav-bar,
-	#ghost-angle-tuner {
+	#ghost-angle-tuner,
+	#floating-play-ghost-btn {
 		display: none !important;
 		visibility: hidden !important;
 	}
+
 
 
 

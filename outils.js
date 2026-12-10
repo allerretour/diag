@@ -70,9 +70,11 @@ if (btnScreenshot) {
 	if (!apiSupportee) {
 		btnScreenshot.style.display = 'none';
 	} else {
-		btnScreenshot.addEventListener('click', async () => {
+				btnScreenshot.addEventListener('click', async () => {
 			const tableFrame = document.getElementById('table-frame');
 			if (!tableFrame) return;
+
+			window.captureEcranEnCours = true; // <--- AJOUTER CETTE LIGNE
 
 			// 1. Masquer les éléments parasites pendant la capture
 			const elementsAMasquer = [
@@ -82,6 +84,7 @@ if (btnScreenshot) {
 				document.getElementById('playlist-nav-bar'),
 				document.getElementById('btn-toggle-notes')
 			];
+
 
 			const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
 			elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
@@ -177,6 +180,7 @@ if (btnScreenshot) {
 					alert(msgI18n('erreurCaptureEchec'));
 				}
 			} finally {
+				window.captureEcranEnCours = false;
 				if (stream) {
 					stream.getTracks().forEach(track => track.stop());
 				}
