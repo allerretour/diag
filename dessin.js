@@ -532,7 +532,7 @@ function lancerAnimationGhost() {
 		? Math.max(0.15, Math.sqrt(Math.max(0, 1 - Math.pow(ratioImpact, 2))))
 		: 1.0;
 
-	const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true, indexChoc = -1, coeffPostChoc = 1.0) => {
+		const construireChronologieSegments = (pts, indicesRebonds, vInit, sArreteALaFin = true, indexChoc = -1, coeffPostChoc = 1.0) => {
 		const setRebonds = new Set(indicesRebonds || []);
 		const timeline = [];
 		let tempsCumuleSec = 0;
@@ -546,6 +546,9 @@ function lancerAnimationGhost() {
 		}
 		if (distTotaleParcours <= 0.1) return { timeline: [], dureeTotaleMs: 0 };
 
+		// Exposant < 0.5 (0.35) pour adoucir la perte de vitesse sur le tapis
+		const EXPOSANT_FREINAGE = 0.35;
+
 		let distParcourue = 0;
 		let coeffBandeCumule = 1.0;
 		let vitessePrecedente = vInit;
@@ -558,26 +561,29 @@ function lancerAnimationGhost() {
 				coeffBandeCumule *= COEFF_RESTITUTION_BANDE;
 			}
 
-			// Applique la perte d'énergie cinétique transférée à la bille objet dès le segment après le choc
 			const coeffImpactActif = (indexChoc > 0 && i >= indexChoc) ? coeffPostChoc : 1.0;
 
 			const ratioDebut = distParcourue / distTotaleParcours;
 			const ratioFin = Math.min(1, (distParcourue + dist) / distTotaleParcours);
 			const estDernierSegment = (i === pts.length - 2 || ratioFin >= 0.999);
 
-			const vTheoDebut = vInit * coeffBandeCumule * coeffImpactActif * Math.sqrt(Math.max(0.01, 1 - ratioDebut));
-			const v0 = Math.min(vitessePrecedente, Math.max(15, vTheoDebut));
+			const vTheoDebut = vInit * coeffBandeCumule * coeffImpactActif * Math.pow(Math.max(0.01, 1 - ratioDebut), EXPOSANT_FREINAGE);
+			const v0 = Math.min(vitessePrecedente, Math.max(12, vTheoDebut));
 
 			let vFin;
 			if (estDernierSegment) {
-				vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * coeffImpactActif * 0.65);
+				vFin = sArreteALaFin ? 0 : Math.min(v0, vInit * coeffBandeCumule * coeffImpactActif * 0.72);
 			} else {
-				const vTheoFin = vInit * coeffBandeCumule * coeffImpactActif * Math.sqrt(Math.max(0.01, 1 - ratioFin));
-				vFin = Math.min(v0, Math.max(15, vTheoFin));
+				const vTheoFin = vInit * coeffBandeCumule * coeffImpactActif * Math.pow(Math.max(0.01, 1 - ratioFin), EXPOSANT_FREINAGE);
+				vFin = Math.min(v0, Math.max(12, vTheoFin));
 			}
 
-			const vMoyenne = Math.max(15, (v0 + vFin) / 2);
-			const dureeSegSec = Math.min(4.5, dist / vMoyenne);
+			// Pondération légèrement plus douce sur l'arrêt final pour éviter le coup de frein brutal
+			const vMoyenne = estDernierSegment && sArreteALaFin
+				? Math.max(12, v0 * 0.42)
+				: Math.max(12, (v0 + vFin) / 2);
+
+			const dureeSegSec = Math.min(5.5, dist / vMoyenne);
 
 			timeline.push({
 				origIndex: i,
@@ -597,6 +603,7 @@ function lancerAnimationGhost() {
 
 		return { timeline, dureeTotaleMs: tempsCumuleSec * 1000 };
 	};
+
 
 	const chronoBlanche = construireChronologieSegments(
 		animData.cheminBlanche,
@@ -755,8 +762,8 @@ function lancerAnimationGhost() {
 	const NB_LIMAGES = 3;
 	const DUREE_LIMAGE_MS = 1200 / vitesse;
 	const DUREE_ELAN_MS = 280 / vitesse;
-	const DUREE_FRAPPE_MS = 70 / vitesse;
-	const DUREE_ACCOMPAGNEMENT_MS = 150 / vitesse;
+	const DUREE_FRAPPE_MS = 90 / vitesse;
+	const DUREE_PAUSE_FIN_MS = 600 / vitesse; // Maintien figé à +24 px après le contact
 
 	const debutAnimBaguette = performance.now();
 
@@ -943,25 +950,26 @@ function lancerAnimationGhost() {
 				window.etatInitialBillesAvantAnim = listeSauvegarde;
 				window.animationGhostEnCours = false;
 
-												if (window.maintenirPositionFinaleGhost) {
+								if (window.maintenirPositionFinaleGhost) {
 					setTimeout(() => {
 						if (animData.blancheEmpochee) cueBall.style.display = 'none';
 						animsCascade.forEach(item => {
 							if (item.empoche) item.el.style.display = 'none';
 						});
+						window.formeTactiqueSelectionnee = null; // Désélectionne le Ghost (masque les points)
 						if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
 						window.redessinerToutesLesLignes();
 					}, 180);
 				} else {
-
-
 					setTimeout(() => {
 						nettoyerBille(cueBall, posInitBlanche);
 						sauvegardesBilles.forEach((etat, el) => nettoyerBille(el, etat));
 						window.etatInitialBillesAvantAnim = null;
+						window.formeTactiqueSelectionnee = null; // Désélectionne le Ghost (masque les points)
 						window.redessinerToutesLesLignes();
 					}, 500);
 				}
+
 			}
 		}
 
@@ -970,7 +978,7 @@ function lancerAnimationGhost() {
 	}
 
 
-	function animerBaguette(maintenant) {
+function animerBaguette(maintenant) {
 		if (!cueEl) {
 			demarrerMouvementBilles();
 			return;
@@ -993,15 +1001,22 @@ function lancerAnimationGhost() {
 		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS) {
 			const t = (ecoule - DUREE_LIMAGE_MS - DUREE_ELAN_MS) / DUREE_FRAPPE_MS;
 			const easeIn = t * t;
-			decalagePx = (13 + reculMax) - easeIn * (reculMax + 1);
-		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS + DUREE_ACCOMPAGNEMENT_MS) {
+			// Avance du recul maximal jusqu'à 24 px au-delà du bord de la bille (-12)
+			const depassementMax = -12;
+			decalagePx = (13 + reculMax) - easeIn * (13 + reculMax - depassementMax);
+
+			// Déclenche les billes à l'instant exact du contact (+12 px)
+			if (!billesLancees && decalagePx <= 12) {
+				billesLancees = true;
+				demarrerMouvementBilles();
+			}
+		} else if (ecoule < DUREE_LIMAGE_MS + DUREE_ELAN_MS + DUREE_FRAPPE_MS + DUREE_PAUSE_FIN_MS) {
 			if (!billesLancees) {
 				billesLancees = true;
 				demarrerMouvementBilles();
 			}
-			const t = (ecoule - DUREE_LIMAGE_MS - DUREE_ELAN_MS - DUREE_FRAPPE_MS) / DUREE_ACCOMPAGNEMENT_MS;
-			const easeOut = 1 - Math.pow(1 - t, 2);
-			decalagePx = 12 * (1 - easeOut);
+			// Maintien immobile en avant (24 px après le contact)
+			decalagePx = -12;
 		} else {
 			if (!billesLancees) {
 				billesLancees = true;
@@ -5642,15 +5657,16 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 				return;
 			}
 			
-	if (dessin.estGhostBall) {
-	// Masque le Ghost et ses lignes pendant l'animation ET pendant toute la capture vidéo
-	if (window.animationGhostEnCours || window.enregistrementVideoEnCours) return;
+		if (dessin.estGhostBall) {
+		// Masque le Ghost et ses trajectoires pendant l'animation, la vidéo, ou lorsque les billes sont figées à la fin
+		if (window.animationGhostEnCours || window.enregistrementVideoEnCours || window.etatInitialBillesAvantAnim) return;
 
-	if (dessin.points && dessin.points.length > 0) {
-		dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
+		if (dessin.points && dessin.points.length > 0) {
+			dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
+		}
+		return;
 	}
-	return;
-}
+
 
 
 
@@ -6192,20 +6208,21 @@ if (!cueEl && table) {
 
 		const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	if (cueEl) {
-	if (infosBaguette && dessinsVisibles) {
-		const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
-		const angleDeg = angleRad * (180 / Math.PI);
+		if (cueEl) {
+		if (infosBaguette && dessinsVisibles && !window.etatInitialBillesAvantAnim) {
+			const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
+			const angleDeg = angleRad * (180 / Math.PI);
 
-		cueEl.style.left = `${infosBaguette.bx}px`;
-		cueEl.style.top = `${infosBaguette.by - 6}px`; // -6px pour centrer parfaitement les 12px de hauteur
-		cueEl.style.transform = `rotate(${angleDeg}deg) translateX(15px)`;
-		cueEl.style.clipPath = 'none';
-		cueEl.style.display = 'block';
-	} else {
-		cueEl.style.display = 'none';
+			cueEl.style.left = `${infosBaguette.bx}px`;
+			cueEl.style.top = `${infosBaguette.by - 6}px`;
+			cueEl.style.transform = `rotate(${angleDeg}deg) translateX(15px)`;
+			cueEl.style.clipPath = 'none';
+			cueEl.style.display = 'block';
+		} else {
+			cueEl.style.display = 'none';
+		}
 	}
-}
+
 
 
 
