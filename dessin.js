@@ -2301,13 +2301,14 @@ if (f._modeEditionLigne === 'orienter-tangente-ghost') {
 			let distSeg = distBrute;
 
 			if (!e.shiftKey) {
-				const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
-				if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
-					distSeg = distProchaineBande;
-				} else if (distSeg > distProchaineBande) {
-					distSeg += 2; // Déclenche le rebond suivant immédiatement
-				}
-			}
+	const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
+	if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
+		distSeg = distProchaineBande;
+	} else if (distSeg > distProchaineBande) {
+		distSeg += 6; // Déclenche franchement chaque nouveau segment après rebond
+	}
+}
+
 
 			f.anglesTangenteManuels[idxDernierSeg] = nouvelAngle;
 			f.longueurTangenteManuelle = Math.max(15, distJusquAuDernierRebond + distSeg);
@@ -2322,7 +2323,7 @@ if (f._modeEditionLigne === 'orienter-tangente-ghost') {
 			if (Math.abs(longueurCourante - distPremiereBande) <= seuilAimantEntree) {
 				longueurCourante = distPremiereBande;
 			} else if (longueurCourante > distPremiereBande) {
-				longueurCourante += 2; // Déclenche le rebond dès qu'on dépasse la bande
+				longueurCourante += 6; // Déclenche le rebond dès qu'on dépasse la bande
 			}
 		}
 
@@ -3906,9 +3907,10 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 }
 
 		if (afficherDeviation) {
-			const maxSegmentsTangente = (donneeFigee && donneeFigee.longueurTangenteManuelle)
-	? 6
+		const maxSegmentsTangente = (donneeFigee && donneeFigee.longueurTangenteManuelle)
+	? 15
 	: (forceEffetActif >= 8 ? 6 : (forceEffetActif >= 6 ? 4 : 3));
+
 
 			const margeTangente = 6;
 			const rayonCapturePoche = 26;
@@ -4198,7 +4200,8 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 			const rebondsIndices = [];
 			const margeBande = 6;
 			const rayonCapturePoche = 26;
-			const maxSteps = 6;
+			const maxSteps = (profondeur === 0 && donneeFigee && donneeFigee.longueurObjetManuelle) ? 15 : 6;
+
 			let derniereBilleToucheeId = (profondeur === 0) ? '0' : null;
 
 			for (let step = 0; step < maxSteps && distRestante > 4; step++) {
