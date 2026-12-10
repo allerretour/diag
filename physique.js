@@ -945,44 +945,73 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 
 			let tolerance = 25;
 			
-				if (dessin.estGhostBall) {
-				// 1. Détection prioritaire du point bleu de rebond sur la bande
-				if (dessin.pointRebond && estProchePoint(clicX, clicY, dessin.pointRebond.x, dessin.pointRebond.y, 22)) {
-					dessin._modeEditionLigne = 'move-rebond-ghost';
+	if (dessin.estGhostBall) {
+	// 1. PRIORITÉ ABSOLUE : Poignées de direction (Blanche & Bille Objet)
+	if (dessin._animData) {
+		// Poignées de la bille objet (Jaunes / Ambres) - Testées en premier !
+		const trajObj = dessin._animData.trajectoiresCascade?.[0]?.points;
+		if (trajObj && trajObj.length >= 2) {
+			const finO = trajObj[trajObj.length - 1];
+			if (estProchePoint(clicX, clicY, finO.x, finO.y, 28)) {
+				dessin._modeEditionLigne = 'orienter-objet-ghost';
+				dessin._indexSegmentEdition = trajObj.length - 2;
+				return dessin;
+			}
+			for (let k = trajObj.length - 2; k >= 1; k--) {
+				if (estProchePoint(clicX, clicY, trajObj[k].x, trajObj[k].y, 22)) {
+					dessin._modeEditionLigne = 'orienter-objet-ghost';
+					dessin._indexSegmentEdition = k - 1;
 					return dessin;
 				}
+			}
+		}
 
+		// Poignées de la bille blanche (Vertes)
+		const cheminB = dessin._animData.cheminBlanche;
+		const idxImp = dessin._animData.indexImpactBlanche;
+		const setRebondsB = new Set(dessin._animData.rebondsBlanche || []);
+		if (cheminB && cheminB.length > idxImp) {
+			const sommetsReels = [idxImp];
+			for (let i = idxImp + 1; i < cheminB.length - 1; i++) {
+				if (setRebondsB.has(i)) sommetsReels.push(i);
+			}
+			sommetsReels.push(cheminB.length - 1);
 
-				if (dessin._animData) {
-    const cheminB = dessin._animData.cheminBlanche;
-    if (cheminB && cheminB.length > dessin._animData.indexImpactBlanche) {
-        const finB = cheminB[cheminB.length - 1];
-        if (estProchePoint(clicX, clicY, finB.x, finB.y, 18)) {
-            dessin._modeEditionLigne = 'orienter-tangente-ghost';
-            return dessin;
-        }
-    }
-    const trajObj = dessin._animData.trajectoiresCascade?.[0]?.points;
-    if (trajObj && trajObj.length >= 2) {
-        const finO = trajObj[trajObj.length - 1];
-        if (estProchePoint(clicX, clicY, finO.x, finO.y, 18)) {
-            dessin._modeEditionLigne = 'orienter-objet-ghost';
-            return dessin;
-        }
-    }
+			const finB = cheminB[cheminB.length - 1];
+			if (estProchePoint(clicX, clicY, finB.x, finB.y, 28)) {
+				dessin._modeEditionLigne = 'orienter-tangente-ghost';
+				dessin._indexSegmentEdition = sommetsReels.length - 2;
+				return dessin;
+			}
+			for (let s = sommetsReels.length - 2; s >= 1; s--) {
+				const ptRebond = cheminB[sommetsReels[s]];
+				if (estProchePoint(clicX, clicY, ptRebond.x, ptRebond.y, 22)) {
+					dessin._modeEditionLigne = 'orienter-tangente-ghost';
+					dessin._indexSegmentEdition = s - 1;
+					return dessin;
+				}
+			}
+		}
+	}
+
+	// 2. Point bleu de rebond avant impact (mode 1 Bande)
+	if (dessin.pointRebond && estProchePoint(clicX, clicY, dessin.pointRebond.x, dessin.pointRebond.y, 22)) {
+		dessin._modeEditionLigne = 'move-rebond-ghost';
+		return dessin;
+	}
+
+	// 3. Corps du Ghost (rayon ajusté à 18px pour ne pas voler le clic des poignées proches)
+	const distAuCentre = Math.hypot(clicX - pt.x, clicY - pt.y);
+	if (distAuCentre <= 8) {
+		dessin._modeEditionLigne = 'rotate-ghost';
+		return dessin;
+	} else if (distAuCentre <= 18) {
+		dessin._modeEditionLigne = 'move-ghost';
+		return dessin;
+	}
+	continue;
 }
 
-
-				const distAuCentre = Math.hypot(clicX - pt.x, clicY - pt.y);
-				if (distAuCentre <= 8) {
-					dessin._modeEditionLigne = 'rotate-ghost';
-					return dessin;
-				} else if (distAuCentre <= 24) {
-					dessin._modeEditionLigne = 'move-ghost';
-					return dessin;
-				}
-				continue;
-			}
 
 
 if (dessin.estCible || dessin.estCarre) tolerance = 55;

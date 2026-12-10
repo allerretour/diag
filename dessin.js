@@ -2233,26 +2233,101 @@ if (f._modeEditionLigne === 'orienter-tangente-ghost') {
 	const origine = f.points[0];
 	const idxImpact = f._animData?.indexImpactBlanche ?? 1;
 	const cheminB = f._animData?.cheminBlanche || [];
-	const aRebondi = cheminB.length > idxImpact + 2;
+	const setRebondsB = new Set(f._animData?.rebondsBlanche || []);
 
-	if (aRebondi) {
-		// Calcule la distance déjà parcourue à travers tous les rebonds jusqu'au dernier coin touché
+	const sommetsReels = [idxImpact];
+	for (let i = idxImpact + 1; i < cheminB.length - 1; i++) {
+		if (setRebondsB.has(i)) sommetsReels.push(i);
+	}
+	if (cheminB.length - 1 > idxImpact) sommetsReels.push(cheminB.length - 1);
+
+	const nbSegments = Math.max(0, sommetsReels.length - 1);
+	const segIdx = f._indexSegmentEdition ?? (nbSegments - 1);
+	const estDernierSegment = (segIdx >= nbSegments - 1);
+
+	const minBX = 25, maxBX = 767, minBY = 24, maxBY = 376;
+	const seuilAimantEntree = 7;  // Très sensible pour franchir la bande facilement
+	const seuilAimantRetour = 10; // Aimantation douce au retour sur la bande
+
+	const calculerDistanceVersBande = (px, py, angle) => {
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
+		let d = Infinity;
+		if (cos > 0.0001) d = Math.min(d, (maxBX - px) / cos);
+		else if (cos < -0.0001) d = Math.min(d, (minBX - px) / cos);
+		if (sin > 0.0001) d = Math.min(d, (maxBY - py) / sin);
+		else if (sin < -0.0001) d = Math.min(d, (minBY - py) / sin);
+		return d;
+	};
+
+	if (!Array.isArray(f.anglesTangenteManuels)) f.anglesTangenteManuels = [];
+
+	// --- CAS A : Modification d'un point de rebond intermédiaire ---
+	if (!estDernierSegment && segIdx >= 0 && cheminB[sommetsReels[segIdx]]) {
+		const ptDepartSeg = cheminB[sommetsReels[segIdx]];
+		const nouvelAngle = Math.atan2(coords.y - ptDepartSeg.y, coords.x - ptDepartSeg.x);
+		if (segIdx === 0) {
+			f.angleTangenteManuel = nouvelAngle;
+		} else {
+			f.anglesTangenteManuels[segIdx] = nouvelAngle;
+		}
+		window.redessinerToutesLesLignes();
+		return;
+	}
+
+	// --- CAS B : Glissement de la poignée finale ---
+	if (nbSegments > 1) {
+		const idxDernierSeg = nbSegments - 1;
 		let distJusquAuDernierRebond = 0;
-		for (let i = idxImpact; i < cheminB.length - 2; i++) {
-			distJusquAuDernierRebond += Math.hypot(cheminB[i + 1].x - cheminB[i].x, cheminB[i + 1].y - cheminB[i].y);
+		for (let i = 0; i < idxDernierSeg; i++) {
+			const pA = cheminB[sommetsReels[i]];
+			const pB = cheminB[sommetsReels[i + 1]];
+			distJusquAuDernierRebond += Math.hypot(pB.x - pA.x, pB.y - pA.y);
 		}
-		const dernierRebond = cheminB[cheminB.length - 2];
-		const distApresRebond = Math.hypot(coords.x - dernierRebond.x, coords.y - dernierRebond.y);
+		const dernierRebond = cheminB[sommetsReels[idxDernierSeg]];
+		const finActuelle = cheminB[sommetsReels[idxDernierSeg + 1]];
+		const anglePrecedent = Math.atan2(finActuelle.y - dernierRebond.y, finActuelle.x - dernierRebond.x);
 
-		// Conserve l'angle de départ et étire uniquement la longueur totale
-		if (f.angleTangenteManuel === undefined || f.angleTangenteManuel === null) {
-			f.angleTangenteManuel = Math.atan2(cheminB[idxImpact + 1].y - origine.y, cheminB[idxImpact + 1].x - origine.x);
+		const dx = coords.x - dernierRebond.x;
+		const dy = coords.y - dernierRebond.y;
+		const distBrute = Math.hypot(dx, dy);
+		const projSignee = dx * Math.cos(anglePrecedent) + dy * Math.sin(anglePrecedent);
+
+		if (!e.shiftKey && Math.abs(projSignee) <= seuilAimantRetour) {
+			f.anglesTangenteManuels.length = idxDernierSeg;
+			f.longueurTangenteManuelle = Math.max(15, distJusquAuDernierRebond);
+		} else {
+			const nouvelAngle = Math.atan2(dy, dx);
+			let distSeg = distBrute;
+
+			if (!e.shiftKey) {
+				const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
+				if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
+					distSeg = distProchaineBande;
+				} else if (distSeg > distProchaineBande) {
+					distSeg += 2; // Déclenche le rebond suivant immédiatement
+				}
+			}
+
+			f.anglesTangenteManuels[idxDernierSeg] = nouvelAngle;
+			f.longueurTangenteManuelle = Math.max(15, distJusquAuDernierRebond + distSeg);
 		}
-		f.longueurTangenteManuelle = Math.max(15, distJusquAuDernierRebond + distApresRebond);
 	} else {
-		// Comportement direct : oriente librement l'angle et la longueur
-		f.angleTangenteManuel = Math.atan2(coords.y - origine.y, coords.x - origine.x);
-		f.longueurTangenteManuelle = Math.max(15, Math.hypot(coords.x - origine.x, coords.y - origine.y));
+		f.anglesTangenteManuels = [];
+		const angleCourant = Math.atan2(coords.y - origine.y, coords.x - origine.x);
+		let longueurCourante = Math.max(15, Math.hypot(coords.x - origine.x, coords.y - origine.y));
+
+		if (!e.shiftKey) {
+			const distPremiereBande = calculerDistanceVersBande(origine.x, origine.y, angleCourant);
+			if (Math.abs(longueurCourante - distPremiereBande) <= seuilAimantEntree) {
+				longueurCourante = distPremiereBande;
+			} else if (longueurCourante > distPremiereBande) {
+				longueurCourante += 2; // Déclenche le rebond dès qu'on dépasse la bande
+			}
+		}
+
+		f.angleTangenteManuel = angleCourant;
+		f.longueurTangenteManuelle = longueurCourante;
 	}
 
 	window.redessinerToutesLesLignes();
@@ -2262,32 +2337,101 @@ if (f._modeEditionLigne === 'orienter-tangente-ghost') {
 if (f._modeEditionLigne === 'orienter-objet-ghost') {
 	const origine = f.cibleCentre || f.points[0];
 	const ptsObj = f._animData?.trajectoiresCascade?.[0]?.points || [];
-	const aRebondi = ptsObj.length > 2;
+	const nbSegments = Math.max(0, ptsObj.length - 1);
+	const segIdx = f._indexSegmentEdition ?? (nbSegments - 1);
+	const estDernierSegment = (segIdx >= nbSegments - 1);
 
-	if (aRebondi) {
-		// Distance parcourue jusqu'au dernier rebond (en tenant compte de la perte de 25% sur bande)
+	const minBX = 25, maxBX = 767, minBY = 24, maxBY = 376;
+	const seuilAimantEntree = 6;  // Ultra-sensible pour franchir la bande immédiatement
+	const seuilAimantRetour = 10; // Aimantation douce au retour sur la bande
+
+	const calculerDistanceVersBande = (px, py, angle) => {
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
+		let d = Infinity;
+		if (cos > 0.0001) d = Math.min(d, (maxBX - px) / cos);
+		else if (cos < -0.0001) d = Math.min(d, (minBX - px) / cos);
+		if (sin > 0.0001) d = Math.min(d, (maxBY - py) / sin);
+		else if (sin < -0.0001) d = Math.min(d, (minBY - py) / sin);
+		return d;
+	};
+
+	if (!Array.isArray(f.anglesObjetManuels)) f.anglesObjetManuels = [];
+
+	// --- CAS A : Modification d'un point de rebond intermédiaire ---
+	if (!estDernierSegment && segIdx >= 0 && ptsObj[segIdx]) {
+		const ptDepartSeg = ptsObj[segIdx];
+		const nouvelAngle = Math.atan2(coords.y - ptDepartSeg.y, coords.x - ptDepartSeg.x);
+		if (segIdx === 0) {
+			f.angleObjetManuel = nouvelAngle;
+		} else {
+			f.anglesObjetManuels[segIdx] = nouvelAngle;
+		}
+		window.redessinerToutesLesLignes();
+		return;
+	}
+
+	// --- CAS B : Glissement de la poignée finale ---
+	if (nbSegments > 1) {
+		const idxDernierSeg = nbSegments - 1;
 		let energieJusquAuDernierRebond = 0;
 		let facteurAttenuation = 1;
 		for (let i = 0; i < ptsObj.length - 2; i++) {
 			const segDist = Math.hypot(ptsObj[i + 1].x - ptsObj[i].x, ptsObj[i + 1].y - ptsObj[i].y);
 			energieJusquAuDernierRebond += segDist / facteurAttenuation;
-			facteurAttenuation *= 0.75; // Correspond à distRestante *= 0.75 dans simulerCascadeBille
+			facteurAttenuation *= 0.75;
 		}
 		const dernierRebond = ptsObj[ptsObj.length - 2];
-		const distApresRebond = Math.hypot(coords.x - dernierRebond.x, coords.y - dernierRebond.y);
+		const finActuelle = ptsObj[ptsObj.length - 1];
+		const anglePrecedent = Math.atan2(finActuelle.y - dernierRebond.y, finActuelle.x - dernierRebond.x);
 
-		if (f.angleObjetManuel === undefined || f.angleObjetManuel === null) {
-			f.angleObjetManuel = Math.atan2(ptsObj[1].y - origine.y, ptsObj[1].x - origine.x);
+		const dx = coords.x - dernierRebond.x;
+		const dy = coords.y - dernierRebond.y;
+		const distBrute = Math.hypot(dx, dy);
+		const projSignee = dx * Math.cos(anglePrecedent) + dy * Math.sin(anglePrecedent);
+
+		if (!e.shiftKey && Math.abs(projSignee) <= seuilAimantRetour) {
+			f.anglesObjetManuels.length = idxDernierSeg;
+			f.longueurObjetManuelle = Math.max(15, energieJusquAuDernierRebond);
+		} else {
+			const nouvelAngle = Math.atan2(dy, dx);
+			let distSeg = distBrute;
+
+			if (!e.shiftKey) {
+				const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
+				if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
+					distSeg = distProchaineBande;
+				} else if (distSeg > distProchaineBande) {
+					distSeg += 8; // Compense la perte de 25% pour franchir le seuil (> 4px)
+				}
+			}
+
+			f.anglesObjetManuels[idxDernierSeg] = nouvelAngle;
+			f.longueurObjetManuelle = Math.max(15, energieJusquAuDernierRebond + (distSeg / facteurAttenuation));
 		}
-		f.longueurObjetManuelle = Math.max(15, energieJusquAuDernierRebond + (distApresRebond / facteurAttenuation));
 	} else {
-		f.angleObjetManuel = Math.atan2(coords.y - origine.y, coords.x - origine.x);
-		f.longueurObjetManuelle = Math.max(15, Math.hypot(coords.x - origine.x, coords.y - origine.y));
+		f.anglesObjetManuels = [];
+		const angleCourant = Math.atan2(coords.y - origine.y, coords.x - origine.x);
+		let longueurCourante = Math.max(15, Math.hypot(coords.x - origine.x, coords.y - origine.y));
+
+		if (!e.shiftKey) {
+			const distPremiereBande = calculerDistanceVersBande(origine.x, origine.y, angleCourant);
+			if (Math.abs(longueurCourante - distPremiereBande) <= seuilAimantEntree) {
+				longueurCourante = distPremiereBande;
+			} else if (longueurCourante > distPremiereBande) {
+				longueurCourante += 8; // Déclenche immédiatement le 1er rebond de la bille objet
+			}
+		}
+
+		f.angleObjetManuel = angleCourant;
+		f.longueurObjetManuelle = longueurCourante;
 	}
 
 	window.redessinerToutesLesLignes();
 	return;
 }
+
+
 
 
 
@@ -2335,8 +2479,11 @@ if (f._modeEditionLigne === 'orienter-objet-ghost') {
 
 f.angleTangenteManuel = null;
 f.longueurTangenteManuelle = null;
+f.anglesTangenteManuels = []; // <-- AJOUTER
 f.angleObjetManuel = null;
 f.longueurObjetManuelle = null;
+f.anglesObjetManuels = [];    // <-- AJOUTER
+
 
 
 			// CAS B : Déplacement ou rotation du Ghost lui-même
@@ -3898,13 +4045,16 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 					curY = nextY;
 					distRestante = Math.min(distRestante * 0.90 * (1 - ratioTransmisT), LONGUEUR_TANGENTE_BLANCHE);
 
-				} else if (typeEvenementT === 'bande') {
+								} else if (typeEvenementT === 'bande') {
 					const toucheGaucheOuDroite = (cos < 0 && nextX <= minX - margeTangente + 0.5) || (cos > 0 && nextX >= maxX + margeTangente - 0.5);
 					const toucheHorizontale = (sin < 0 && nextY <= minY - margeTangente + 0.5) || (sin > 0 && nextY >= maxY + margeTangente - 0.5);
 
 					const angleEffetBande = typeLateral * (forceEffetActif / 10) * 0.24;
 
-					if (toucheGaucheOuDroite) {
+					// NOUVEAU : Utilise l'angle manuel enregistré pour le segment (r + 1) s'il existe
+					if (donneeFigee && Array.isArray(donneeFigee.anglesTangenteManuels) && donneeFigee.anglesTangenteManuels[r + 1] !== undefined) {
+						curAngle = donneeFigee.anglesTangenteManuels[r + 1];
+					} else if (toucheGaucheOuDroite) {
 						curAngle = Math.PI - curAngle + angleEffetBande;
 					} else if (toucheHorizontale) {
 						curAngle = -curAngle + angleEffetBande;
@@ -3915,6 +4065,7 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 					curX = nextX;
 					curY = nextY;
 				}
+
 			}
 
 						if (segments.length > 0) {
@@ -4189,14 +4340,23 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 					const toucheVerticale = (cos < 0 && nextX <= minX - margeBande + 0.5) || (cos > 0 && nextX >= maxX + margeBande - 0.5);
 					const toucheHorizontale = (sin < 0 && nextY <= minY - margeBande + 0.5) || (sin > 0 && nextY >= maxY + margeBande - 0.5);
 
-					if (toucheVerticale) curAngle = Math.PI - curAngle;
-					else if (toucheHorizontale) curAngle = -curAngle;
-					else break;
+					// NOUVEAU : Utilise l'angle manuel enregistré pour ce segment de la 1ère bille objet
+					const segSuivantIdx = segments.length;
+					if (profondeur === 0 && donneeFigee && Array.isArray(donneeFigee.anglesObjetManuels) && donneeFigee.anglesObjetManuels[segSuivantIdx] !== undefined) {
+						curAngle = donneeFigee.anglesObjetManuels[segSuivantIdx];
+					} else if (toucheVerticale) {
+						curAngle = Math.PI - curAngle;
+					} else if (toucheHorizontale) {
+						curAngle = -curAngle;
+					} else {
+						break;
+					}
 
 					curX = nextX;
 					curY = nextY;
-					distRestante *= 0.75; // Perte réaliste d'énergie cinétique sur bande (~35%)
+					distRestante *= 0.75;
 				}
+
 			}
 
 			if (segments.length > 0) {
@@ -5672,36 +5832,51 @@ if (dessin.estPostIt) {
 				ctx.arc(pt.x, pt.y, 17, 0, 2 * Math.PI);
 				ctx.stroke();
 			}
-						else if (f.estGhostBall) {
+else if (f.estGhostBall) {
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, 16, 0, 2 * Math.PI);
     ctx.stroke();
 
-    // Poignées de réglage manuel des directions
     if (f._animData) {
         ctx.setLineDash([]);
-        // 1. Poignée de fin de tangente (Bille blanche)
+        // 1. Poignées de la tangente (Bille blanche) : vrais rebonds uniquement + fin
         const cheminB = f._animData.cheminBlanche;
-        if (cheminB && cheminB.length > f._animData.indexImpactBlanche) {
-            const finB = cheminB[cheminB.length - 1];
-            ctx.beginPath();
-            ctx.arc(finB.x, finB.y, 6, 0, 2 * Math.PI);
-            ctx.fillStyle = "#2ecc71";
-            ctx.fill();
-            ctx.stroke();
+        const idxImp = f._animData.indexImpactBlanche;
+        const setRebondsB = new Set(f._animData.rebondsBlanche || []);
+        if (cheminB && cheminB.length > idxImp) {
+            for (let i = idxImp + 1; i < cheminB.length; i++) {
+                const estFin = (i === cheminB.length - 1);
+                if (!estFin && !setRebondsB.has(i)) continue; // Ignore les points internes de la courbe !
+
+                const ptB = cheminB[i];
+                ctx.beginPath();
+                ctx.arc(ptB.x, ptB.y, estFin ? 6 : 4.5, 0, 2 * Math.PI);
+                ctx.fillStyle = estFin ? "#2ecc71" : "#ffffff";
+                ctx.fill();
+                ctx.lineWidth = 1.8;
+                ctx.strokeStyle = estFin ? "#ffffff" : "#2ecc71";
+                ctx.stroke();
+            }
         }
-        // 2. Poignée de fin de trajectoire (Bille objet)
+
+        // 2. Poignées de la bille objet : rebonds intermédiaires + fin
         const trajObj = f._animData.trajectoiresCascade?.[0]?.points;
         if (trajObj && trajObj.length >= 2) {
-            const finO = trajObj[trajObj.length - 1];
-            ctx.beginPath();
-            ctx.arc(finO.x, finO.y, 6, 0, 2 * Math.PI);
-            ctx.fillStyle = "#f59e0b";
-            ctx.fill();
-            ctx.stroke();
+            for (let i = 1; i < trajObj.length; i++) {
+                const ptO = trajObj[i];
+                const estFin = (i === trajObj.length - 1);
+                ctx.beginPath();
+                ctx.arc(ptO.x, ptO.y, estFin ? 6 : 4.5, 0, 2 * Math.PI);
+                ctx.fillStyle = estFin ? "#f59e0b" : "#ffffff";
+                ctx.fill();
+                ctx.lineWidth = 1.8;
+                ctx.strokeStyle = estFin ? "#ffffff" : "#f59e0b";
+                ctx.stroke();
+            }
         }
     }
 }
+
 
 						else if ((f.estDroite || f.avecFleche) && f.points.length >= 2) {
 				const p1 = f.points[0];
