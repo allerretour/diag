@@ -504,6 +504,7 @@ function lancerAnimationGhost() {
 	if (!animData || !animData.cheminBlanche || animData.cheminBlanche.length < 2) return;
 
 	window.animationGhostEnCours = true;
+	window.redessinerToutesLesLignes(); // <-- Efface immédiatement les lignes du Ghost
 
 	const posInitBlanche = {
 		left: cueBall.style.left,
@@ -5641,15 +5642,17 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 				return;
 			}
 			
-							if (dessin.estGhostBall) {
+	if (dessin.estGhostBall) {
+	// Masque le Ghost et ses lignes pendant l'animation ET pendant toute la capture vidéo
+	if (window.animationGhostEnCours || window.enregistrementVideoEnCours) return;
+
+	if (dessin.points && dessin.points.length > 0) {
+		dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
+	}
+	return;
+}
 
 
-
-				if (dessin.points && dessin.points.length > 0) {
-					dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
-				}
-				return;
-			}
 
 
 
@@ -5766,9 +5769,11 @@ if (dessin.estPostIt) {
 
 
 				// === SURBRILLANCE ADAPTATIVE SELON LA FORME TACTIQUE SÉLECTIONNÉE ===
-				if (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.points && window.formeTactiqueSelectionnee.points.length > 0) {
-			const f = window.formeTactiqueSelectionnee;
-			const pt = f.points[0];
+if (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.points && window.formeTactiqueSelectionnee.points.length > 0) {
+	const f = window.formeTactiqueSelectionnee;
+	if (f.estGhostBall && (window.animationGhostEnCours || window.enregistrementVideoEnCours)) return;
+
+	const pt = f.points[0];
 			
 			ctx.save();
 			ctx.strokeStyle = "#ffffff";
