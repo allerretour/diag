@@ -945,34 +945,32 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 
 			let tolerance = 25;
 			
-if (dessin.estGhostBall) {
-	// 1. Poignée bleue de rebond sur bande
-	if (dessin.pointRebond && estProchePoint(clicX, clicY, dessin.pointRebond.x, dessin.pointRebond.y, 22)) {
-		dessin._modeEditionLigne = 'move-rebond-ghost';
-		return dessin;
-	}
+				if (dessin.estGhostBall) {
+				// 1. Détection prioritaire du point bleu de rebond sur la bande
+				if (dessin.pointRebond && estProchePoint(clicX, clicY, dessin.pointRebond.x, dessin.pointRebond.y, 22)) {
+					dessin._modeEditionLigne = 'move-rebond-ghost';
+					return dessin;
+				}
 
-	// 2. Poignée verte (Tangente blanche) et orange (Bille objet)
-	if (dessin._animData) {
-		const cheminB = dessin._animData.cheminBlanche;
-		if (cheminB && cheminB.length > dessin._animData.indexImpactBlanche) {
-			const finB = cheminB[cheminB.length - 1];
-			if (estProchePoint(clicX, clicY, finB.x, finB.y, 22)) {
-				dessin._modeEditionLigne = 'orienter-tangente-ghost';
-				return dessin;
-			}
-		}
-		const trajObj = dessin._animData.trajectoiresCascade?.[0]?.points;
-		if (trajObj && trajObj.length >= 2) {
-			const finO = trajObj[trajObj.length - 1];
-			if (estProchePoint(clicX, clicY, finO.x, finO.y, 22)) {
-				dessin._modeEditionLigne = 'orienter-objet-ghost';
-				return dessin;
-			}
-		}
-	}
-    // ... suite du code (centre du ghost)
 
+				if (dessin._animData) {
+    const cheminB = dessin._animData.cheminBlanche;
+    if (cheminB && cheminB.length > dessin._animData.indexImpactBlanche) {
+        const finB = cheminB[cheminB.length - 1];
+        if (estProchePoint(clicX, clicY, finB.x, finB.y, 18)) {
+            dessin._modeEditionLigne = 'orienter-tangente-ghost';
+            return dessin;
+        }
+    }
+    const trajObj = dessin._animData.trajectoiresCascade?.[0]?.points;
+    if (trajObj && trajObj.length >= 2) {
+        const finO = trajObj[trajObj.length - 1];
+        if (estProchePoint(clicX, clicY, finO.x, finO.y, 18)) {
+            dessin._modeEditionLigne = 'orienter-objet-ghost';
+            return dessin;
+        }
+    }
+}
 
 
 				const distAuCentre = Math.hypot(clicX - pt.x, clicY - pt.y);
@@ -987,9 +985,33 @@ if (dessin.estGhostBall) {
 			}
 
 
-			if (dessin.estCible || dessin.estCarre) tolerance = 55;
-			if (dessin.estPointContact) tolerance = 60;
-			if (dessin.estEffetBlanche) tolerance = 85;
+if (dessin.estCible || dessin.estCarre) tolerance = 55;
+if (dessin.estPointContact) tolerance = 60;
+
+if (dessin.estEffetBlanche) {
+	const jaugeActive = (dessin.force || 0) > 0;
+	const demiLargeur = (jaugeActive ? 150 : 110) / 2;
+	const cadreX = pt.x - demiLargeur;
+	const billeX = jaugeActive ? (cadreX + 48) : pt.x;
+	const rayonBille = 36;
+
+	// 1. Zone élargie de la jauge à droite -> mode réglage de force
+	const debutZoneJaugeX = billeX + rayonBille + 4;
+	const finZoneJaugeX = pt.x + demiLargeur + 24;
+
+	if (clicX >= debutZoneJaugeX && clicX <= finZoneJaugeX && Math.abs(clicY - pt.y) <= rayonBille + 75) {
+		dessin._modeEditionLigne = 'scrub-force';
+		return dessin;
+	}
+
+	// 2. Reste du panneau -> mode déplacement normal
+	if (Math.abs(clicX - pt.x) <= demiLargeur + 8 && Math.abs(clicY - pt.y) <= 68) {
+		dessin._modeEditionLigne = null;
+		return dessin;
+	}
+	continue;
+}
+
 
 
 			if (estProchePoint(clicX, clicY, pt.x, pt.y, tolerance)) {
