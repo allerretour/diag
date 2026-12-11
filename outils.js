@@ -154,7 +154,10 @@ if (btnScreenshot) {
 				const exportCanvas = document.createElement('canvas');
 				exportCanvas.width = cropW;
 				exportCanvas.height = cropH;
-				exportCanvas.getContext('2d').drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+				const exportCtx = exportCanvas.getContext('2d', { alpha: false });
+				exportCtx.imageSmoothingEnabled = false; // Copie pixel-à-pixel 1:1 sans flou
+				exportCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+			
 
 				// 4. Téléchargement du fichier PNG
 				const titreBrut = (document.getElementById('input-title')?.value || "diagramme_billard")

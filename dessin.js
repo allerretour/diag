@@ -504,7 +504,11 @@ function lancerAnimationGhost() {
 	if (!animData || !animData.cheminBlanche || animData.cheminBlanche.length < 2) return;
 
 	window.animationGhostEnCours = true;
+	let resoudreFinAnim = null;
+	window._promesseFinAnimGhost = new Promise(resolve => { resoudreFinAnim = resolve; });
 	window.redessinerToutesLesLignes(); // <-- Efface immédiatement les lignes du Ghost
+
+
 
 	const posInitBlanche = {
 		left: cueBall.style.left,
@@ -959,6 +963,7 @@ function lancerAnimationGhost() {
 						window.formeTactiqueSelectionnee = null; // Désélectionne le Ghost (masque les points)
 						if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
 						window.redessinerToutesLesLignes();
+						if (resoudreFinAnim) resoudreFinAnim();
 					}, 180);
 				} else {
 					setTimeout(() => {
@@ -967,8 +972,11 @@ function lancerAnimationGhost() {
 						window.etatInitialBillesAvantAnim = null;
 						window.formeTactiqueSelectionnee = null; // Désélectionne le Ghost (masque les points)
 						window.redessinerToutesLesLignes();
+						if (resoudreFinAnim) resoudreFinAnim();
 					}, 500);
 				}
+
+
 
 			}
 		}
@@ -1381,31 +1389,35 @@ async function enregistrerAnimationGhostEnVideo() {
 		recCtx.imageSmoothingEnabled = false; // Copie pixel-à-pixel 1:1 sans flou de rééchantillonnage
 
 		// 4. Flux manuel pur (captureStream(0)) + haut débit 25 Mbps
-				const mimeType = [
-			'video/mp4;codecs=avc1.42E01E',
-			'video/mp4;codecs=avc1',
-			'video/mp4',
-			'video/webm;codecs=h264',
+			// 1. Privilégier WebM VP9/VP8 pour éviter le bug d'horodatage MP4 (26113:19) de Chrome
+		const mimeType = [
+			'video/webm;codecs=vp9',
 			'video/webm;codecs=vp8',
-			'video/webm'
+			'video/webm',
+			'video/mp4'
 		].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
 
-
-		const canvasStream = recCanvas.captureStream(0);
-		const trackVideo = canvasStream.getVideoTracks()[0];
-
+		const canvasStream = recCanvas.captureStream(30);
 		const recorder = new MediaRecorder(canvasStream, {
 			mimeType,
-			videoBitsPerSecond: 25000000 // 25 Mbps : qualité quasi sans perte (netteté texte et billes)
+			videoBitsPerSecond: 30000000
 		});
 
 		const chunks = [];
+		const debutEnregistrementMs = performance.now(); // Mesure la durée réelle
 		recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
 		const promesseFinVideo = new Promise(resolve => {
-			recorder.onstop = () => {
+			recorder.onstop = async () => {
+				const dureeReelleMs = performance.now() - debutEnregistrementMs;
 				const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-				const blob = new Blob(chunks, { type: mimeType });
+				let blob = new Blob(chunks, { type: mimeType });
+
+				// Correction propre de la durée dans l'en-tête WebM si la librairie est présente
+				if (ext === 'webm' && typeof ysFixWebmDuration === 'function') {
+					blob = await ysFixWebmDuration(blob, dureeReelleMs);
+				}
+
 				const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
 					.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
 
@@ -1421,13 +1433,12 @@ async function enregistrerAnimationGhostEnVideo() {
 			};
 		});
 
+
 		// Boucle cadencée exclusivement sur chaque image réelle du navigateur (zéro doublon)
 		const copierFrame = () => {
 			if (arretCapture) return;
 			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-			if (trackVideo && typeof trackVideo.requestFrame === 'function') {
-				trackVideo.requestFrame();
-			}
+			
 			if (typeof video.requestVideoFrameCallback === 'function') {
 				video.requestVideoFrameCallback(copierFrame);
 			} else {
@@ -1435,8 +1446,8 @@ async function enregistrerAnimationGhostEnVideo() {
 			}
 		};
 
-		// 5. Démarrage de l'enregistrement + lancement automatique du coup
-		recorder.start();
+				// 5. Démarrage de l'enregistrement avec découpage toutes les 100 ms (évite la perte de fin)
+		recorder.start(100);
 		copierFrame();
 		await new Promise(r => setTimeout(r, 250));
 
@@ -1451,21 +1462,30 @@ async function enregistrerAnimationGhostEnVideo() {
 
 		lancerAnimationGhost();
 
-		await new Promise(resolve => {
-			const verifierFin = setInterval(() => {
-				if (!window.animationGhostEnCours) {
-					clearInterval(verifierFin);
-					resolve();
-				}
-			}, 60);
-		});
+		// Attend la fin réelle de l'animation (baguette + toutes les billes)
+		if (window._promesseFinAnimGhost) {
+			await window._promesseFinAnimGhost;
+		}
 
-		await new Promise(r => setTimeout(r, 700));
+		// Continue de capturer les images fixes pendant 1,5 seconde après l'arrêt complet
+		await new Promise(r => setTimeout(r, 1500));
+
 		window.redessinerToutesLesLignes = origRedessiner;
 
-		arretCapture = true;
-		recorder.stop();
+		// Vide le dernier morceau de vidéo avant de couper la boucle de copie
+		if (recorder.state === 'recording') {
+			recorder.requestData();
+			await new Promise(r => setTimeout(r, 150));
+			arretCapture = true;
+			recorder.stop();
+		} else {
+			arretCapture = true;
+		}
 		await promesseFinVideo;
+
+
+
+
 
 	} catch (err) {
 		if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
