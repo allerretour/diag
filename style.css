@@ -60,21 +60,65 @@
 		}
 
 		
-		#table-frame {
-			position: relative;
-			width: 860px;
-			height: 460px;
-			/* Valeurs de secours par défaut sur le Chêne foncé (#52321a / #301d0f) */
-			background: linear-gradient(135deg, var(--bois-clair, #52321a), var(--bois-fonce, #301d0f));
-			border: 4px solid var(--bois-bordure, #1f120a);
-			border-radius: 18px;
-			box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7), inset 0 2px 5px rgba(255, 255, 255, 0.2);
-			padding: 30px;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			overflow: hidden;
-		}
+#table-frame {
+	position: relative;
+	width: 860px;
+	height: 460px;
+	background-color: var(--bois-fonce, #301d0f);
+	background-image:
+		/* 1. Éclairage verni uniforme et symétrique (sans diagonale asymétrique) */
+		linear-gradient(
+			to bottom,
+			rgba(255, 255, 255, 0.08) 0%,
+			rgba(255, 255, 255, 0.03) 50%,
+			rgba(0, 0, 0, 0.08) 100%
+		),
+		/* 2. Fibres fines du grain du bois (sens horizontal) */
+		repeating-linear-gradient(
+			0deg,
+			rgba(0, 0, 0, 0.09) 0px,
+			rgba(0, 0, 0, 0.09) 1px,
+			transparent 1px,
+			transparent 3px,
+			rgba(255, 255, 255, 0.03) 3px,
+			rgba(255, 255, 255, 0.03) 5px
+		),
+		/* 3. Veines et cernes de bois étirés */
+		repeating-radial-gradient(
+			ellipse 340px 26px at 28% 22%,
+			rgba(0, 0, 0, 0.14) 0px,
+			transparent 4px,
+			rgba(255, 255, 255, 0.04) 8px,
+			transparent 13px
+		),
+		repeating-radial-gradient(
+			ellipse 420px 32px at 74% 82%,
+			rgba(0, 0, 0, 0.13) 0px,
+			transparent 5px,
+			rgba(255, 255, 255, 0.035) 10px,
+			transparent 16px
+		),
+		/* 4. Teinte de base uniforme sur les 4 côtés */
+		linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--bois-clair, #52321a) 55%, var(--bois-fonce, #301d0f)),
+			color-mix(in srgb, var(--bois-clair, #52321a) 45%, var(--bois-fonce, #301d0f))
+		);
+	background-blend-mode: normal, multiply, overlay, overlay, normal;
+	border: 4px solid var(--bois-bordure, #1f120a);
+	border-radius: 18px;
+	box-shadow:
+		0 20px 40px rgba(0, 0, 0, 0.75),
+		inset 0 1px 2px rgba(255, 255, 255, 0.22),
+		inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+		inset 0 0 14px rgba(0, 0, 0, 0.35);
+	padding: 30px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+}
+
 
 		/* ====================================================================
    STRUCTURE ET INTEGRATION DES VARIABLES
