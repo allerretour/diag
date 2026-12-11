@@ -453,25 +453,35 @@ window.replacerBillesApresAnimation = function() {
 	if (!window.etatInitialBillesAvantAnim) return;
 
 	window.etatInitialBillesAvantAnim.forEach(({ el, etatInit }) => {
-		el.classList.remove('pocketing');
-		el.style.removeProperty('--drop-duration');
-		el.style.removeProperty('--num-x');
-		el.style.removeProperty('--num-y');
-		el.style.removeProperty('--num-rot');
-		el.style.removeProperty('--num-scale');
-		el.style.removeProperty('--num-opacity');
-		el.style.removeProperty('--stripe-dir');
-		el.style.removeProperty('--stripe-shift');
-		delete el.dataset.rollPrevX;
-		delete el.dataset.rollPrevY;
-		delete el.dataset.nx;
-		delete el.dataset.ny;
-		delete el.dataset.nz;
-		delete el.dataset.stripePhase;
-		el.style.left = etatInit.left;
-		el.style.top = etatInit.top;
-		el.style.display = etatInit.display;
-	});
+	el.classList.remove('pocketing');
+	el.style.removeProperty('--drop-duration');
+	el.style.removeProperty('--num-x');
+	el.style.removeProperty('--num-y');
+	el.style.removeProperty('--num-rot');
+	el.style.removeProperty('--num-scale');
+	el.style.removeProperty('--num-opacity');
+	el.style.removeProperty('--stripe-dir');
+	el.style.removeProperty('--stripe-shift');
+	for (let d = 1; d <= 6; d++) {
+		el.style.removeProperty(`--dot${d}-x`);
+		el.style.removeProperty(`--dot${d}-y`);
+		el.style.removeProperty(`--dot${d}-scale`);
+		el.style.removeProperty(`--dot${d}-opacity`);
+	}
+	delete el.dataset.rollPrevX;
+	delete el.dataset.rollPrevY;
+	delete el.dataset.nx;
+	delete el.dataset.ny;
+	delete el.dataset.nz;
+	delete el.dataset.sx;
+	delete el.dataset.sy;
+	delete el.dataset.sz;
+	delete el.dataset.stripePhase;
+	el.style.left = etatInit.left;
+	el.style.top = etatInit.top;
+	el.style.display = etatInit.display;
+});
+
 
 	window.etatInitialBillesAvantAnim = null;
 	if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
@@ -788,6 +798,9 @@ function lancerAnimationGhost() {
 		const panneauEffetAnim = window.dessinsSauvegardes.find(d => d.estEffetBlanche);
 		const ptEffetAnim = panneauEffetAnim ? (panneauEffetAnim.pointEffet || 0) : (window.indexPointEffetCourant || 0);
 		const effetRetroCoulé = [1, 5, 6].includes(ptEffetAnim) ? 1 : ([2, 7, 8].includes(ptEffetAnim) ? -1 : 0);
+		// Récupère l'effet latéral actif (1 = Gauche / sens anti-horaire, -1 = Droite / sens horaire, 0 = Neutre)
+		const effetLateralAnim = [3, 5, 7].includes(ptEffetAnim) ? 1 : ([4, 6, 8].includes(ptEffetAnim) ? -1 : 0);
+
 
 				// Calcule le roulement sphérique 3D réel dans l'axe de déplacement (dx, dy)
 		const appliquerRoulementBille = (billeEl, newX, newY, estBlancheAvantChoc = false) => {
@@ -817,44 +830,123 @@ function lancerAnimationGhost() {
 					let ny = parseFloat(billeEl.dataset.ny ?? '0');
 					let nz = parseFloat(billeEl.dataset.nz ?? '1');
 
-					// Formule de rotation de Rodrigues autour de l'axe perpendiculaire (-uy, ux, 0)
+								// Formule de rotation de Rodrigues autour de l'axe perpendiculaire (-uy, ux, 0)
 					const proj = nx * ux + ny * uy;
 					const cosT = Math.cos(dTheta);
 					const sinT = Math.sin(dTheta);
 
-					const nxNew = nx + (cosT - 1) * proj * ux + sinT * nz * ux;
-					const nyNew = ny + (cosT - 1) * proj * uy + sinT * nz * uy;
+					let nxNew = nx + (cosT - 1) * proj * ux + sinT * nz * ux; // <--- let au lieu de const
+					let nyNew = ny + (cosT - 1) * proj * uy + sinT * nz * uy; // <--- let au lieu de const
 					const nzNew = nz * cosT - proj * sinT;
 
 					billeEl.dataset.nx = nxNew.toFixed(4);
 					billeEl.dataset.ny = nyNew.toFixed(4);
 					billeEl.dataset.nz = nzNew.toFixed(4);
 
-					// Projection sur le disque 2D (rayon 11px pour rester dans le bord)
-					const moveAngleDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
-					const rayonProj = 11;
+											if (billeEl.getAttribute('data-id') === '0') {
+						// Vecteur secondaire orthogonal (Axe X initial : 1, 0, 0)
+						let sx = parseFloat(billeEl.dataset.sx ?? '1');
+						let sy = parseFloat(billeEl.dataset.sy ?? '0');
+						let sz = parseFloat(billeEl.dataset.sz ?? '0');
 
-					billeEl.style.setProperty('--num-x', `${(nxNew * rayonProj).toFixed(2)}px`);
-					billeEl.style.setProperty('--num-y', `${(nyNew * rayonProj).toFixed(2)}px`);
-					billeEl.style.setProperty('--num-rot', `${moveAngleDeg.toFixed(1)}deg`);
-					// Aplatissement en perspective quand le numéro approche du bord (nz -> 0)
-					billeEl.style.setProperty('--num-scale', `${Math.max(0.15, Math.abs(nzNew)).toFixed(2)}`);
-					// Masquage fluide quand le numéro passe sous la bille (nz < 0)
-					billeEl.style.setProperty('--num-opacity', nzNew >= -0.05 ? '1' : '0');
+						const projS = sx * ux + sy * uy;
+						let sxNew = sx + (cosT - 1) * projS * ux + sinT * sz * ux;
+						let syNew = sy + (cosT - 1) * projS * uy + sinT * sz * uy;
+						let szNew = sz * cosT - projS * sinT;
 
-					// Défilement 3D de la rayure dans le sens exact du roulement
-					const phaseRayure = (parseFloat(billeEl.dataset.stripePhase || '0') + dTheta) % (Math.PI * 2);
-					billeEl.dataset.stripePhase = phaseRayure.toFixed(4);
-					const decalagePct = Math.sin(phaseRayure) * 28;
+						// --- EFFET LATÉRAL (ROTATION TOUPIE AUTOUR DE L'AXE VERTICAL Z) ---
+						if (effetLateralAnim !== 0) {
+							const coeffSpinZ = [3, 4].includes(ptEffetAnim) ? 0.85 : 0.55;
+							const dSpinZ = -effetLateralAnim * (dist / 12) * coeffSpinZ;
+							const cosZ = Math.cos(dSpinZ);
+							const sinZ = Math.sin(dSpinZ);
 
-					billeEl.style.setProperty('--stripe-dir', `${(moveAngleDeg + 90).toFixed(1)}deg`);
-					billeEl.style.setProperty('--stripe-shift', `${decalagePct.toFixed(1)}%`);
+							const nxRot = nxNew * cosZ - nyNew * sinZ;
+							const nyRot = nxNew * sinZ + nyNew * cosZ;
+							nxNew = nxRot;
+							nyNew = nyRot;
+
+							const sxRot = sxNew * cosZ - syNew * sinZ;
+							const syRot = sxNew * sinZ + syNew * cosZ;
+							sxNew = sxRot;
+							syNew = syRot;
+
+							billeEl.dataset.nx = nxNew.toFixed(4);
+							billeEl.dataset.ny = nyNew.toFixed(4);
+						}
+
+						billeEl.dataset.sx = sxNew.toFixed(4);
+						billeEl.dataset.sy = syNew.toFixed(4);
+						billeEl.dataset.sz = szNew.toFixed(4);
+
+						// 3e vecteur orthogonal (Axe Y initial : 0, 1, 0) via produit vectoriel (N × S)
+						const txNew = nyNew * szNew - nzNew * syNew;
+						const tyNew = nzNew * sxNew - nxNew * szNew;
+						const tzNew = nxNew * syNew - nyNew * sxNew;
+
+						// Triangle équilatéral à 120° sur la sphère (norme = 1.0)
+						const rProj = 10.5;
+						const ecart = 0.60;
+						const haut = 0.80;
+						const c120 = -0.5;
+						const s120 = 0.8660254;
+
+						const ptsTriangle = [
+							{ // Sommet haut
+								px: haut * nxNew - ecart * txNew,
+								py: haut * nyNew - ecart * tyNew,
+								pz: haut * nzNew - ecart * tzNew
+							},
+							{ // Sommet bas-droit
+								px: haut * nxNew + ecart * (s120 * sxNew - c120 * txNew),
+								py: haut * nyNew + ecart * (s120 * syNew - c120 * tyNew),
+								pz: haut * nzNew + ecart * (s120 * szNew - c120 * tzNew)
+							},
+							{ // Sommet bas-gauche
+								px: haut * nxNew + ecart * (-s120 * sxNew - c120 * txNew),
+								py: haut * nyNew + ecart * (-s120 * syNew - c120 * tyNew),
+								pz: haut * nzNew + ecart * (-s120 * szNew - c120 * tzNew)
+							}
+						];
+
+						const majMarqueur = (idx, px, py, pz) => {
+							const scale = pz > 0 ? (0.65 + 0.35 * pz) : 0.65;
+							billeEl.style.setProperty(`--dot${idx}-x`, `${(px * rProj).toFixed(2)}px`);
+							billeEl.style.setProperty(`--dot${idx}-y`, `${(py * rProj).toFixed(2)}px`);
+							billeEl.style.setProperty(`--dot${idx}-scale`, scale.toFixed(2));
+							billeEl.style.setProperty(`--dot${idx}-opacity`, pz >= -0.02 ? '1' : '0');
+						};
+
+						ptsTriangle.forEach((pt, i) => {
+							majMarqueur(i + 1, pt.px, pt.py, pt.pz);
+							majMarqueur(i + 4, -pt.px, -pt.py, -pt.pz);
+						});
+					} else {
+						// Projection classique pour les billes numérotées
+						const moveAngleDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
+						const rayonProj = 11;
+
+						billeEl.style.setProperty('--num-x', `${(nxNew * rayonProj).toFixed(2)}px`);
+						billeEl.style.setProperty('--num-y', `${(nyNew * rayonProj).toFixed(2)}px`);
+						billeEl.style.setProperty('--num-rot', `${moveAngleDeg.toFixed(1)}deg`);
+						billeEl.style.setProperty('--num-scale', `${Math.max(0.15, Math.abs(nzNew)).toFixed(2)}`);
+						billeEl.style.setProperty('--num-opacity', nzNew >= -0.05 ? '1' : '0');
+
+						// Défilement 3D de la rayure dans le sens exact du roulement
+						const phaseRayure = (parseFloat(billeEl.dataset.stripePhase || '0') + dTheta) % (Math.PI * 2);
+						billeEl.dataset.stripePhase = phaseRayure.toFixed(4);
+						const decalagePct = Math.sin(phaseRayure) * 28;
+
+						billeEl.style.setProperty('--stripe-dir', `${(moveAngleDeg + 90).toFixed(1)}deg`);
+						billeEl.style.setProperty('--stripe-shift', `${decalagePct.toFixed(1)}%`);
+					}
 				}
 			}
 
 			billeEl.dataset.rollPrevX = newX;
 			billeEl.dataset.rollPrevY = newY;
 		};
+
 
 
 		// Calcule la durée de chute en fonction de la vitesse d'arrivée à la poche
@@ -933,26 +1025,37 @@ function lancerAnimationGhost() {
 						if (ecoule < dureeTotaleMs) {
 				requestAnimationFrame(animerFrame);
 			} else {
-				const nettoyerBille = (el, etatInit) => {
-					el.classList.remove('pocketing');
-					el.style.removeProperty('--drop-duration');
-					el.style.removeProperty('--num-x');
-					el.style.removeProperty('--num-y');
-					el.style.removeProperty('--num-rot');
-					el.style.removeProperty('--num-scale');
-					el.style.removeProperty('--num-opacity');
-					el.style.removeProperty('--stripe-dir');
-					el.style.removeProperty('--stripe-shift');
-					delete el.dataset.rollPrevX;
-					delete el.dataset.rollPrevY;
-					delete el.dataset.nx;
-					delete el.dataset.ny;
-					delete el.dataset.nz;
-					delete el.dataset.stripePhase;
-					el.style.left = etatInit.left;
-					el.style.top = etatInit.top;
-					el.style.display = etatInit.display;
-				};
+const nettoyerBille = (el, etatInit) => {
+	el.classList.remove('pocketing');
+	el.style.removeProperty('--drop-duration');
+	el.style.removeProperty('--num-x');
+	el.style.removeProperty('--num-y');
+	el.style.removeProperty('--num-rot');
+	el.style.removeProperty('--num-scale');
+	el.style.removeProperty('--num-opacity');
+	el.style.removeProperty('--stripe-dir');
+	el.style.removeProperty('--stripe-shift');
+	for (let d = 1; d <= 6; d++) {
+		el.style.removeProperty(`--dot${d}-x`);
+		el.style.removeProperty(`--dot${d}-y`);
+		el.style.removeProperty(`--dot${d}-scale`);
+		el.style.removeProperty(`--dot${d}-opacity`);
+	}
+	delete el.dataset.rollPrevX;
+	delete el.dataset.rollPrevY;
+	delete el.dataset.nx;
+	delete el.dataset.ny;
+	delete el.dataset.nz;
+	delete el.dataset.sx;
+	delete el.dataset.sy;
+	delete el.dataset.sz;
+	delete el.dataset.stripePhase;
+	el.style.left = etatInit.left;
+	el.style.top = etatInit.top;
+	el.style.display = etatInit.display;
+};
+
+
 
 				// Mémorisation de l'état initial pour le bouton "Replacer"
 				const listeSauvegarde = [{ el: cueBall, etatInit: posInitBlanche }];

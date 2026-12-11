@@ -98,7 +98,16 @@ function initialiserBilles() {
 			numEl.classList.add('ball-num');
 			numEl.innerText = b.num;
 			ballEl.appendChild(numEl);
+		} else if (b.id === 0) {
+			// Ajoute les 6 points rouges sur la bille blanche (3 visibles + 3 opposés)
+			for (let d = 1; d <= 6; d++) {
+				const dotEl = document.createElement('div');
+				dotEl.classList.add('cue-dot', `cue-dot-${d}`);
+				ballEl.appendChild(dotEl);
+			}
 		}
+
+
 
 		table.appendChild(ballEl);
 		activeBalls.push(ballEl);

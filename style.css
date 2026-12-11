@@ -1325,4 +1325,39 @@ body[data-active-tool="paintPocket"] .pocket:hover {
 }
 
 
-		
+/* Marqueurs rouges 3D sur la bille blanche (type Pro-Cup) */
+.cue-dot {
+	position: absolute;
+	width: 4px;
+	height: 4px;
+	background: radial-gradient(circle at 35% 35%, #38bdf8, #0284c7);
+	border-radius: 9999px;
+	clip-path: circle(50% at 50% 50%);
+	z-index: 2;
+	pointer-events: none;
+	will-change: transform, opacity;
+}
+.cue-dot-1 {
+	transform: translate(var(--dot1-x, 0px), var(--dot1-y, -6.3px)) scale(var(--dot1-scale, 0.93));
+	opacity: var(--dot1-opacity, 1);
+}
+.cue-dot-2 {
+	transform: translate(var(--dot2-x, 5.46px), var(--dot2-y, 3.15px)) scale(var(--dot2-scale, 0.93));
+	opacity: var(--dot2-opacity, 1);
+}
+.cue-dot-3 {
+	transform: translate(var(--dot3-x, -5.46px), var(--dot3-y, 3.15px)) scale(var(--dot3-scale, 0.93));
+	opacity: var(--dot3-opacity, 1);
+}
+.cue-dot-4 {
+	transform: translate(var(--dot4-x, 0px), var(--dot4-y, 6.3px)) scale(var(--dot4-scale, 0.65));
+	opacity: var(--dot4-opacity, 0);
+}
+.cue-dot-5 {
+	transform: translate(var(--dot5-x, -5.46px), var(--dot5-y, -3.15px)) scale(var(--dot5-scale, 0.65));
+	opacity: var(--dot5-opacity, 0);
+}
+.cue-dot-6 {
+	transform: translate(var(--dot6-x, 5.46px), var(--dot6-y, -3.15px)) scale(var(--dot6-scale, 0.65));
+	opacity: var(--dot6-opacity, 0);
+}
