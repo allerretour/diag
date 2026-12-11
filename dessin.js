@@ -1675,6 +1675,7 @@ function majBoutonFlottantJouerGhost() {
 
 	const btnMaintenirEl = document.getElementById('floating-btn-maintenir');
 	if (btnMaintenirEl) {
+		btnMaintenirEl.style.display = window.isViewMode ? 'none' : 'inline-block';
 		btnMaintenirEl.innerText = window.maintenirPositionFinaleGhost
 			? (T.ghostFinCourt || '📌 Fin')
 			: (T.ghostAutoCourt || '🔄 Auto');
@@ -1682,6 +1683,7 @@ function majBoutonFlottantJouerGhost() {
 		btnMaintenirEl.style.background = window.maintenirPositionFinaleGhost ? 'rgba(56, 189, 248, 0.32)' : 'rgba(255, 255, 255, 0.12)';
 		btnMaintenirEl.style.borderColor = window.maintenirPositionFinaleGhost ? '#38bdf8' : 'rgba(255, 255, 255, 0.2)';
 	}
+
 
 	const btnJouerEl = document.getElementById('floating-btn-jouer');
 	if (btnJouerEl) {
