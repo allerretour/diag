@@ -1559,6 +1559,102 @@ function dupliquerDiagrammePlaylistCourant() {
 
 
 
+// Créer un nouveau diagramme dans la série à partir de la position finale des billes
+// (Conserve les dessins, annotations, Post-its et notes, mais efface le Ghost)
+window.creerDiagrammeDepuisPositionFinale = function() {
+	// 1. On sauvegarde le diagramme de départ AVANT de modifier sa position
+	if (window.playlistDiag.length > 0) {
+		sauvegarderEtatPlaylistCourant();
+	} else {
+		const titrePremier = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : "Diagramme 1";
+		window.playlistDiag.push({ nomFichier: `${titrePremier}.diag`, donnees: {} });
+		window.indexPlaylistCourant = 0;
+		sauvegarderEtatPlaylistCourant();
+	}
+
+	// 2. Lecture des coordonnées réelles des billes actuellement figées sur le tapis
+	const billesCapturees = activeBalls.map(ball => {
+		const ballId = ball.getAttribute('data-id');
+		return {
+			id: ballId,
+			x: ball.style.left,
+			y: ball.style.top,
+			visible: ball.style.display !== 'none',
+			verrouillee: window.billesVerrouillees ? window.billesVerrouillees.has(ballId) : false
+		};
+	});
+
+	// 3. On replace discrètement les billes du diagramme d'origine dans la sauvegarde
+	if (window.etatInitialBillesAvantAnim) {
+		const mapInit = new Map(window.etatInitialBillesAvantAnim.map(item => [item.el.getAttribute('data-id'), item.etatInit]));
+		window.playlistDiag[window.indexPlaylistCourant].donnees.billes.forEach(b => {
+			const init = mapInit.get(b.id);
+			if (init) {
+				b.x = init.left;
+				b.y = init.top;
+				b.visible = init.display !== 'none';
+			}
+		});
+	}
+
+	// 4. Nettoyage de l'état d'animation et des styles de chute
+	window.etatInitialBillesAvantAnim = null;
+	activeBalls.forEach(el => el.classList.remove('pocketing'));
+
+	const nouvelIndex = window.indexPlaylistCourant + 1;
+	const titreBase = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : "Diagramme";
+	const nouveauTitre = `${titreBase} (suite)`;
+
+	// Conserve la description textuelle actuelle
+	const descriptionActuelle = descInput ? descInput.value : "";
+
+	// Copie profonde des tracés en supprimant UNIQUEMENT le Ghost et ses panneaux liés
+	const dessinsConserves = JSON.parse(JSON.stringify(window.dessinsSauvegardes || []))
+		.filter(d => !d.estGhostBall && !d.lieAGhostId);
+
+	// Conserve les poches colorées manuellement (ignore celles allumées temporairement par le Ghost)
+	const pochesConservees = Array.from(document.querySelectorAll('.pocket')).map(p => ({
+		id: p.getAttribute('data-pocket-id') || p.className.split(' ')[1],
+		color: p.dataset.ghostAutoPocket === "true"
+			? "#000000"
+			: (p.style.getPropertyValue('--pocket-color').trim() || "#000000")
+	}));
+
+	// 5. Création du nouveau diagramme avec les nouvelles positions et les annotations conservées
+	const nouveauDiagramme = {
+		nomFichier: `${nouveauTitre}.diag`,
+		donnees: {
+			titre: nouveauTitre,
+			description: descriptionActuelle,
+			nombreBillesVisibles: ballsCountSelect ? ballsCountSelect.value : "15",
+			logoImageRaw: window.logoBase64Courant,
+			billes: billesCapturees,
+			lignesDessinees: dessinsConserves,
+			pochesColoriees: pochesConservees,
+			optionsVisuelles: {
+				grille: document.getElementById('chk-toggle-grid')?.checked ?? false,
+				hd: document.getElementById('chk-high-density-grid')?.checked ?? false,
+				magnetisme: document.getElementById('chk-magnetism')?.checked ?? true,
+				logo: document.getElementById('chk-show-logo')?.checked ?? false,
+				titreVisible: document.getElementById('chk-show-title')?.checked ?? false,
+				couleurTapis: document.querySelector('input[name="felt-color"]:checked')?.value || "vert",
+				listeBillesVisible: document.getElementById('chk-toggle-balls-list')?.checked ?? true
+			}
+		}
+	};
+
+	// 6. Insertion juste après et bascule immédiate sur ce nouveau diagramme
+	window.playlistDiag.splice(nouvelIndex, 0, nouveauDiagramme);
+	window.indexPlaylistCourant = nouvelIndex;
+
+	appliquerDonneesConfiguration(nouveauDiagramme.donnees);
+	majBarreNavigationPlaylist();
+};
+
+
+
+
+
 
 // 5. Changement de diagramme dans la série
 function chargerDiagrammePlaylist(index) {

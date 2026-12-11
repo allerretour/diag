@@ -1630,6 +1630,28 @@ function majBoutonFlottantJouerGhost() {
 		}
 
 
+		// 5. Bouton Capturer la position finale vers un nouveau diagramme
+		const btnCapturerFin = document.createElement('button');
+		btnCapturerFin.type = 'button';
+		btnCapturerFin.id = 'floating-btn-capturer-fin';
+		btnCapturerFin.innerText = '📸 +Diag';
+		btnCapturerFin.title = "Créer un nouveau diagramme avec la position finale des billes";
+		btnCapturerFin.style.cssText = `${styleMiniBtn} background: rgba(56, 189, 248, 0.25); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.65); display: none;`;
+
+		const declencherCaptureFin = (e) => {
+			if (e.cancelable) e.preventDefault();
+			e.stopPropagation();
+			if (typeof window.creerDiagrammeDepuisPositionFinale === "function") {
+				window.creerDiagrammeDepuisPositionFinale();
+			}
+		};
+		btnCapturerFin.addEventListener('touchstart', declencherCaptureFin, { passive: false });
+		btnCapturerFin.addEventListener('mousedown', (e) => { if (e.button === 0) declencherCaptureFin(e); });
+		conteneurFlottant.appendChild(btnCapturerFin);
+
+
+
+
 		btnJouer.addEventListener('touchstart', declencherAnimOuReplacer, { passive: false });
 		btnJouer.addEventListener('mousedown', (e) => { if (e.button === 0) declencherAnimOuReplacer(e); });
 
@@ -1674,6 +1696,13 @@ function majBoutonFlottantJouerGhost() {
 		btnJouerEl.style.color = estFige ? '#f39c12' : '#2ecc71';
 		btnJouerEl.style.borderColor = estFige ? 'rgba(230, 126, 34, 0.7)' : 'rgba(46, 204, 113, 0.65)';
 	}
+
+	const btnCapturerEl = document.getElementById('floating-btn-capturer-fin');
+	if (btnCapturerEl) {
+		const estFige = Boolean(window.etatInitialBillesAvantAnim);
+		btnCapturerEl.style.display = (estFige && !window.isViewMode) ? 'inline-block' : 'none';
+	}
+
 
 	conteneurFlottant.style.display = 'flex';
 }
@@ -4088,9 +4117,10 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 
 			}
 
-						if (segments.length > 0) {
-				const couleurBase = typeVertical === 1 ? "#2ecc71" : (typeVertical === -1 ? "#e74c3c" : "#ffffff");
+				if (segments.length > 0) {
+				const couleurBase = "#ffffff";
 				const estPleinCourbe = (pctCalcule !== null && pctCalcule >= 99);
+
 				const appliquerCourbe = (!estPleinCourbe && estTrajectoireCourbe && segments[0].longueur > 20);
 
 				// 1. Géométrie unique partagée entre le dessin et l'animation
