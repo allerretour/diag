@@ -1434,13 +1434,19 @@ async function enregistrerAnimationGhostEnVideo() {
 
 	window.enregistrementVideoEnCours = true;
 
+	// Masquer le curseur CSS sur toute la page pendant l'enregistrement
+	const styleCurseur = document.createElement('style');
+	styleCurseur.id = 'hide-cursor-during-recording';
+	styleCurseur.textContent = '* { cursor: none !important; }';
+	document.head.appendChild(styleCurseur);
+
 	// 1. Masquer les barres d'interface pendant la vidéo
 	const elementsAMasquer = [
-	document.getElementById('ghost-angle-tuner'),
-	document.getElementById('floating-play-ghost-btn'),
-	document.getElementById('ball-drag-live-badge'),
-	document.getElementById('playlist-nav-bar'),
-	document.getElementById('btn-toggle-notes')
+		document.getElementById('ghost-angle-tuner'),
+		document.getElementById('floating-play-ghost-btn'),
+		document.getElementById('ball-drag-live-badge'),
+		document.getElementById('playlist-nav-bar'),
+		document.getElementById('btn-toggle-notes')
 	];
 	const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
 	elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
@@ -1470,6 +1476,16 @@ async function enregistrerAnimationGhostEnVideo() {
 			audio: false,
 			preferCurrentTab: true
 		});
+
+		// Forcer la contrainte cursor: "never" directement sur la piste vidéo
+		const videoTrack = stream.getVideoTracks()[0];
+		if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
+			try {
+				await videoTrack.applyConstraints({ cursor: "never" });
+			} catch (e) {
+				// Ignoré si le navigateur verrouille la contrainte après démarrage
+			}
+		}
 
 		const video = document.createElement('video');
 		video.srcObject = stream;
@@ -1501,61 +1517,57 @@ async function enregistrerAnimationGhostEnVideo() {
 		const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true });
 		recCtx.imageSmoothingEnabled = false; // Copie pixel-à-pixel 1:1 sans flou de rééchantillonnage
 
-		// 4. Flux manuel pur (captureStream(0)) + haut débit 25 Mbps
-			
-	// 1. Privilégier le MP4 H.264 (universel sur Facebook, Instagram, TikTok, X, WhatsApp)
-const mimeType = [
-	'video/mp4;codecs=avc1.42E01E',
-	'video/mp4;codecs=avc1',
-	'video/mp4',
-	'video/webm;codecs=vp9',
-	'video/webm'
-].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
+		// 4. Privilégier le MP4 H.264 (universel sur Facebook, Instagram, TikTok, X, WhatsApp)
+		const mimeType = [
+			'video/mp4;codecs=avc1.42E01E',
+			'video/mp4;codecs=avc1',
+			'video/mp4',
+			'video/webm;codecs=vp9',
+			'video/webm'
+		].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
 
-const canvasStream = recCanvas.captureStream(30);
-const recorder = new MediaRecorder(canvasStream, {
-	mimeType,
-	videoBitsPerSecond: 12000000 // 12 Mbps : netteté maximale sans recompression agressive par Facebook
-});
+		const canvasStream = recCanvas.captureStream(30);
+		const recorder = new MediaRecorder(canvasStream, {
+			mimeType,
+			videoBitsPerSecond: 12000000 // 12 Mbps : netteté maximale sans recompression agressive par Facebook
+		});
 
-const chunks = [];
-const debutEnregistrementMs = performance.now();
-recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+		const chunks = [];
+		const debutEnregistrementMs = performance.now();
+		recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
-const promesseFinVideo = new Promise(resolve => {
-	recorder.onstop = async () => {
-		const dureeReelleMs = performance.now() - debutEnregistrementMs;
-		const estMp4 = mimeType.includes('mp4');
-		const ext = estMp4 ? 'mp4' : 'webm';
-		let blob = new Blob(chunks, { type: mimeType });
+		const promesseFinVideo = new Promise(resolve => {
+			recorder.onstop = async () => {
+				const dureeReelleMs = performance.now() - debutEnregistrementMs;
+				const estMp4 = mimeType.includes('mp4');
+				const ext = estMp4 ? 'mp4' : 'webm';
+				let blob = new Blob(chunks, { type: mimeType });
 
-		// Correction de durée uniquement pour le format de secours WebM
-		if (!estMp4 && typeof ysFixWebmDuration === 'function') {
-			blob = await ysFixWebmDuration(blob, dureeReelleMs);
-		}
+				// Correction de durée uniquement pour le format de secours WebM
+				if (!estMp4 && typeof ysFixWebmDuration === 'function') {
+					blob = await ysFixWebmDuration(blob, dureeReelleMs);
+				}
 
-		const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
-			.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
+				const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
+					.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
 
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `${titreBrut}.${ext}`;
-		document.body.appendChild(a);
-		a.click();
-		document.body.removeChild(a);
-		URL.revokeObjectURL(url);
-		resolve();
-	};
-});
-
-
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `${titreBrut}.${ext}`;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+				resolve();
+			};
+		});
 
 		// Boucle cadencée exclusivement sur chaque image réelle du navigateur (zéro doublon)
 		const copierFrame = () => {
 			if (arretCapture) return;
 			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-			
+
 			if (typeof video.requestVideoFrameCallback === 'function') {
 				video.requestVideoFrameCallback(copierFrame);
 			} else {
@@ -1563,7 +1575,7 @@ const promesseFinVideo = new Promise(resolve => {
 			}
 		};
 
-				// 5. Démarrage de l'enregistrement avec découpage toutes les 100 ms (évite la perte de fin)
+		// 5. Démarrage de l'enregistrement avec découpage toutes les 100 ms (évite la perte de fin)
 		recorder.start(100);
 		copierFrame();
 		await new Promise(r => setTimeout(r, 250));
@@ -1600,10 +1612,6 @@ const promesseFinVideo = new Promise(resolve => {
 		}
 		await promesseFinVideo;
 
-
-
-
-
 	} catch (err) {
 		if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
 			console.error("Erreur lors de l'enregistrement vidéo :", err);
@@ -1611,6 +1619,11 @@ const promesseFinVideo = new Promise(resolve => {
 	} finally {
 		arretCapture = true;
 		window.enregistrementVideoEnCours = false;
+
+		// Réafficher le curseur de la souris
+		const styleCurseurEl = document.getElementById('hide-cursor-during-recording');
+		if (styleCurseurEl) styleCurseurEl.remove();
+
 		if (animBoucleId) cancelAnimationFrame(animBoucleId);
 		if (stream) stream.getTracks().forEach(t => t.stop());
 
@@ -1625,7 +1638,6 @@ const promesseFinVideo = new Promise(resolve => {
 		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
 	}
 }
-
 
 
 
