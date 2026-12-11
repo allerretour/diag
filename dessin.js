@@ -1389,49 +1389,53 @@ async function enregistrerAnimationGhostEnVideo() {
 		recCtx.imageSmoothingEnabled = false; // Copie pixel-à-pixel 1:1 sans flou de rééchantillonnage
 
 		// 4. Flux manuel pur (captureStream(0)) + haut débit 25 Mbps
-			// 1. Privilégier WebM VP9/VP8 pour éviter le bug d'horodatage MP4 (26113:19) de Chrome
-		const mimeType = [
-			'video/webm;codecs=vp9',
-			'video/webm;codecs=vp8',
-			'video/webm',
-			'video/mp4'
-		].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
+			
+	// 1. Privilégier le MP4 H.264 (universel sur Facebook, Instagram, TikTok, X, WhatsApp)
+const mimeType = [
+	'video/mp4;codecs=avc1.42E01E',
+	'video/mp4;codecs=avc1',
+	'video/mp4',
+	'video/webm;codecs=vp9',
+	'video/webm'
+].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
 
-		const canvasStream = recCanvas.captureStream(30);
-		const recorder = new MediaRecorder(canvasStream, {
-			mimeType,
-			videoBitsPerSecond: 30000000
-		});
+const canvasStream = recCanvas.captureStream(30);
+const recorder = new MediaRecorder(canvasStream, {
+	mimeType,
+	videoBitsPerSecond: 12000000 // 12 Mbps : netteté maximale sans recompression agressive par Facebook
+});
 
-		const chunks = [];
-		const debutEnregistrementMs = performance.now(); // Mesure la durée réelle
-		recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+const chunks = [];
+const debutEnregistrementMs = performance.now();
+recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
-		const promesseFinVideo = new Promise(resolve => {
-			recorder.onstop = async () => {
-				const dureeReelleMs = performance.now() - debutEnregistrementMs;
-				const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-				let blob = new Blob(chunks, { type: mimeType });
+const promesseFinVideo = new Promise(resolve => {
+	recorder.onstop = async () => {
+		const dureeReelleMs = performance.now() - debutEnregistrementMs;
+		const estMp4 = mimeType.includes('mp4');
+		const ext = estMp4 ? 'mp4' : 'webm';
+		let blob = new Blob(chunks, { type: mimeType });
 
-				// Correction propre de la durée dans l'en-tête WebM si la librairie est présente
-				if (ext === 'webm' && typeof ysFixWebmDuration === 'function') {
-					blob = await ysFixWebmDuration(blob, dureeReelleMs);
-				}
+		// Correction de durée uniquement pour le format de secours WebM
+		if (!estMp4 && typeof ysFixWebmDuration === 'function') {
+			blob = await ysFixWebmDuration(blob, dureeReelleMs);
+		}
 
-				const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
-					.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
+		const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
+			.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
 
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = `${titreBrut}.${ext}`;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
-				resolve();
-			};
-		});
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `${titreBrut}.${ext}`;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
+		resolve();
+	};
+});
+
 
 
 		// Boucle cadencée exclusivement sur chaque image réelle du navigateur (zéro doublon)
@@ -1637,7 +1641,7 @@ function majBoutonFlottantJouerGhost() {
 			btnVideo.type = 'button';
 			btnVideo.id = 'floating-btn-video';
 			btnVideo.innerText = T.ghostVideo || '🎬 Vidéo';
-			btnVideo.title = TT.ghostVideo || "Enregistrer l'animation du coup en vidéo (.webm)";
+			ghostVideo: "Enregistrer l'animation du coup en vidéo (.mp4)",
 			btnVideo.style.cssText = `${styleMiniBtn} background: rgba(231, 76, 60, 0.22); color: #ff7675; border: 1px solid rgba(231, 76, 60, 0.65);`;
 
 			const declencherVideo = (e) => {
