@@ -1517,7 +1517,7 @@ function majBoutonFlottantJouerGhost() {
 		conteneurFlottant.style.cssText = `
 			position: absolute;
 			top: 5px;
-			right: 18px;
+			right: 65px;
 			background: rgba(11, 15, 23, 0.92);
 			border: 1px solid rgba(255, 255, 255, 0.22);
 			border-radius: 18px;
