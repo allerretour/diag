@@ -1462,29 +1462,23 @@ async function enregistrerAnimationGhostEnVideo() {
 	let arretCapture = false;
 
 	try {
-		const dpr = window.devicePixelRatio || 1;
-
-		// 2. Capture native pleine résolution (sans compression préalable de l'onglet)
+				
+				// 2. Capture native à 30 FPS constants (fluidité maximale sans saturation CPU/GPU)
 		stream = await navigator.mediaDevices.getDisplayMedia({
 			video: {
 				displaySurface: "browser",
 				cursor: "never",
-				frameRate: { ideal: 60, max: 60 },
-				width: { ideal: Math.round(window.innerWidth * dpr) },
-				height: { ideal: Math.round(window.innerHeight * dpr) }
+				frameRate: { ideal: 30, max: 30 }
 			},
 			audio: false,
 			preferCurrentTab: true
 		});
 
-		// Forcer la contrainte cursor: "never" directement sur la piste vidéo
 		const videoTrack = stream.getVideoTracks()[0];
 		if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
 			try {
 				await videoTrack.applyConstraints({ cursor: "never" });
-			} catch (e) {
-				// Ignoré si le navigateur verrouille la contrainte après démarrage
-			}
+			} catch (e) {}
 		}
 
 		const video = document.createElement('video');
@@ -1493,10 +1487,10 @@ async function enregistrerAnimationGhostEnVideo() {
 		await video.play();
 
 		// 3. Stabilisation après l'apparition de la bannière de partage
-		await new Promise(r => setTimeout(r, 200));
+		await new Promise(r => setTimeout(r, 250));
 		await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-		// Calcul unique de la zone avec dimensions PAIRES (obligatoire pour la netteté H.264/VP8)
+		// Calcul unique de la zone en résolution NATIVE 1:1 avec dimensions PAIRES
 		const rect = tableFrame.getBoundingClientRect();
 		const scaleX = video.videoWidth / window.innerWidth;
 		const scaleY = video.videoHeight / window.innerHeight;
@@ -1507,7 +1501,6 @@ async function enregistrerAnimationGhostEnVideo() {
 		let cropW = Math.min(video.videoWidth - cropX, Math.round((rect.width + marge * 2) * scaleX));
 		let cropH = Math.min(video.videoHeight - cropY, Math.round((rect.height + marge * 2) * scaleY));
 
-		// Force un multiple de 2 pour éviter le flou de sous-échantillonnage chroma des codecs vidéo
 		cropW = cropW - (cropW % 2);
 		cropH = cropH - (cropH % 2);
 
@@ -1515,26 +1508,30 @@ async function enregistrerAnimationGhostEnVideo() {
 		recCanvas.width = cropW;
 		recCanvas.height = cropH;
 		const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true });
-		recCtx.imageSmoothingEnabled = false; // Copie pixel-à-pixel 1:1 sans flou de rééchantillonnage
+		recCtx.imageSmoothingEnabled = false;
 
-		// 4. Privilégier le MP4 H.264 (universel sur Facebook, Instagram, TikTok, X, WhatsApp)
+				// 4. Choix du codec optimal (VP9 ou H.264 standard)
 		const mimeType = [
-			'video/mp4;codecs=avc1.42E01E',
 			'video/mp4;codecs=avc1',
 			'video/mp4',
 			'video/webm;codecs=vp9',
+			'video/webm;codecs=vp8',
 			'video/webm'
 		].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
 
+		// Flux automatique à 30 FPS (beaucoup plus fiable que captureStream(0))
 		const canvasStream = recCanvas.captureStream(30);
+
 		const recorder = new MediaRecorder(canvasStream, {
 			mimeType,
-			videoBitsPerSecond: 12000000 // 12 Mbps : netteté maximale sans recompression agressive par Facebook
+			videoBitsPerSecond: 8000000 // 8 Mbps : netteté identique sur une table statique, moitié moins lourd pour le CPU
 		});
 
 		const chunks = [];
 		const debutEnregistrementMs = performance.now();
-		recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+		recorder.ondataavailable = (e) => {
+			if (e.data && e.data.size > 0) chunks.push(e.data);
+		};
 
 		const promesseFinVideo = new Promise(resolve => {
 			recorder.onstop = async () => {
@@ -1543,7 +1540,6 @@ async function enregistrerAnimationGhostEnVideo() {
 				const ext = estMp4 ? 'mp4' : 'webm';
 				let blob = new Blob(chunks, { type: mimeType });
 
-				// Correction de durée uniquement pour le format de secours WebM
 				if (!estMp4 && typeof ysFixWebmDuration === 'function') {
 					blob = await ysFixWebmDuration(blob, dureeReelleMs);
 				}
@@ -1563,22 +1559,25 @@ async function enregistrerAnimationGhostEnVideo() {
 			};
 		});
 
-		// Boucle cadencée exclusivement sur chaque image réelle du navigateur (zéro doublon)
+		// Synchronisation directe avec chaque nouvelle image réelle du flux vidéo
+		const utiliserVideoFrameCallback = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+
 		const copierFrame = () => {
 			if (arretCapture) return;
 			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
 
-			if (typeof video.requestVideoFrameCallback === 'function') {
+			if (utiliserVideoFrameCallback) {
 				video.requestVideoFrameCallback(copierFrame);
 			} else {
 				animBoucleId = requestAnimationFrame(copierFrame);
 			}
 		};
 
-		// 5. Démarrage de l'enregistrement avec découpage toutes les 100 ms (évite la perte de fin)
-		recorder.start(100);
+		// 5. Démarrage sans découpage intermédiaire (évite les micro-gels toutes les 500 ms)
+		recorder.start();
 		copierFrame();
-		await new Promise(r => setTimeout(r, 250));
+		await new Promise(r => setTimeout(r, 300));
+
 
 		window.formeTactiqueSelectionnee = ghostCible;
 		const origRedessiner = window.redessinerToutesLesLignes;
@@ -1596,12 +1595,12 @@ async function enregistrerAnimationGhostEnVideo() {
 			await window._promesseFinAnimGhost;
 		}
 
-		// Continue de capturer les images fixes pendant 1,5 seconde après l'arrêt complet
+		// Capture les images fixes pendant 1,5 seconde après l'arrêt complet
 		await new Promise(r => setTimeout(r, 1500));
 
 		window.redessinerToutesLesLignes = origRedessiner;
 
-		// Vide le dernier morceau de vidéo avant de couper la boucle de copie
+		// Vide le dernier morceau de vidéo avant d'arrêter l'enregistrement
 		if (recorder.state === 'recording') {
 			recorder.requestData();
 			await new Promise(r => setTimeout(r, 150));
@@ -1617,10 +1616,10 @@ async function enregistrerAnimationGhostEnVideo() {
 			console.error("Erreur lors de l'enregistrement vidéo :", err);
 		}
 	} finally {
+		
 		arretCapture = true;
 		window.enregistrementVideoEnCours = false;
 
-		// Réafficher le curseur de la souris
 		const styleCurseurEl = document.getElementById('hide-cursor-during-recording');
 		if (styleCurseurEl) styleCurseurEl.remove();
 
@@ -1766,7 +1765,8 @@ function majBoutonFlottantJouerGhost() {
 			btnVideo.type = 'button';
 			btnVideo.id = 'floating-btn-video';
 			btnVideo.innerText = T.ghostVideo || '🎬 Vidéo';
-			ghostVideo: "Enregistrer l'animation du coup en vidéo (.mp4)",
+			btnVideo.title = TT.ghostVideo || "Enregistrer l'animation du coup en vidéo (.mp4)";
+
 			btnVideo.style.cssText = `${styleMiniBtn} background: rgba(231, 76, 60, 0.22); color: #ff7675; border: 1px solid rgba(231, 76, 60, 0.65);`;
 
 			const declencherVideo = (e) => {
