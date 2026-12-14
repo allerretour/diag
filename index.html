@@ -73,111 +73,60 @@
 			<button id="btn-fermer-guide" class="btn-fermer" style="color: #cbd5e1;">&times;</button>
 		</div>
 
-		<div class="shortcuts-grid">
-			<!-- GROUPE 1 : FORMES TACTIQUES & SIMULATION -->
-			<div class="shortcut-group">
-				<h4 data-i18n="guideGrpFormes">🎨 Formes Tactiques & Simulation</h4>
-				<ul>
-					<li>
-						<kbd>G</kbd>
-						<span data-i18n="guideG"><strong>Bille Fantôme (Ghost)</strong> : Calcule l'impact, l'angle de coupe et les trajectoires.</span>
-					</li>
-					<li>
-						<span><kbd>◀</kbd> <kbd>▶</kbd></span>
-						<span data-i18n="guideArrowsGhost"><strong>Réglage fin du Ghost</strong> : Pivote l'angle par pas de 0.2° (+ <kbd>Shift</kbd> : 1°).</span>
-					</li>
-					<li>
-						<kbd>T</kbd>
-						<span data-i18n="guideT"><strong>Cible de visée</strong> (Refaire <kbd>T</kbd> pour changer l'orientation des chiffres).</span>
-					</li>
-					<li>
-						<kbd>Z</kbd>
-						<span data-i18n="guideZ"><strong>Carré de zone</strong> (Refaire <kbd>Z</kbd> pour changer la taille : P, M, G).</span>
-					</li>
-					<li>
-						<kbd>9</kbd>
-						<span data-i18n="guide9"><strong>Repère X</strong> (Refaire <kbd>9</kbd> pour Étoile 4/6 branches, Cercle, Lettres ou Chiffres).</span>
-					</li>
-					<li>
-						<kbd>0</kbd>
-						<span data-i18n="guide0"><strong>Effets Bille Blanche</strong> (Cliquez sur la bille ou glissez sur la jauge de force).</span>
-					</li>
-					<li>
-						<span><kbd>P</kbd> / <kbd>Shift</kbd></span>
-						<span data-i18n="guideP"><strong>Point de contact</strong> : Défile de 100% à 0% (<kbd>Shift</kbd> inverse Gauche / Droite).</span>
-					</li>
-					<li>
-						<kbd>Échap</kbd>
-						<span data-i18n="guideEsc">Annuler l'outil actif et masquer l'aperçu fantôme.</span>
-					</li>
-				</ul>
-			</div>
+	<div class="shortcuts-grid">
+	<!-- GROUPE 1 : FORMES TACTIQUES & SIMULATION -->
+	<div class="shortcut-group">
+		<h4 data-i18n="guideGrpFormes">🎨 Formes Tactiques &amp; Simulation</h4>
+		<ul>
+			<li><kbd>G</kbd> <span data-i18n="guideG"><strong>Bille Fantôme (Ghost)</strong> : Calcule l'impact, l'angle de coupe et les trajectoires.</span></li>
+			<li><kbd>◀</kbd> <kbd>▶</kbd> <span data-i18n="guideArrowsGhost"><strong>Réglage fin du Ghost</strong> : Pivote l'angle par pas de 0.2° (+ <kbd>Shift</kbd> : 1°).</span></li>
+			<li><kbd data-i18n="keyEspace">Espace</kbd> <span data-i18n="guideSpaceGhost"><strong>Animer le tir (Ghost)</strong> : Lance la simulation du coup ou replace les billes au départ.</span></li>
+			<li><kbd data-i18n="keyGlisser">Glisser</kbd> <span data-i18n="guideGhostHandles"><strong>Trajectoires du Ghost</strong> : Glissez les poignées (verte/ambre) pour ajuster les trajets après impact.</span></li>
+			<li><kbd>T</kbd> <span data-i18n="guideT"><strong>Cible de visée</strong> (Refaire <kbd>T</kbd> pour changer l'orientation des chiffres).</span></li>
+			<li><kbd>Z</kbd> <span data-i18n="guideZ"><strong>Carré de zone</strong> (Refaire <kbd>Z</kbd> pour changer la taille : P, M, G).</span></li>
+			<li><kbd>9</kbd> <span data-i18n="guide9"><strong>Repère X</strong> (Refaire <kbd>9</kbd> pour Étoile 4/6 branches, Cercle, Lettres ou Chiffres).</span></li>
+			<li><kbd>0</kbd> <span data-i18n="guide0"><strong>Effets Bille Blanche</strong> (Cliquez sur la bille ou glissez sur la jauge de force).</span></li>
+			<li><kbd>P</kbd> / <kbd>Shift</kbd> <span data-i18n="guideP"><strong>Point de contact</strong> : Défile de 100% à 0% (<kbd>Shift</kbd> inverse Gauche / Droite).</span></li>
+			<li><kbd>Échap</kbd> <span data-i18n="guideEsc">Annuler l'outil actif et masquer l'aperçu fantôme.</span></li>
+		</ul>
+	</div>
 
-			<!-- GROUPE 2 : ZONES DE JEU -->
-			<div class="shortcut-group">
-				<h4 data-i18n="guideGrpZones">📐 Zones de Jeu (Grille 1 à 8)</h4>
-				<ul>
-					<li>
-						<span><kbd>1</kbd> à <kbd>8</kbd></span>
-						<span data-i18n="guideZones"><strong>Cycle à 4 états</strong> : 1. Départ (ZD) → 2. Arrivée hachurée (ZA) → 3. Hachurée sans texte → 4. Unie sans texte → 5. Effacer.</span>
-					</li>
-				</ul>
-			</div>
+	<!-- GROUPE 2 : ZONES DE JEU -->
+	<div class="shortcut-group">
+		<h4 data-i18n="guideGrpZones">📐 Zones de Jeu (Grille 1 à 8)</h4>
+		<ul>
+			<li><kbd>1</kbd> à <kbd>8</kbd> <span data-i18n="guideZones"><strong>Cycle à 5 temps</strong> : 1. Départ (ZD) → 2. Arrivée hachurée (ZA) → 3. Hachurée sans texte → 4. Unie sans texte → 5. Effacer.</span></li>
+		</ul>
+	</div>
 
-			<!-- GROUPE 3 : DESSIN, NOTES & ÉDITION -->
-			<div class="shortcut-group">
-				<h4 data-i18n="guideGrpDessin">🖌️ Dessin, Notes & Édition</h4>
-				<ul>
-					<li>
-						<kbd data-i18n="keyClicDroit">Clic Droit</kbd>
-						<span data-i18n="guideClicDroit"><strong>Dessin libre</strong> rapide (même en mode Sélection).</span>
-					</li>
-					<li>
-						<span><kbd>Ctrl</kbd> + <kbd data-i18n="keyGlisser">Glisser</kbd></span>
-						<span data-i18n="guideCtrlDrag">Trace une <strong>Ligne Droite</strong> (ajoutez <kbd>Shift</kbd> pour une <strong>Flèche</strong>).</span>
-					</li>
-					<li>
-						<kbd data-i18n="keyDblClic">Double-Clic</kbd>
-						<span data-i18n="guideNoteEdit">Modifier le texte ou la mise en forme d'une <strong>Note tactique (Post-it)</strong>.</span>
-					</li>
-					<li>
-						<span><kbd>E</kbd> ou <kbd>Suppr</kbd></span>
-						<span data-i18n="guideEffacer"><strong>Effacer l'élément</strong> situé sous le curseur.</span>
-					</li>
-					<li>
-						<span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span>
-						<span data-i18n="guideUndo"><strong>Annuler</strong> le dernier tracé ou élément ajouté.</span>
-					</li>
-					<li>
-						<kbd>H</kbd>
-						<span data-i18n="guideHide"><strong>Masquer / Afficher</strong> tous les tracés (actif aussi en mode lecture seule).</span>
-					</li>
-				</ul>
-			</div>
+	<!-- GROUPE 3 : DESSIN, NOTES & ÉDITION -->
+	<div class="shortcut-group">
+		<h4 data-i18n="guideGrpDessin">🖌️ Dessin, Notes &amp; Édition</h4>
+		<ul>
+			<li><kbd data-i18n="keyClicDroit">Clic Droit</kbd> <span data-i18n="guideClicDroit"><strong>Dessin libre</strong> rapide (même en mode Sélection).</span></li>
+			<li><kbd>Ctrl</kbd> + <kbd data-i18n="keyGlisser">Glisser</kbd> <span data-i18n="guideCtrlDrag">Trace une <strong>Ligne Droite</strong> (ajoutez <kbd>Shift</kbd> pour une <strong>Flèche</strong>).</span></li>
+			<li><kbd data-i18n="keyGlisser">Glisser</kbd> + <kbd>Shift</kbd> <span data-i18n="guideCurveShift"><strong>Courber une flèche</strong> (poignée ambre) ou déplacer un panneau sans aimantation.</span></li>
+			<li><kbd data-i18n="keyDblClic">Double-Clic</kbd> <span data-i18n="guideDblClicEdit">Change l'<strong>épaisseur d'un tracé</strong> (Fin, Normal, Moyen, Épais) ou édite une <strong>Note</strong>.</span></li>
+			<li><kbd>💧</kbd> <span data-i18n="guidePockets"><strong>Outil Poches</strong> : <strong>Clic</strong> pour marquer une poche cible, <strong>Double-Clic</strong> pour la réinitialiser.</span></li>
+			<li><kbd>E</kbd> ou <kbd>Suppr</kbd> <span data-i18n="guideEffacer"><strong>Effacer l'élément</strong> sélectionné ou situé sous le curseur.</span></li>
+			<li><kbd>Ctrl</kbd> + <kbd>Z</kbd> <span data-i18n="guideUndo"><strong>Annuler</strong> le dernier tracé ou élément ajouté.</span></li>
+			<li><kbd>H</kbd> <span data-i18n="guideHide"><strong>Masquer / Afficher</strong> tous les tracés (actif aussi en mode lecture seule).</span></li>
+			<li><kbd>.diag</kbd> / <kbd>.zip</kbd> <span data-i18n="guideDragDrop"><strong>Glisser-Déposer</strong> un ou plusieurs fichiers sur la page pour ouvrir ou cumuler une série.</span></li>
+		</ul>
+	</div>
 
-			<!-- GROUPE 4 : GESTION DES BILLES -->
-			<div class="shortcut-group">
-				<h4 data-i18n="guideGrpBilles">🎱 Gestion des Billes</h4>
-				<ul>
-					<li>
-						<kbd data-i18n="keyClicGauche">Clic Gauche</kbd>
-						<span data-i18n="guideSelectBall">Sélectionner une bille (adapte automatiquement la couleur du marqueur).</span>
-					</li>
-					<li>
-						<span><kbd>▲</kbd> <kbd>▼</kbd> <kbd>◀</kbd> <kbd>▶</kbd></span>
-						<span data-i18n="guideArrowsBall"><strong>Micro-déplacement</strong> de la bille sélectionnée (+ <kbd>Shift</kbd> : pas d'une case entière).</span>
-					</li>
-					<li>
-						<kbd data-i18n="keyDblClic">Double-Clic</kbd>
-						<span data-i18n="guideHideBall"><strong>Retirer / Remettre</strong> une bille (sur le tapis ou dans la liste latérale).</span>
-					</li>
-					<li>
-						<kbd data-i18n="keyClicDroitListe">Clic Droit (Liste)</kbd>
-						<span data-i18n="guideLockBall"><strong>Verrouiller 🔒 / Déverrouiller</strong> une bille (Appui long sur iPad).</span>
-					</li>
-				</ul>
-			</div>
-		</div>
+	<!-- GROUPE 4 : GESTION DES BILLES -->
+	<div class="shortcut-group">
+		<h4 data-i18n="guideGrpBilles">🎱 Gestion des Billes</h4>
+		<ul>
+			<li><kbd data-i18n="keyClicGauche">Clic Gauche</kbd> <span data-i18n="guideSelectBall">Sélectionner une bille (adapte automatiquement la couleur du marqueur).</span></li>
+			<li><kbd>▲</kbd> <kbd>▼</kbd> <kbd>◀</kbd> <kbd>▶</kbd> <span data-i18n="guideArrowsBall"><strong>Micro-déplacement</strong> de la bille sélectionnée (+ <kbd>Shift</kbd> : pas d'une case entière).</span></li>
+			<li><kbd data-i18n="keyDblClic">Double-Clic</kbd> <span data-i18n="guideHideBall"><strong>Retirer / Remettre</strong> une bille (sur le tapis ou dans la liste latérale).</span></li>
+			<li><kbd data-i18n="keyClicDroitListe">Clic Droit (Liste)</kbd> <span data-i18n="guideLockBall"><strong>Verrouiller 🔒 / Déverrouiller</strong> une bille (Appui long sur iPad).</span></li>
+		</ul>
+	</div>
+</div>
+
 	</div>
 </dialog>
 
