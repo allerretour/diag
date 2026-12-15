@@ -6286,173 +6286,147 @@ if (!cueEl && table) {
 		filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
 	`;
 
-	cueEl.innerHTML = `
-	<svg width="100%" height="100%" viewBox="0 0 350 24" preserveAspectRatio="none" style="display: block; overflow: visible;">
-		<defs>
-			<!-- Dégradé de la flèche i-2 en érable -->
-			<linearGradient id="mapleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-				<stop offset="0%" stop-color="#f9e6cf" />
-				<stop offset="70%" stop-color="#e5b378" />
-				<stop offset="100%" stop-color="#cfa068" />
-			</linearGradient>
+cueEl.innerHTML = `
+<svg width="100%" height="100%" viewBox="0 0 350 24" preserveAspectRatio="none" style="display: block; overflow: visible;">
+	<defs>
+		<!-- Dégradé de la flèche i-2 en érable -->
+		<linearGradient id="mapleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+			<stop offset="0%" stop-color="#f9e6cf" />
+			<stop offset="70%" stop-color="#e5b378" />
+			<stop offset="100%" stop-color="#cfa068" />
+		</linearGradient>
 
-			<!-- Noir profond uréthane / ébène (Avant-bras & Talon G901) -->
-			<linearGradient id="ebonyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-				<stop offset="0%" stop-color="#141417" />
-				<stop offset="50%" stop-color="#070709" />
-				<stop offset="100%" stop-color="#141417" />
-			</linearGradient>
+		<!-- Noir profond uréthane / ébène (Avant-bras & Talon G901) -->
+		<linearGradient id="ebonyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+			<stop offset="0%" stop-color="#141417" />
+			<stop offset="50%" stop-color="#070709" />
+			<stop offset="100%" stop-color="#141417" />
+		</linearGradient>
 
-			<!-- Acier inoxydable chromé poli (Bague de joint) -->
-			<linearGradient id="chromeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-				<stop offset="0%" stop-color="#64748b" />
-				<stop offset="28%" stop-color="#ffffff" />
-				<stop offset="52%" stop-color="#cbd5e1" />
-				<stop offset="80%" stop-color="#475569" />
-				<stop offset="100%" stop-color="#94a3b8" />
-			</linearGradient>
+		<!-- Acier inoxydable chromé poli (Bague de joint) -->
+		<linearGradient id="chromeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+			<stop offset="0%" stop-color="#64748b" />
+			<stop offset="28%" stop-color="#ffffff" />
+			<stop offset="52%" stop-color="#cbd5e1" />
+			<stop offset="80%" stop-color="#475569" />
+			<stop offset="100%" stop-color="#94a3b8" />
+		</linearGradient>
 
-			<!-- Texture réaliste Bois de Serpent (Snakewood tigré) -->
-			<pattern id="snakewoodPattern" width="8" height="24" patternUnits="userSpaceOnUse">
-				<rect width="8" height="24" fill="#7c2d12" />
-				<path d="M 1,3 Q 3,6 1,9 M 5,2 Q 7,5 5,8 M 2,13 Q 4,16 2,19 M 6,14 Q 8,17 6,20" stroke="#290d04" stroke-width="1.1" fill="none" stroke-linecap="round" />
-				<circle cx="4" cy="11" r="0.8" fill="#3b1206" />
-				<circle cx="7" cy="4" r="0.7" fill="#3b1206" />
-			</pattern>
+		<!-- Texture réaliste Bois de Serpent (Snakewood tigré) -->
+		<pattern id="snakewoodPattern" width="8" height="24" patternUnits="userSpaceOnUse">
+			<rect width="8" height="24" fill="#7c2d12" />
+			<path d="M 1,3 Q 3,6 1,9 M 5,2 Q 7,5 5,8 M 2,13 Q 4,16 2,19 M 6,14 Q 8,17 6,20" stroke="#290d04" stroke-width="1.1" fill="none" stroke-linecap="round" />
+			<circle cx="4" cy="11" r="0.8" fill="#3b1206" />
+			<circle cx="7" cy="4" r="0.7" fill="#3b1206" />
+		</pattern>
 
-			<!-- Laiton doré (Brass) pour les liserés et bagues -->
-			<linearGradient id="brassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-				<stop offset="0%" stop-color="#fef08a" />
-				<stop offset="35%" stop-color="#eab308" />
-				<stop offset="75%" stop-color="#a16207" />
-				<stop offset="100%" stop-color="#fef08a" />
-			</linearGradient>
+		<!-- Laiton doré (Brass) pour les liserés et bagues -->
+		<linearGradient id="brassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+			<stop offset="0%" stop-color="#fef08a" />
+			<stop offset="35%" stop-color="#eab308" />
+			<stop offset="75%" stop-color="#a16207" />
+			<stop offset="100%" stop-color="#fef08a" />
+		</linearGradient>
 
-			<!-- Ivoire / Os (Bone Urethane) pour les incrustations -->
-			<linearGradient id="boneGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-				<stop offset="0%" stop-color="#ffffff" />
-				<stop offset="60%" stop-color="#f5f0e1" />
-				<stop offset="100%" stop-color="#d6cbb5" />
-			</linearGradient>
+		<!-- Ivoire / Os (Bone Urethane) pour les incrustations -->
+		<linearGradient id="boneGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+			<stop offset="0%" stop-color="#ffffff" />
+			<stop offset="60%" stop-color="#f5f0e1" />
+			<stop offset="100%" stop-color="#d6cbb5" />
+		</linearGradient>
 
-			<!-- Texture cuir noir façon lézard (Lizard-embossed leather wrap) -->
-			<pattern id="lizardWrap" width="4.5" height="5.5" patternUnits="userSpaceOnUse">
-				<rect width="4.5" height="5.5" fill="#101012" />
-				<path d="M 0,2.75 L 2.25,0 L 4.5,2.75 L 2.25,5.5 Z" fill="#1c1c20" stroke="#08080a" stroke-width="0.55" />
-				<circle cx="2.25" cy="2.75" r="0.45" fill="#27272a" />
-			</pattern>
+		<!-- Texture cuir noir façon lézard (Lizard-embossed leather wrap) -->
+		<pattern id="lizardWrap" width="4.5" height="5.5" patternUnits="userSpaceOnUse">
+			<rect width="4.5" height="5.5" fill="#101012" />
+			<path d="M 0,2.75 L 2.25,0 L 4.5,2.75 L 2.25,5.5 Z" fill="#1c1c20" stroke="#08080a" stroke-width="0.55" />
+			<circle cx="2.25" cy="2.75" r="0.45" fill="#27272a" />
+		</pattern>
 
-			<!-- Reflet 3D cylindrique global -->
-			<linearGradient id="cylinderLight" x1="0%" y1="0%" x2="0%" y2="100%">
-				<stop offset="0%" stop-color="#000000" stop-opacity="0.45" />
-				<stop offset="22%" stop-color="#ffffff" stop-opacity="0.48" />
-				<stop offset="45%" stop-color="#ffffff" stop-opacity="0.04" />
-				<stop offset="80%" stop-color="#000000" stop-opacity="0.55" />
-				<stop offset="100%" stop-color="#000000" stop-opacity="0.78" />
-			</linearGradient>
+		<!-- Reflet 3D cylindrique global -->
+		<linearGradient id="cylinderLight" x1="0%" y1="0%" x2="0%" y2="100%">
+			<stop offset="0%" stop-color="#000000" stop-opacity="0.45" />
+			<stop offset="22%" stop-color="#ffffff" stop-opacity="0.48" />
+			<stop offset="45%" stop-color="#ffffff" stop-opacity="0.04" />
+			<stop offset="80%" stop-color="#000000" stop-opacity="0.55" />
+			<stop offset="100%" stop-color="#000000" stop-opacity="0.78" />
+		</linearGradient>
 
-			<!-- Masque Pro Taper (Dimensions strictement inchangées) -->
-			<clipPath id="cueShape">
-				<path d="M 5,8.2 L 105,7.9 C 145,7.7 170,6.1 192,5.6 L 342,2.5 Q 345,2.5 345,5.5 L 345,18.5 Q 345,21.5 342,21.5 L 192,18.4 C 170,17.9 145,16.3 105,16.1 L 5,15.8 Z" />
-			</clipPath>
-		</defs>
+		<!-- Masque Pro Taper -->
+		<clipPath id="cueShape">
+			<path d="M 5,8.2 L 105,7.9 C 145,7.7 170,6.1 192,5.6 L 342,2.5 Q 345,2.5 345,5.5 L 345,18.5 Q 345,21.5 342,21.5 L 192,18.4 C 170,17.9 145,16.3 105,16.1 L 5,15.8 Z" />
+		</clipPath>
+	</defs>
 
-		<!-- 1. Procédé cuir multicouche Navigator calé sur X=0, Y=12 -->
-		<path d="M 5,8.2 C 0,8.2 0,15.8 5,15.8 Z" fill="#451a03" />
-		<path d="M 4.5,8.9 C 1.5,9.3 1.5,12 4.5,11.4 Z" fill="#92400e" opacity="0.7" />
+	<!-- 1. Procédé cuir multicouche Navigator calé sur X=0, Y=12 -->
+	<path d="M 5,8.2 C 0,8.2 0,15.8 5,15.8 Z" fill="#451a03" />
+	<path d="M 4.5,8.9 C 1.5,9.3 1.5,12 4.5,11.4 Z" fill="#92400e" opacity="0.7" />
 
-		<!-- 2. Corps de la baguette McDermott G901 -->
-		<g clip-path="url(#cueShape)">
-			<!-- Virole blanche courte (flèche i-2) -->
-			<rect x="5" y="0" width="9" height="24" fill="#f8fafc" />
-			<rect x="14" y="0" width="1" height="24" fill="#cbd5e1" />
+	<!-- 2. Corps de la baguette McDermott G901 -->
+	<g clip-path="url(#cueShape)">
+		<!-- Virole blanche courte (flèche i-2) -->
+		<rect x="5" y="0" width="9" height="24" fill="#f8fafc" />
+		<rect x="14" y="0" width="1" height="24" fill="#cbd5e1" />
 
-			<!-- Flèche en érable i-2 -->
-			<rect x="15" y="0" width="169" height="24" fill="url(#mapleGrad)" />
-			<!-- Petit marquage discret i-2 près du joint -->
-			<rect x="176" y="10.8" width="4" height="2.4" rx="0.6" fill="#18181b" opacity="0.75" />
+		<!-- Flèche en érable i-2 -->
+		<rect x="15" y="0" width="169" height="24" fill="url(#mapleGrad)" />
+		<rect x="176" y="10.8" width="4" height="2.4" rx="0.6" fill="#18181b" opacity="0.75" />
 
-			<!-- Collier de flèche noir -->
-			<rect x="184" y="0" width="2" height="24" fill="#09090b" />
+		<!-- Collier de flèche noir -->
+		<rect x="184" y="0" width="2" height="24" fill="#09090b" />
 
-			<!-- Joint avec bague centrale CHROME STAINLESS entourée des anneaux Laiton & Noyer -->
-			<rect x="186" y="0" width="1" height="24" fill="url(#brassGrad)" />
-			<rect x="187" y="0" width="2.2" height="24" fill="#5c230c" />
-			<rect x="189.2" y="0" width="1" height="24" fill="url(#brassGrad)" />
-			<rect x="190.2" y="0" width="7.6" height="24" fill="url(#chromeGrad)" />
-			<rect x="197.8" y="0" width="1" height="24" fill="url(#brassGrad)" />
-			<rect x="198.8" y="0" width="2.2" height="24" fill="#5c230c" />
-			<rect x="201" y="0" width="1" height="24" fill="url(#brassGrad)" />
+		<!-- Joint avec bague centrale CHROME STAINLESS entourée des anneaux Laiton & Noyer -->
+		<rect x="186" y="0" width="1" height="24" fill="url(#brassGrad)" />
+		<rect x="187" y="0" width="2.2" height="24" fill="#5c230c" />
+		<rect x="189.2" y="0" width="1" height="24" fill="url(#brassGrad)" />
+		<rect x="190.2" y="0" width="7.6" height="24" fill="url(#chromeGrad)" />
+		<rect x="197.8" y="0" width="1" height="24" fill="url(#brassGrad)" />
+		<rect x="198.8" y="0" width="2.2" height="24" fill="#5c230c" />
+		<rect x="201" y="0" width="1" height="24" fill="url(#brassGrad)" />
 
-			<!-- Avant-bras Noir Uréthane (Forearm) -->
-			<rect x="202" y="0" width="47" height="24" fill="url(#ebonyGrad)" />
+		<!-- Avant-bras Noir Uréthane (Forearm) -->
+		<rect x="202" y="0" width="47" height="24" fill="url(#ebonyGrad)" />
 
-			<!-- Pointes courtes intercalées (3 courtes entre les 6 longues sur la G901) -->
-			<polygon points="249,8.3 227,9.8 249,11.1" fill="url(#brassGrad)" />
-			<polygon points="249,8.8 230,9.8 249,10.6" fill="url(#snakewoodPattern)" />
+		<!-- UNE SEULE LONGUE POINTE centrale au-dessus du grip (Snakewood + Laiton + losange Ivoire G901) -->
+		<polygon points="249,8.4 206,12 249,15.6" fill="url(#brassGrad)" />
+		<polygon points="249,9.3 211,12 249,14.7" fill="url(#snakewoodPattern)" />
+		<polygon points="224,12 232,10.7 241,12 232,13.3" fill="url(#boneGrad)" />
 
-			<polygon points="249,15.7 227,14.2 249,12.9" fill="url(#brassGrad)" />
-			<polygon points="249,15.2 230,14.2 249,13.4" fill="url(#snakewoodPattern)" />
+		<!-- Bague de transition avant le grip (Laiton / Noyer) -->
+		<rect x="249" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
+		<rect x="249.9" y="0" width="2.2" height="24" fill="#5c230c" />
+		<rect x="252.1" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
 
-			<!-- Grandes pointes d'avant-bras G901 (Snakewood + liseré Laiton + incrustation Ivoire) -->
-			<!-- Haute -->
-			<polygon points="249,3.8 207,7.5 249,9.3" fill="url(#brassGrad)" />
-			<polygon points="249,4.5 211,7.5 249,8.7" fill="url(#snakewoodPattern)" />
-			<polygon points="223,7.1 229,6.4 236,7.1 229,7.8" fill="url(#boneGrad)" />
+		<!-- Grip en cuir noir texturé lézard -->
+		<rect x="253" y="0" width="66" height="24" fill="url(#lizardWrap)" />
 
-			<!-- Basse -->
-			<polygon points="249,20.2 207,16.5 249,14.7" fill="url(#brassGrad)" />
-			<polygon points="249,19.5 211,16.5 249,15.3" fill="url(#snakewoodPattern)" />
-			<polygon points="223,16.9 229,16.2 236,16.9 229,17.6" fill="url(#boneGrad)" />
+		<!-- Bague de transition après le grip (Laiton / Noyer) -->
+		<rect x="319" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
+		<rect x="319.9" y="0" width="2.2" height="24" fill="#5c230c" />
+		<rect x="322.1" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
 
-			<!-- Centrale -->
-			<polygon points="249,10.0 215,12 249,14.0" fill="url(#brassGrad)" />
-			<polygon points="249,10.6 219,12 249,13.4" fill="url(#snakewoodPattern)" />
-			<polygon points="229,12 235,11.2 242,12 235,12.8" fill="url(#boneGrad)" />
+		<!-- Talon Noir Uréthane (Butt Sleeve) -->
+		<rect x="323" y="0" width="18" height="24" fill="url(#ebonyGrad)" />
 
-			<!-- Bague de transition avant le grip (Laiton / Noyer) -->
-			<rect x="249" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
-			<rect x="249.9" y="0" width="2.2" height="24" fill="#5c230c" />
-			<rect x="252.1" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
+		<!-- UNE SEULE COURTE POINTE inversée en dessous du grip (Snakewood + Laiton + losange Ivoire G901) -->
+		<polygon points="323,8.6 338,12 323,15.4" fill="url(#brassGrad)" />
+		<polygon points="323,9.5 335,12 323,14.5" fill="url(#snakewoodPattern)" />
+		<polygon points="325.2,12 328.8,11.0 332.5,12 328.8,13.0" fill="url(#boneGrad)" />
 
-			<!-- Grip en cuir noir texturé lézard -->
-			<rect x="253" y="0" width="66" height="24" fill="url(#lizardWrap)" />
+		<!-- Double anneau & Butt Cap noir G901 -->
+		<rect x="340.5" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
+		<rect x="341.4" y="0" width="1.6" height="24" fill="#5c230c" />
+		<rect x="343" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
+		<rect x="343.9" y="0" width="2.1" height="24" fill="#070709" />
 
-			<!-- Bague de transition après le grip (Laiton / Noyer) -->
-			<rect x="319" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
-			<rect x="319.9" y="0" width="2.2" height="24" fill="#5c230c" />
-			<rect x="322.1" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
+		<!-- Éclairage cylindrique 3D réaliste -->
+		<rect x="5" y="0" width="341" height="24" fill="url(#cylinderLight)" />
+	</g>
 
-			<!-- Talon Noir Uréthane (Butt Sleeve) -->
-			<rect x="323" y="0" width="18" height="24" fill="url(#ebonyGrad)" />
-
-			<!-- Pointes inversées sur le talon (6 pointes Snakewood + Laiton + Ivoire) -->
-			<polygon points="323,3.5 339.5,6.8 323,9.0" fill="url(#brassGrad)" />
-			<polygon points="323,4.2 337,6.8 323,8.3" fill="url(#snakewoodPattern)" />
-			<polygon points="325.5,6.2 329.5,5.6 333.5,6.2 329.5,6.8" fill="url(#boneGrad)" />
-
-			<polygon points="323,20.5 339.5,17.2 323,15.0" fill="url(#brassGrad)" />
-			<polygon points="323,19.8 337,17.2 323,15.7" fill="url(#snakewoodPattern)" />
-			<polygon points="325.5,17.8 329.5,17.2 333.5,17.8 329.5,18.4" fill="url(#boneGrad)" />
-
-			<polygon points="323,9.8 337,12 323,14.2" fill="url(#brassGrad)" />
-			<polygon points="323,10.5 334.5,12 323,13.5" fill="url(#snakewoodPattern)" />
-			<polygon points="325,12 328.5,11.3 332,12 328.5,12.7" fill="url(#boneGrad)" />
-
-			<!-- Double anneau & Butt Cap noir G901 -->
-			<rect x="340.5" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
-			<rect x="341.4" y="0" width="1.6" height="24" fill="#5c230c" />
-			<rect x="343" y="0" width="0.9" height="24" fill="url(#brassGrad)" />
-			<rect x="343.9" y="0" width="2.1" height="24" fill="#070709" />
-
-			<!-- Éclairage cylindrique 3D réaliste -->
-			<rect x="5" y="0" width="341" height="24" fill="url(#cylinderLight)" />
-		</g>
-
-		<!-- 3. Bumper en caoutchouc noir -->
-		<path d="M 345,5 L 348.5,5.5 Q 350,5.5 350,7.5 L 350,16.5 Q 350,18.5 348.5,18.5 L 345,19 Z" fill="#18181b" />
-	</svg>
+	<!-- 3. Bumper en caoutchouc noir -->
+	<path d="M 345,5 L 348.5,5.5 Q 350,5.5 350,7.5 L 350,16.5 Q 350,18.5 348.5,18.5 L 345,19 Z" fill="#18181b" />
+</svg>
 `;
+
 
 
 
