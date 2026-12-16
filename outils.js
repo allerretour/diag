@@ -1298,7 +1298,8 @@ const blob = new Blob([JSON.stringify(donneesExport, null, 4)], {
 		if (typeof rafraichirTitreSurTapis === "function") rafraichirTitreSurTapis();
 		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
 		ajusterLargeurPanneaux();
-		if (modalGuide) modalGuide.close();
+		if (modalGuide && modalGuide.open) modalGuide.close();
+
 
 		// 5. Restaurer les couleurs des poches
 		document.querySelectorAll('.pocket').forEach(p => {
@@ -2402,21 +2403,9 @@ if (btnStartPlaylist) {
 			// Initialisation de JSZip
 			const zip = new JSZip();
 
-			// Génère un code unique de 4 lettres majuscules (ex: JFTX)
-			const matchUniqueId = Array.from({
-				length: 4
-			}, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
-
-			// Création des deux sous-dossiers virtuels à la racine de l'archive
-			const dossierJson = zip.folder("Configuration DIAG");
-			const dossierTxt = zip.folder("Positionnement TXT");
-
-			// Le titre par défaut devient "Aleatoire progressif" si le champ input est vide
-			const configTitle = "Aleatoire progressif";
-
-			// Récupération de la description et du champ de description
-			const descInput = document.getElementById('input-desc');
-			const baseDesc = descInput ? descInput.value.trim() : "Série progressive générée aléatoirement.";
+			// Récupération du nombre de manches souhaitées
+			const inputNbManches = document.getElementById('input-nb-manches');
+			const totalManchesSouhaitees = inputNbManches ? parseInt(inputNbManches.value, 10) : 10;
 
 			// --- GÉNÉRATION DE L'HORODATAGE LISIBLE ---
 			const maintenant = new Date();
@@ -2425,16 +2414,27 @@ if (btnStartPlaylist) {
 			const jour = String(maintenant.getDate()).padStart(2, '0');
 			const heures = String(maintenant.getHours()).padStart(2, '0');
 			const minutes = String(maintenant.getMinutes()).padStart(2, '0');
+			const secondes = String(maintenant.getSeconds()).padStart(2, '0');
 			const horodatage = `${jour}/${mois}/${annee} à ${heures}h${minutes}`;
 
-			// INCLUSION DU NUMÉRO DE MATCH DANS LA DESCRIPTION GÉNÉRALE
+			// --- CODE UNIQUE COMPACT (Nombre de manches + Date/Heure en Base 36) ---
+			const numDateHeure = Number(`${String(annee).slice(-2)}${mois}${jour}${heures}${minutes}${secondes}`);
+			const codeCompact = numDateHeure.toString(36).toUpperCase();
+			const matchUniqueId = `${totalManchesSouhaitees}M-${codeCompact}`;
+
+			// Création des deux sous-dossiers virtuels à la racine de l'archive
+			const dossierJson = zip.folder("Configuration DIAG");
+			const dossierTxt = zip.folder("Positionnement TXT");
+
+			const configTitle = "Aleatoire progressif";
+			const descInput = document.getElementById('input-desc');
+			const baseDesc = descInput ? descInput.value.trim() : "Série progressive générée aléatoirement.";
 			const configDesc = `${baseDesc}\nMatch unique N° : ${matchUniqueId}\nCréé le : ${horodatage}`;
 
 			const chkToggleGrid = document.getElementById('chk-toggle-grid');
 			const chkHighDensityGrid = document.getElementById('chk-high-density-grid');
 			const chkShowTitle = document.getElementById('chk-show-title');
 			const tableLogoOverlay = document.getElementById('table-logo-overlay');
-			const rangeLogoSize = document.getElementById('range-logo-size');
 			const chkToggleBallsList = document.getElementById('chk-toggle-balls-list');
 
 			const gridLeft = 19;
@@ -2446,25 +2446,14 @@ if (btnStartPlaylist) {
 			const pasX = gridWidth / cols;
 			const pasY = gridHeight / rows;
 
-			// Sauvegarde temporaire de l'état du magnétisme de l'interface graphique
 			const etatMagnetismeUI = chkMagnetism ? chkMagnetism.checked : false;
-
-			// FORCE l'activation globale du magnétisme pour le calcul de l'export
 			if (chkMagnetism) chkMagnetism.checked = true;
 
-			// 1. On récupère l'élément HTML créé
-			const inputNbManches = document.getElementById('input-nb-manches');
-
-			// 2. À l'intérieur de l'événement 'click' du bouton, lisez sa valeur :
-			const totalManchesSouhaitees = inputNbManches ? parseInt(inputNbManches.value, 10) : 10;
-
-			// Récupération de la source du logo en priorité depuis la mémoire globale Base64, sinon depuis la balise image
 			let logoAExporter = window.logoBase64Courant;
 			if (!logoAExporter && tableLogoOverlay && tableLogoOverlay.src && !tableLogoOverlay.src.endsWith('logo.png')) {
 				logoAExporter = tableLogoOverlay.src;
 			}
 
-			// 3. Modifiez la boucle pour qu'elle s'adapte dynamiquement
 			for (let i = 2; i <= (totalManchesSouhaitees + 1); i++) {
 				const nbBillesCouleurRequises = i - 1;
 
@@ -2490,16 +2479,8 @@ if (btnStartPlaylist) {
 					}
 				}
 
-				// 2. Mélanger les intersections (Fisher-Yates)
-				for (let m = intersectionsDisponibles.length - 1; m > 0; m--) {
-					const j = Math.floor(Math.random() * (m + 1));
-					[intersectionsDisponibles[m], intersectionsDisponibles[j]] = [intersectionsDisponibles[j], intersectionsDisponibles[m]];
-				}
-
-				// 3. Choix des Zones ZD et ZA
-				const listeIdsZones = Array.from({
-					length: 8
-				}, (v, k) => k + 1);
+				// 2. Choix des Zones ZD et ZA
+				const listeIdsZones = Array.from({ length: 8 }, (v, k) => k + 1);
 				for (let m = listeIdsZones.length - 1; m > 0; m--) {
 					const j = Math.floor(Math.random() * (m + 1));
 					[listeIdsZones[m], listeIdsZones[j]] = [listeIdsZones[j], listeIdsZones[m]];
@@ -2508,38 +2489,36 @@ if (btnStartPlaylist) {
 				const savedZdId = listeIdsZones.pop();
 				const savedZaId = listeIdsZones.pop();
 
-				const zonesDessinees = [{
-						couleur: "#ffffff",
-						estZoneGrille: true,
-						zoneId: savedZdId,
-						mode: 'standard',
-						points: []
-					},
-					{
-						couleur: "#ffffff",
-						estZoneGrille: true,
-						zoneId: savedZaId,
-						mode: 'alternatif',
-						points: []
-					}
+				const zonesDessinees = [
+					{ couleur: "#ffffff", estZoneGrille: true, zoneId: savedZdId, mode: 'standard', points: [] },
+					{ couleur: "#ffffff", estZoneGrille: true, zoneId: savedZaId, mode: 'alternatif', points: [] }
 				];
 
-				// 4. Centrage de la bille Blanche dans la ZD
+				// 3. Centrage de la bille Blanche dans la ZD
 				const zoneCols = 4;
 				const zonePasX = 754 / zoneCols;
 				const zonePasY = 364 / 2;
-
 				const idxZd = savedZdId - 1;
 				const rZd = Math.floor(idxZd / zoneCols);
 				const cZd = idxZd % zoneCols;
 
-				const centreZoneX = (19 + (cZd * zonePasX)) + (zonePasX / 2);
-				const centreZoneY = (18 + (rZd * zonePasY)) + (zonePasY / 2);
+				const cueNumX = (19 + (cZd * zonePasX)) + (zonePasX / 2) - 12;
+				const cueNumY = (18 + (rZd * zonePasY)) + (zonePasY / 2) - 12;
+				const cueX = `${cueNumX}px`;
+				const cueY = `${cueNumY}px`;
 
-				const cueX = `${centreZoneX - 12}px`;
-				const cueY = `${centreZoneY - 12}px`;
+				// 4. Exclure les cases chevauchant la bille blanche (< 24px), puis mélanger
+				const casesLibresSansBlanche = intersectionsDisponibles.filter(pt => {
+					const px = parseFloat(pt.x);
+					const py = parseFloat(pt.y);
+					return Math.hypot(px - cueNumX, py - cueNumY) >= 24;
+				});
 
-				// 5. Remplissage des données géométriques
+				for (let m = casesLibresSansBlanche.length - 1; m > 0; m--) {
+					const j = Math.floor(Math.random() * (m + 1));
+					[casesLibresSansBlanche[m], casesLibresSansBlanche[j]] = [casesLibresSansBlanche[j], casesLibresSansBlanche[m]];
+				}
+				// 5. Remplissage des données géométriques sans superposition
 				const listBillesExport = [];
 				listBillesExport.push({
 					id: "0",
@@ -2548,7 +2527,6 @@ if (btnStartPlaylist) {
 					visible: true
 				});
 
-				// NOUVEAU : Initialisation de la structure des poches par défaut (noir pur) pour le fichier de la manche
 				const pochesParDefaut = [];
 				document.querySelectorAll('.pocket').forEach(p => {
 					const pocketId = p.getAttribute('data-pocket-id') || p.className.split(' ')[1];
@@ -2560,14 +2538,12 @@ if (btnStartPlaylist) {
 
 				let intersectionIdx = 0;
 
-				// Préparation de la structure du fichier TXT avec magnétisme actif
 				let contenuTexte = `=== CONFIGURATION DE BILLARD ===\n`;
 				contenuTexte += `Titre       : ${configTitle}_MATCH-${matchUniqueId}_manche_${String(nbBillesCouleurRequises).padStart(2, '0')}\n`;
 				if (baseDesc) contenuTexte += `Description : ${baseDesc} (Match unique N° : ${matchUniqueId})\n`;
 				contenuTexte += `Généré le   : ${horodatage}\n`;
 				contenuTexte += `--------------------------------\n`;
 				contenuTexte += `Positions des billes (Grille 16x8) :\n\n`;
-
 				contenuTexte += `- Bille Blanche             : Zone de Départ = ZD${savedZdId}\n`;
 
 				activeBalls.forEach(ball => {
@@ -2575,7 +2551,7 @@ if (btnStartPlaylist) {
 
 					if (ballId > 0) {
 						if (ballId <= nbBillesCouleurRequises) {
-							const posAleatoire = intersectionsDisponibles[intersectionIdx];
+							const posAleatoire = casesLibresSansBlanche[intersectionIdx];
 							listBillesExport.push({
 								id: String(ballId),
 								x: posAleatoire.x,
@@ -2593,7 +2569,6 @@ if (btnStartPlaylist) {
 							const coordsGrille = obtenirCoordonneesGrille(pX, pY, ball);
 
 							contenuTexte += `- ${nomBille.padEnd(25)} : X = ${coordsGrille.x.padStart(4)}, Y = ${coordsGrille.y.padStart(4)}\n`;
-
 							intersectionIdx++;
 						} else {
 							listBillesExport.push({
@@ -2607,7 +2582,6 @@ if (btnStartPlaylist) {
 				});
 
 				contenuTexte += `\nTotal : ${nbBillesCouleurRequises + 1} billes présentes sur le tapis.\n`;
-
 				contenuTexte += `--------------------------------\n`;
 				contenuTexte += `Zones de jeu actives (Filtres tactiques) :\n\n`;
 				contenuTexte += `- Code : ZD${savedZdId.toString().padEnd(3)} | Type : Zone Départ   \n`;
@@ -2615,27 +2589,22 @@ if (btnStartPlaylist) {
 				contenuTexte += `\nTotal : 2 zone(s) affichée(s) sur la table.\n`;
 				contenuTexte += `================================\n`;
 
-				// CONFIGURATION INTÉGRANT DÉFINITIVEMENT LE LOGO DANS CHAQUE FICHIER DE L'ARCHIVE
 				const donneesExport = {
 					titre: `${configTitle}_MATCH-${matchUniqueId}_manche_${String(nbBillesCouleurRequises).padStart(2, '0')}`,
 					description: configDesc,
 					nombreBillesVisibles: String(nbBillesCouleurRequises),
-					logoImageRaw: logoAExporter, // <--- AJOUT SÉCURISÉ ICI : Transmet la chaîne Base64
+					logoImageRaw: logoAExporter,
 					billes: listBillesExport,
 					lignesDessinees: zonesDessinees,
-					pochesColoriees: pochesParDefaut, // <--- AJOUT STRUCTUREL : Sauvegarde l'état initialisé des poches
+					pochesColoriees: pochesParDefaut,
 					optionsVisuelles: {
-
 						grille: chkToggleGrid ? chkToggleGrid.checked : true,
 						hd: chkHighDensityGrid ? chkHighDensityGrid.checked : true,
 						magnetisme: true,
 						logo: true,
 						titreVisible: chkShowTitle ? chkShowTitle.checked : false,
-
 						couleurTapis: document.querySelector('input[name="felt-color"]:checked') ? document.querySelector('input[name="felt-color"]:checked').value : "bleu",
-						// --- APPLIQUE LA PRÉFÉRENCE SUR TOUS LES FICHIERS DE LA SÉRIE ---
 						listeBillesVisible: chkToggleBallsList ? chkToggleBallsList.checked : true
-
 					}
 				};
 
@@ -2645,7 +2614,6 @@ if (btnStartPlaylist) {
 				const nomFinalJson = `${nomFichierSecurise}_M${matchUniqueId}_manche_${indexFichier}.diag`;
 				const nomFinalTxt = `${nomFichierSecurise}_M${matchUniqueId}_manche_${indexFichier}.txt`;
 
-				// Ajout des fichiers générés dans les sous-dossiers ZIP correspondants
 				dossierJson.file(nomFinalJson, JSON.stringify(donneesExport, null, 4));
 				dossierTxt.file(nomFinalTxt, contenuTexte);
 			}
@@ -2654,13 +2622,7 @@ if (btnStartPlaylist) {
 			if (chkMagnetism) chkMagnetism.checked = etatMagnetismeUI;
 
 			// --- GÉNÉRATION ET TÉLÉCHARGEMENT DE L'ARCHIVE UNIQUE COMPLÉTÉE ---
-			const anneeFichier = maintenant.getFullYear();
-			const moisFichier = String(maintenant.getMonth() + 1).padStart(2, '0');
-			const jourFichier = String(maintenant.getDate()).padStart(2, '0');
-			const heuresFichier = String(maintenant.getHours()).padStart(2, '0');
-			const minutesFichier = String(maintenant.getMinutes()).padStart(2, '0');
-			const horodatageFichier = `${anneeFichier}${moisFichier}${jourFichier}_${heuresFichier}${minutesFichier}`;
-
+			const horodatageFichier = `${annee}${mois}${jour}_${heures}${minutes}`;
 			const nomArchiveFinale = `${horodatageFichier}_MATCH-${matchUniqueId}_SERIE_${totalManchesSouhaitees}_manches.zip`;
 
 			zip.generateAsync({
@@ -2676,6 +2638,7 @@ if (btnStartPlaylist) {
 			});
 		});
 	}
+
 
 	// 1. Définition d'une fonction globale ou locale d'application de couleur
 	function appliquerCouleurTapis(couleur) {
