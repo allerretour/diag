@@ -1434,13 +1434,11 @@ async function enregistrerAnimationGhostEnVideo() {
 
 	window.enregistrementVideoEnCours = true;
 
-	// Masquer le curseur CSS sur toute la page pendant l'enregistrement
 	const styleCurseur = document.createElement('style');
 	styleCurseur.id = 'hide-cursor-during-recording';
 	styleCurseur.textContent = '* { cursor: none !important; }';
 	document.head.appendChild(styleCurseur);
 
-	// 1. Masquer les barres d'interface pendant la vidéo
 	const elementsAMasquer = [
 		document.getElementById('ghost-angle-tuner'),
 		document.getElementById('floating-play-ghost-btn'),
@@ -1462,13 +1460,11 @@ async function enregistrerAnimationGhostEnVideo() {
 	let arretCapture = false;
 
 	try {
-				
-				// 2. Capture native à 30 FPS constants (fluidité maximale sans saturation CPU/GPU)
 		stream = await navigator.mediaDevices.getDisplayMedia({
 			video: {
 				displaySurface: "browser",
 				cursor: "never",
-				frameRate: { ideal: 30, max: 30 }
+				frameRate: { ideal: 30, max: 60 }
 			},
 			audio: false,
 			preferCurrentTab: true
@@ -1476,9 +1472,7 @@ async function enregistrerAnimationGhostEnVideo() {
 
 		const videoTrack = stream.getVideoTracks()[0];
 		if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
-			try {
-				await videoTrack.applyConstraints({ cursor: "never" });
-			} catch (e) {}
+			try { await videoTrack.applyConstraints({ cursor: "never" }); } catch (e) {}
 		}
 
 		const video = document.createElement('video');
@@ -1486,11 +1480,9 @@ async function enregistrerAnimationGhostEnVideo() {
 		video.muted = true;
 		await video.play();
 
-		// 3. Stabilisation après l'apparition de la bannière de partage
 		await new Promise(r => setTimeout(r, 250));
 		await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-		// Calcul unique de la zone en résolution NATIVE 1:1 avec dimensions PAIRES
 		const rect = tableFrame.getBoundingClientRect();
 		const scaleX = video.videoWidth / window.innerWidth;
 		const scaleY = video.videoHeight / window.innerHeight;
@@ -1498,77 +1490,116 @@ async function enregistrerAnimationGhostEnVideo() {
 
 		const cropX = Math.max(0, Math.round((rect.left - marge) * scaleX));
 		const cropY = Math.max(0, Math.round((rect.top - marge) * scaleY));
-		let cropW = Math.min(video.videoWidth - cropX, Math.round((rect.width + marge * 2) * scaleX));
-		let cropH = Math.min(video.videoHeight - cropY, Math.round((rect.height + marge * 2) * scaleY));
+		const cropW = Math.min(video.videoWidth - cropX, Math.round((rect.width + marge * 2) * scaleX));
+		const cropH = Math.min(video.videoHeight - cropY, Math.round((rect.height + marge * 2) * scaleY));
 
-		cropW = cropW - (cropW % 2);
-		cropH = cropH - (cropH % 2);
+				// Plafonnement de la largeur à 1280 px (HD 720p) pour un fichier léger et rapide
+		const largeurMax = 1280;
+		const echelle = cropW > largeurMax ? (largeurMax / cropW) : 1;
+		const outW = Math.max(2, Math.round(cropW * echelle) - (Math.round(cropW * echelle) % 2));
+		const outH = Math.max(2, Math.round(cropH * echelle) - (Math.round(cropH * echelle) % 2));
+
 
 		const recCanvas = document.createElement('canvas');
-		recCanvas.width = cropW;
-		recCanvas.height = cropH;
+		recCanvas.width = outW;
+		recCanvas.height = outH;
 		const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true });
-		recCtx.imageSmoothingEnabled = false;
+		recCtx.imageSmoothingEnabled = true;
+		recCtx.imageSmoothingQuality = 'high';
 
-				// 4. Choix du codec optimal (VP9 ou H.264 standard)
-		const mimeType = [
-			'video/mp4;codecs=avc1',
-			'video/mp4',
-			'video/webm;codecs=vp9',
-			'video/webm;codecs=vp8',
-			'video/webm'
-		].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
+		const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
+			.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
 
-		// Flux automatique à 30 FPS (beaucoup plus fiable que captureStream(0))
-		const canvasStream = recCanvas.captureStream(30);
-
-		const recorder = new MediaRecorder(canvasStream, {
-			mimeType,
-			videoBitsPerSecond: 8000000 // 8 Mbps : netteté identique sur une table statique, moitié moins lourd pour le CPU
-		});
-
-		const chunks = [];
-		const debutEnregistrementMs = performance.now();
-		recorder.ondataavailable = (e) => {
-			if (e.data && e.data.size > 0) chunks.push(e.data);
+		// Test réel de support H.264 Niveau 5.1 (accepte toutes les résolutions HD)
+		let utiliserMp4Muxer = false;
+		const configEncoder = {
+			codec: 'avc1.640033',
+			width: outW,
+			height: outH,
+			bitrate: 18_000_000,
+			framerate: 30
 		};
 
-		const promesseFinVideo = new Promise(resolve => {
-			recorder.onstop = async () => {
-				const dureeReelleMs = performance.now() - debutEnregistrementMs;
-				const estMp4 = mimeType.includes('mp4');
-				const ext = estMp4 ? 'mp4' : 'webm';
-				let blob = new Blob(chunks, { type: mimeType });
+		if (typeof Mp4Muxer !== 'undefined' && typeof VideoEncoder !== 'undefined') {
+			try {
+				const support = await VideoEncoder.isConfigSupported(configEncoder);
+				utiliserMp4Muxer = Boolean(support && support.supported);
+			} catch (e) {
+				utiliserMp4Muxer = false;
+			}
+		}
 
-				if (!estMp4 && typeof ysFixWebmDuration === 'function') {
-					blob = await ysFixWebmDuration(blob, dureeReelleMs);
+		let muxer = null;
+		let videoEncoder = null;
+		let encoderEnErreur = false;
+		let recorder = null;
+		let chunks = [];
+		let promesseFinVideo = null;
+		let frameIndex = 0;
+		const debutEnregistrementMs = performance.now();
+
+		if (utiliserMp4Muxer) {
+			muxer = new Mp4Muxer.Muxer({
+				target: new Mp4Muxer.ArrayBufferTarget(),
+				video: { codec: 'avc', width: outW, height: outH, frameRate: 30 },
+				fastStart: 'in-memory',
+				firstTimestampBehavior: 'offset'
+			});
+
+			videoEncoder = new VideoEncoder({
+				output: (chunk, meta) => {
+					if (!encoderEnErreur) muxer.addVideoChunk(chunk, meta);
+				},
+				error: (e) => {
+					console.error("Erreur encodage MP4 :", e);
+					encoderEnErreur = true;
 				}
+			});
 
-				const titreBrut = (document.getElementById('input-title')?.value || "animation_coup")
-					.trim().replace(/[/\\?%*:|"<>]/g, '-').substring(0, 80) || "animation_coup";
+			videoEncoder.configure(configEncoder);
+		} else {
+			const mimeType = [
+				'video/mp4;codecs=avc1',
+				'video/mp4',
+				'video/webm;codecs=vp9',
+				'video/webm'
+			].find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
 
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = `${titreBrut}.${ext}`;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
-				if (typeof window.afficherToast === "function") {
-					window.afficherToast(estAnglais ? "🎬 Video exported!" : "🎬 Vidéo enregistrée !");
-				}
+			const canvasStream = recCanvas.captureStream(30);
+			recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: 18000000 });
+			recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
-				resolve();
-			};
-		});
+			promesseFinVideo = new Promise(resolve => {
+				recorder.onstop = () => {
+					const estMp4 = mimeType.includes('mp4');
+					resolve({
+						blob: new Blob(chunks, { type: mimeType }),
+						ext: estMp4 ? 'mp4' : 'webm'
+					});
+				};
+			});
+			recorder.start();
+		}
 
-		// Synchronisation directe avec chaque nouvelle image réelle du flux vidéo
 		const utiliserVideoFrameCallback = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 
 		const copierFrame = () => {
 			if (arretCapture) return;
-			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+
+			if (utiliserMp4Muxer && videoEncoder && videoEncoder.state === 'configured' && !encoderEnErreur) {
+				try {
+					const timestampUs = Math.round(frameIndex * (1_000_000 / 30));
+					const durationUs = Math.round(1_000_000 / 30);
+					const frame = new VideoFrame(recCanvas, { timestamp: timestampUs, duration: durationUs });
+					videoEncoder.encode(frame, { keyFrame: frameIndex % 30 === 0 });
+					frame.close();
+					frameIndex++;
+				} catch (errFrame) {
+					console.error("Erreur frame MP4 :", errFrame);
+					encoderEnErreur = true;
+				}
+			}
 
 			if (utiliserVideoFrameCallback) {
 				video.requestVideoFrameCallback(copierFrame);
@@ -1577,11 +1608,8 @@ async function enregistrerAnimationGhostEnVideo() {
 			}
 		};
 
-		// 5. Démarrage sans découpage intermédiaire (évite les micro-gels toutes les 500 ms)
-		recorder.start();
 		copierFrame();
 		await new Promise(r => setTimeout(r, 300));
-
 
 		window.formeTactiqueSelectionnee = ghostCible;
 		const origRedessiner = window.redessinerToutesLesLignes;
@@ -1594,33 +1622,56 @@ async function enregistrerAnimationGhostEnVideo() {
 
 		lancerAnimationGhost();
 
-		// Attend la fin réelle de l'animation (baguette + toutes les billes)
 		if (window._promesseFinAnimGhost) {
 			await window._promesseFinAnimGhost;
 		}
 
-		// Capture les images fixes pendant 1,5 seconde après l'arrêt complet
 		await new Promise(r => setTimeout(r, 1500));
-
 		window.redessinerToutesLesLignes = origRedessiner;
+		arretCapture = true;
 
-		// Vide le dernier morceau de vidéo avant d'arrêter l'enregistrement
-		if (recorder.state === 'recording') {
+		let resultatFinal = null;
+		if (utiliserMp4Muxer && videoEncoder && !encoderEnErreur && frameIndex > 0) {
+			await videoEncoder.flush();
+			videoEncoder.close();
+			muxer.finalize();
+			resultatFinal = {
+				blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }),
+				ext: 'mp4'
+			};
+		} else if (recorder && recorder.state === 'recording') {
 			recorder.requestData();
 			await new Promise(r => setTimeout(r, 150));
-			arretCapture = true;
 			recorder.stop();
-		} else {
-			arretCapture = true;
+			resultatFinal = await promesseFinVideo;
 		}
-		await promesseFinVideo;
 
+		if (resultatFinal && resultatFinal.blob && resultatFinal.blob.size > 0) {
+			const url = URL.createObjectURL(resultatFinal.blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `${titreBrut}.${resultatFinal.ext}`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+			if (typeof window.afficherToast === "function") {
+				window.afficherToast(estAnglais
+					? `🎬 Video exported (.${resultatFinal.ext})!`
+					: `🎬 Vidéo enregistrée (.${resultatFinal.ext}) !`);
+			}
+		} else if (typeof window.afficherToast === "function") {
+			window.afficherToast("❌ Échec de génération de la vidéo.");
+		}
 	} catch (err) {
 		if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
 			console.error("Erreur lors de l'enregistrement vidéo :", err);
+			if (typeof window.afficherToast === "function") {
+				window.afficherToast(`❌ Erreur vidéo : ${err.message}`);
+			}
 		}
 	} finally {
-		
 		arretCapture = true;
 		window.enregistrementVideoEnCours = false;
 
@@ -1641,6 +1692,7 @@ async function enregistrerAnimationGhostEnVideo() {
 		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
 	}
 }
+
 
 
 
