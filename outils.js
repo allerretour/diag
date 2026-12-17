@@ -1196,6 +1196,17 @@ const blob = new Blob([JSON.stringify(donneesExport, null, 4)], {
 		} else {
 			throw new Error("Format de configuration non reconnu");
 		}
+		
+		// 0. Désélectionner systématiquement toute bille, forme tactile, Ghost ou badge actif
+window.formeTactiqueSelectionnee = null;
+if (window.billeSelectionneeCourante) {
+	window.billeSelectionneeCourante.style.outline = 'none';
+	window.billeSelectionneeCourante.style.outlineOffset = '';
+	window.billeSelectionneeCourante = null;
+}
+const badgeEpaisseur = document.getElementById('line-thickness-live-badge');
+if (badgeEpaisseur) badgeEpaisseur.remove();
+
 
 		// 1. Ajuster le sélecteur de jeu
 		if (ballsCountSelect) {
