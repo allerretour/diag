@@ -175,12 +175,15 @@ if (btnScreenshot) {
 					a.click();
 					document.body.removeChild(a);
 					URL.revokeObjectURL(url);
+					window.afficherToast(estAnglais ? "📸 Screenshot saved!" : "📸 Capture d'écran enregistrée !");
+
 				}, 'image/png');
 
 			} catch (err) {
 				if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
 					console.error("Erreur lors de la capture d'écran :", err);
-					alert(msgI18n('erreurCaptureEchec'));
+					window.afficherToast(`❌ ${msgI18n('erreurCaptureEchec')}`);
+
 				}
 			} finally {
 				window.captureEcranEnCours = false;
@@ -1030,6 +1033,8 @@ const blob = new Blob([JSON.stringify(donneesExport, null, 4)], {
 			a.click();
 			document.body.removeChild(a);
 			URL.revokeObjectURL(url);
+			window.afficherToast(estAnglais ? "💾 Diagram exported!" : "💾 Diagramme exporté !");
+
 		});
 	}
 
@@ -1132,6 +1137,8 @@ const blob = new Blob([JSON.stringify(donneesExport, null, 4)], {
 
 			document.body.removeChild(a);
 			URL.revokeObjectURL(url);
+			window.afficherToast(estAnglais ? "📄 Positions exported!" : "📄 Positions exportées !");
+
 		});
 	}
 
@@ -1361,14 +1368,16 @@ async function traiterFichiersDiag(fileList) {
 				const extraits = (await Promise.all(promessesZip)).filter(item => item !== null);
 				resultats.push(...extraits);
 			} catch (err) {
-	alert(msgI18n('erreurZip'));
+	window.afficherToast(`⚠️ ${msgI18n('erreurZip')}`);
+
 }
 
 		}
 	}
 
 	if (resultats.length === 0) {
-	alert(msgI18n('aucunDiagValide'));
+	window.afficherToast(`⚠️ ${msgI18n('aucunDiagValide')}`);
+
 	return;
 }
 
@@ -1653,6 +1662,8 @@ window.creerDiagrammeDepuisPositionFinale = function() {
 
 	appliquerDonneesConfiguration(nouveauDiagramme.donnees);
 	majBarreNavigationPlaylist();
+	window.afficherToast(estAnglais ? "📸 New diagram added to series" : "📸 Nouveau diagramme ajouté à la série");
+
 };
 
 
@@ -1704,6 +1715,8 @@ async function exporterPlaylistEnZip() {
 	a.click();
 	document.body.removeChild(a);
 	URL.revokeObjectURL(a.href);
+	window.afficherToast(estAnglais ? "📦 ZIP series exported!" : "📦 Série ZIP exportée !");
+
 }
 
 // 1. Fonction pour déplacer le diagramme actuel vers le haut (-1) ou vers le bas (+1)
@@ -1815,12 +1828,14 @@ function majBarreNavigationPlaylist() {
 
 
 	document.getElementById('btn-diag-share-one').onclick = async () => {
-		const btn = document.getElementById('btn-diag-share-one');
-		const lien = await genererLienPartage(true);
-		await navigator.clipboard.writeText(lien);
-		btn.innerText = "✅";
-		setTimeout(() => { btn.innerText = "🔗"; }, 2000);
-	};
+	const btn = document.getElementById('btn-diag-share-one');
+	const lien = await genererLienPartage(true);
+	await navigator.clipboard.writeText(lien);
+	window.afficherToast(estAnglais ? "🔗 Share link copied!" : "🔗 Lien de partage copié !");
+	btn.innerText = "✅";
+	setTimeout(() => { btn.innerText = "🔗"; }, 2000);
+};
+
 
 	document.getElementById('btn-diag-close').onclick = () => {
 		window.playlistDiag = [];
@@ -1991,21 +2006,19 @@ if (btnStartPlaylist) {
 
 	// Écouteur du bouton "🔗 Lien"
 	const btnShareLink = document.getElementById('btn-share-link');
-	if (btnShareLink) {
-		btnShareLink.addEventListener('click', async () => {
-			try {
-				const lienComplet = await genererLienPartage(true);
-				await navigator.clipboard.writeText(lienComplet);
-				const texteOriginal = btnShareLink.innerText;
-				btnShareLink.innerText = "✅ Copié !";
-				setTimeout(() => { btnShareLink.innerText = texteOriginal; }, 2500);
-			} catch (err) {
-				const lienSecours = await genererLienPartage(true);
-				prompt(msgI18n('promptLienSecours'), lienSecours);
+if (btnShareLink) {
+	btnShareLink.addEventListener('click', async () => {
+		try {
+			const lienComplet = await genererLienPartage(true);
+			await navigator.clipboard.writeText(lienComplet);
+			window.afficherToast(estAnglais ? "🔗 Share link copied!" : "🔗 Lien de partage copié !");
+		} catch (err) {
+			const lienSecours = await genererLienPartage(true);
+			prompt(msgI18n('promptLienSecours'), lienSecours);
+		}
+	});
+}
 
-			}
-		});
-	}
 
 	// Lecture automatique du lien à l'ouverture de la page
 	async function chargerDepuisLienUrl() {
@@ -2635,6 +2648,8 @@ if (btnStartPlaylist) {
 				a.click();
 				document.body.removeChild(a);
 				URL.revokeObjectURL(a.href);
+				window.afficherToast(estAnglais ? "🎲 Progressive series exported!" : "🎲 Série progressive exportée !");
+
 			});
 		});
 	}
@@ -2737,6 +2752,9 @@ if (btnResetTable) {
 		window.indexPlaylistCourant = 0;
 		if (typeof majBarreNavigationPlaylist === "function") majBarreNavigationPlaylist();
 
+		window.afficherToast(estAnglais ? "🔄 Table reset" : "🔄 Table réinitialisée");
+
+		
 		btnResetTable.blur();
 	});
 }
@@ -2954,4 +2972,39 @@ window.addEventListener('beforeunload', sauvegarderDansLocalStorage);
 		btn.addEventListener('click', majCurseurOutil);
 		btn.addEventListener('touchstart', majCurseurOutil, { passive: true });
 	});
+	
+	
+	
+	
+	
+	window.afficherToast = function(message, duree = 2500) {
+	const conteneur = document.querySelector('dialog[open]') || document.body;
+	let toast = document.getElementById('app-toast');
+
+	if (!toast) {
+		toast = document.createElement('div');
+		toast.id = 'app-toast';
+		toast.style.cssText = `
+			position: fixed; bottom: 20px; right: 20px; z-index: 10000;
+			background: rgba(11, 15, 23, 0.95); color: #fff; padding: 10px 16px;
+			border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+			font-family: system-ui, sans-serif; font-size: 13px; font-weight: 600;
+			box-shadow: 0 6px 20px rgba(0,0,0,0.5); transition: opacity 0.25s ease;
+			pointer-events: none;
+		`;
+	}
+
+	if (toast.parentElement !== conteneur) {
+		conteneur.appendChild(toast);
+	}
+
+	toast.textContent = message;
+	toast.style.opacity = '1';
+	clearTimeout(toast._timer);
+	toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, duree);
+};
+
+
+	
+
 

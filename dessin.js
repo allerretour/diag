@@ -1555,6 +1555,10 @@ async function enregistrerAnimationGhostEnVideo() {
 				a.click();
 				document.body.removeChild(a);
 				URL.revokeObjectURL(url);
+				if (typeof window.afficherToast === "function") {
+					window.afficherToast(estAnglais ? "🎬 Video exported!" : "🎬 Vidéo enregistrée !");
+				}
+
 				resolve();
 			};
 		});
