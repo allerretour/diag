@@ -221,6 +221,7 @@ window.TRAD_OUTILS = estAnglais ? {
 	ghostFinAuto:      "📌 End: Auto",
 	ghostFinCourt:     "📌 End",
 	ghostAutoCourt:    "🔄 Auto",
+	ghostJump: 			"🦘 Jump",
 	
 	titles: {
 
@@ -275,6 +276,7 @@ window.TRAD_OUTILS = estAnglais ? {
 		ghostMaintenir:    "Keep balls at their final resting position after the shot",
 		ghostJouer:        "Play shot animation (Spacebar)",
 		ghostReplacer:     "Reset balls to their starting position (Spacebar)",
+		ghostModeJump: 		"Toggle Jump Shot mode (passes over blocking balls)",
 
 
 		
@@ -478,6 +480,7 @@ msg: {
 	ghostFinAuto:      "📌 Fin : Auto",
 	ghostFinCourt:     "📌 Fin",
 	ghostAutoCourt:    "🔄 Auto",
+	ghostJump: "🦘 Jump",
 	
 	titles: {
 		optExport: "Exporter le JSON",
@@ -531,6 +534,7 @@ msg: {
 		ghostMaintenir:    "Maintenir les billes à leur position finale après le coup",
 		ghostJouer:        "Jouer l'animation du coup (Barre d'espace)",
 		ghostReplacer:     "Replacer les billes à leur position de départ (Barre d'espace)",
+		ghostModeJump: "Activer/Désactiver le mode Jump Shot (passe au-dessus des billes)",
 
 
 

@@ -454,7 +454,12 @@ window.replacerBillesApresAnimation = function() {
 
 	window.etatInitialBillesAvantAnim.forEach(({ el, etatInit }) => {
 	el.classList.remove('pocketing');
+	el.style.transform = '';
+	el.style.boxShadow = '';
+	el.style.zIndex = '10';
 	el.style.removeProperty('--drop-duration');
+	
+
 	el.style.removeProperty('--num-x');
 	el.style.removeProperty('--num-y');
 	el.style.removeProperty('--num-rot');
@@ -995,9 +1000,41 @@ function lancerAnimationGhost() {
 				}
 			}
 
+			// =================================================================
+			// ---> INSÉREZ LE CODE DU JUMP SHOT JUSTE ICI <---
+			// =================================================================
+			const ratioAtterrissage = forme.jumpLandingRatio ?? 1.0;
+			const tempsAtterrissageMs = tempsImpactMs * ratioAtterrissage;
+
+			if (forme.modeJump && ecoule < tempsAtterrissageMs && tempsAtterrissageMs > 0) {
+				const tVol = Math.max(0, Math.min(1, ecoule / tempsAtterrissageMs));
+				const altitude = Math.sin(tVol * Math.PI);
+
+				// Plus l'atterrissage est loin de la cible, plus la bille monte haut vers la caméra
+				const eloignementObjet = 1 - ratioAtterrissage;
+				const amplitudeSaut = 0.22 + Math.pow(eloignementObjet, 1.25) * 0.85;
+
+				const scaleSaut = 1 + altitude * amplitudeSaut;
+				const ombreX = 4 + altitude * (10 + amplitudeSaut * 28);
+				const ombreY = 6 + altitude * (12 + amplitudeSaut * 34);
+				const flouOmbre = Math.round(6 + altitude * (8 + amplitudeSaut * 14));
+
+				cueBall.style.transform = `scale(${scaleSaut.toFixed(2)})`;
+				cueBall.style.boxShadow = `${ombreX.toFixed(0)}px ${ombreY.toFixed(0)}px ${flouOmbre}px rgba(0, 0, 0, 0.42)`;
+				cueBall.style.zIndex = "30";
+			} else {
+				cueBall.style.transform = "";
+				cueBall.style.boxShadow = "";
+				cueBall.style.zIndex = "10";
+			}
+
+
+			// =================================================================
+
 			if (animData.blancheEmpochee) {
 				declencherChuteProportionnelle(cueBall, chronoBlanche, ecoule);
 			}
+
 
 			// 2. Mouvement et roulement des autres billes en cascade
 			animsCascade.forEach((item, idx) => {
@@ -1027,6 +1064,11 @@ function lancerAnimationGhost() {
 			} else {
 const nettoyerBille = (el, etatInit) => {
 	el.classList.remove('pocketing');
+	
+	el.style.transform = '';
+	el.style.boxShadow = '';
+	el.style.zIndex = '10';
+	
 	el.style.removeProperty('--drop-duration');
 	el.style.removeProperty('--num-x');
 	el.style.removeProperty('--num-y');
@@ -1067,6 +1109,11 @@ const nettoyerBille = (el, etatInit) => {
 
 								if (window.maintenirPositionFinaleGhost) {
 					setTimeout(() => {
+						
+						cueBall.style.transform = '';
+						cueBall.style.boxShadow = '';
+						cueBall.style.zIndex = '10';
+						
 						if (animData.blancheEmpochee) cueBall.style.display = 'none';
 						animsCascade.forEach(item => {
 							if (item.empoche) item.el.style.display = 'none';
@@ -1146,10 +1193,25 @@ function animerBaguette(maintenant) {
 			cueEl.style.display = 'none';
 			return;
 		}
+				const ratioLandAnim = forme.jumpLandingRatio ?? 1.0;
+		const rotYAnim = Math.round(-36 - (1 - ratioLandAnim) * 24);
+		const scXAnim = (0.64 - (1 - ratioLandAnim) * 0.20).toFixed(2);
+		const ombreYAnim = Math.round(16 + (1 - ratioLandAnim) * 12);
 
-		cueEl.style.transform = `rotate(${angleDegBaguette}deg) translateX(${decalagePx}px)`;
+		const perspectiveJump = forme.modeJump ? `perspective(240px) rotateY(${rotYAnim}deg) scaleX(${scXAnim})` : "";
+		const decalageAjuste = forme.modeJump ? (decalagePx * 0.65) : decalagePx;
+
+		cueEl.style.filter = forme.modeJump
+			? `drop-shadow(0 ${ombreYAnim}px 10px rgba(0, 0, 0, 0.45))`
+			: 'drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6))';
+
+		cueEl.style.transform = `rotate(${angleDegBaguette}deg) translateX(${decalageAjuste}px) ${perspectiveJump}`;
+
 		requestAnimationFrame(animerBaguette);
 	}
+
+
+
 
 	requestAnimationFrame(animerBaguette);
 }
@@ -1288,6 +1350,35 @@ function majBarreReglageGhost() {
 		btnTangente.addEventListener('touchstart', alternerTangente, { passive: false });
 		btnTangente.addEventListener('mousedown', (e) => { if (e.button === 0) alternerTangente(e); });
 		barre.appendChild(btnTangente);
+		
+		
+		// --- BOUTON JUMP SHOT ---
+const btnJump = document.createElement('button');
+btnJump.type = 'button';
+btnJump.id = 'btn-ghost-jump-mode';
+btnJump.style.cssText = `${styleBoutonBase} background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);`;
+
+const alternerModeJump = (e) => {
+	if (e.cancelable) e.preventDefault();
+	e.stopPropagation();
+	const forme = window.formeTactiqueSelectionnee;
+	if (!forme || !forme.estGhostBall) return;
+
+	forme.modeJump = !forme.modeJump;
+	if (forme.modeJump) {
+		forme.modeBandeAvant = false; // Un jump est un tir direct par-dessus un obstacle
+		forme.pointRebond = null;
+	}
+	forme.expireBadgeLe = Date.now() + 2500;
+	window.redessinerToutesLesLignes();
+};
+
+btnJump.addEventListener('touchstart', alternerModeJump, { passive: false });
+btnJump.addEventListener('mousedown', (e) => { if (e.button === 0) alternerModeJump(e); });
+barre.appendChild(btnJump);
+
+
+
 
 
 
@@ -1367,6 +1458,18 @@ function majBarreReglageGhost() {
 		btnBandeEl.style.borderColor = f.modeBandeAvant ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
 	}
 
+	
+	const btnJumpEl = document.getElementById('btn-ghost-jump-mode');
+if (btnJumpEl) {
+	btnJumpEl.innerText = T.ghostJump || '🦘 Jump';
+	btnJumpEl.title = TT.ghostModeJump || "Activer/Désactiver le mode Jump Shot";
+	btnJumpEl.style.background = f.modeJump ? 'rgba(245, 158, 11, 0.35)' : 'rgba(255, 255, 255, 0.14)';
+	btnJumpEl.style.borderColor = f.modeJump ? '#f59e0b' : 'rgba(255, 255, 255, 0.25)';
+}
+
+	
+	
+	
 	const btnTangenteEl = document.getElementById('btn-ghost-toggle-tangente');
 	if (btnTangenteEl) {
 		btnTangenteEl.innerText = f.masquerTangente
@@ -2687,6 +2790,26 @@ if (f._modeEditionLigne === 'orienter-objet-ghost') {
 }
 
 
+			// CAS JUMP : Réglage du point d'atterrissage le long de la trajectoire
+			if (f._modeEditionLigne === 'move-jump-landing' && f.blancheCentre && f.points && f.points.length > 0) {
+				const bx = f.blancheCentre.x;
+				const by = f.blancheCentre.y;
+				const gx = f.points[0].x;
+				const gy = f.points[0].y;
+				const dx = gx - bx;
+				const dy = gy - by;
+				const lenSq = dx * dx + dy * dy;
+
+				if (lenSq > 1) {
+					const proj = ((coords.x - bx) * dx + (coords.y - by) * dy) / lenSq;
+					// Aimantation douce à 100% si proche du Ghost (sauf si Shift est maintenu)
+					f.jumpLandingRatio = (!e.shiftKey && proj > 0.94)
+						? 1.0
+						: Math.max(0.15, Math.min(1.0, proj));
+				}
+				window.redessinerToutesLesLignes();
+				return;
+			}
 
 
 
@@ -3706,8 +3829,10 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 
 	
-	// --- CALCUL DU POURCENTAGE D'IMPACT, CÔTÉ ET ANGLE DE COUPE ---
+		// --- CALCUL DU POURCENTAGE D'IMPACT, CÔTÉ ET ANGLE DE COUPE ---
 	const estModeBande = Boolean(donneeFigee && (donneeFigee.modeBandeAvant || donneeFigee.pointRebond));
+	const estModeJump = Boolean(donneeFigee && donneeFigee.modeJump);
+
 
 	if (cibleCentre && blancheCentre) {
 		const T = window.TRAD_OUTILS || {};
@@ -3973,6 +4098,80 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 	// --- TRACÉ DU COULOIR DE LA BILLE BLANCHE (Multi-bandes & 360° libre) ---
 	if (blancheCentre) {
 		ctx.save();
+		
+			if (estModeJump && pointsRebondsSuccessifs.length === 0) {
+		const ratioAtterrissage = (donneeFigee && donneeFigee.jumpLandingRatio !== undefined)
+			? donneeFigee.jumpLandingRatio
+			: 1.0;
+
+		const landX = blancheCentre.x + (ghostX - blancheCentre.x) * ratioAtterrissage;
+		const landY = blancheCentre.y + (ghostY - blancheCentre.y) * ratioAtterrissage;
+
+		const midX = (blancheCentre.x + landX) / 2;
+		const midY = (blancheCentre.y + landY) / 2;
+		const distVol = Math.hypot(landX - blancheCentre.x, landY - blancheCentre.y);
+
+		// Plus le point d'atterrissage est loin du Ghost (ratioAtterrissage faible),
+		// plus la cloche monte haut (courbe exponentielle pour un saut court et très haut).
+		const eloignementObjet = 1 - ratioAtterrissage; // 0 (sur la cible) -> 0.85 (très loin de la cible)
+		const hauteurBase = distVol * 0.22;
+		const bonusCloche = Math.pow(eloignementObjet, 1.35) * 95;
+		const hauteurArc = Math.min(115, Math.max(12, hauteurBase + bonusCloche));
+
+
+
+		// 1. Ombre au sol sous la phase de vol
+		ctx.beginPath();
+		ctx.setLineDash([2, 4]);
+		ctx.lineWidth = 1.5;
+		ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+		ctx.moveTo(blancheCentre.x, blancheCentre.y);
+		ctx.lineTo(landX, landY);
+		ctx.stroke();
+
+		// 2. Arc aérien (de la blanche jusqu'au point d'atterrissage)
+		ctx.beginPath();
+		ctx.setLineDash([5, 4]);
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = estCoupImpossible ? "#e74c3c" : "#f59e0b";
+		ctx.moveTo(blancheCentre.x, blancheCentre.y);
+		ctx.quadraticCurveTo(midX, midY - hauteurArc, landX, landY);
+		ctx.stroke();
+
+		// 3. Phase de roulage au sol (si l'atterrissage a lieu avant le Ghost)
+		if (ratioAtterrissage < 0.99) {
+			ctx.beginPath();
+			ctx.setLineDash([]);
+			ctx.lineWidth = rayon * 2;
+			ctx.lineCap = "round";
+			ctx.strokeStyle = estCoupImpossible ? "rgba(231, 76, 60, 0.14)" : "rgba(255, 255, 255, 0.14)";
+			ctx.moveTo(landX, landY);
+			ctx.lineTo(ghostX, ghostY);
+			ctx.stroke();
+
+			ctx.beginPath();
+			ctx.setLineDash([4, 4]);
+			ctx.lineWidth = 1.8;
+			ctx.strokeStyle = estCoupImpossible ? "rgba(231, 76, 60, 0.8)" : "#ffffff";
+			ctx.moveTo(landX, landY);
+			ctx.lineTo(ghostX, ghostY);
+			ctx.stroke();
+		}
+
+		// 4. Poignée interactive du point d'atterrissage
+		const estSelectionne = (window.formeTactiqueSelectionnee === donneeFigee);
+		ctx.beginPath();
+		ctx.setLineDash([]);
+		ctx.arc(landX, landY, estSelectionne ? 5.5 : 4, 0, 2 * Math.PI);
+		ctx.fillStyle = "#f59e0b";
+		ctx.fill();
+		if (estSelectionne) {
+			ctx.lineWidth = 1.8;
+			ctx.strokeStyle = "#ffffff";
+			ctx.stroke();
+		}
+	} else {
+
 
 		const tracerCheminBlanche = () => {
 			ctx.beginPath();
@@ -4012,7 +4211,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			ctx.strokeStyle = "rgba(11, 15, 23, 0.75)";
 			ctx.stroke();
 		}
-
+	}
 
 		ctx.restore();
 	}
@@ -6496,21 +6695,40 @@ cueEl.innerHTML = `
 
 		const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-		if (cueEl) {
-				if (infosBaguette && dessinsVisibles && !window.etatInitialBillesAvantAnim) {
-			const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
-			const angleDeg = angleRad * (180 / Math.PI);
+			if (cueEl) {
+						if (infosBaguette && dessinsVisibles && !window.etatInitialBillesAvantAnim) {
+				const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
+				const angleDeg = angleRad * (180 / Math.PI);
 
-			cueEl.style.left = `${infosBaguette.bx}px`;
-			cueEl.style.top = `${infosBaguette.by - 9.5}px`;
-			cueEl.style.transform = `rotate(${angleDeg}deg) translateX(15px)`;
-			cueEl.style.clipPath = 'none';
-			cueEl.style.display = 'block';
+				const ghostActif = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
+					? window.formeTactiqueSelectionnee
+					: [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+				const estJump = Boolean(ghostActif && ghostActif.modeJump);
+
+				// Plus l'atterrissage est proche de la blanche (ratio faible), plus la queue est redressée
+				const ratioLand = ghostActif?.jumpLandingRatio ?? 1.0;
+				const rotY = Math.round(-36 - (1 - ratioLand) * 24);
+				const scX = (0.64 - (1 - ratioLand) * 0.20).toFixed(2);
+				const ombreY = Math.round(16 + (1 - ratioLand) * 12);
+
+				cueEl.style.left = `${infosBaguette.bx}px`;
+				cueEl.style.top = `${infosBaguette.by - 9.5}px`;
+				cueEl.style.transform = estJump
+					? `rotate(${angleDeg}deg) translateX(8px) perspective(240px) rotateY(${rotY}deg) scaleX(${scX})`
+					: `rotate(${angleDeg}deg) translateX(15px)`;
+				cueEl.style.filter = estJump
+					? `drop-shadow(0 ${ombreY}px 10px rgba(0, 0, 0, 0.45))`
+					: 'drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6))';
+				cueEl.style.clipPath = 'none';
+				cueEl.style.display = 'block';
+			} else {
+				cueEl.style.display = 'none';
+			}
+
 		}
-else {
-			cueEl.style.display = 'none';
-		}
-	}
+
+
+
 
 
 

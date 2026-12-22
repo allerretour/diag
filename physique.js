@@ -1002,6 +1002,21 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 			}
 		}
 	}
+	
+	
+		// 1 bis. Poignée d'atterrissage du Jump Shot (sur l'axe blanche -> Ghost)
+	if (dessin.modeJump && dessin.blancheCentre && dessin.points && dessin.points.length > 0) {
+		const ratioAtterrissage = dessin.jumpLandingRatio ?? 1.0;
+		const landX = dessin.blancheCentre.x + (dessin.points[0].x - dessin.blancheCentre.x) * ratioAtterrissage;
+		const landY = dessin.blancheCentre.y + (dessin.points[0].y - dessin.blancheCentre.y) * ratioAtterrissage;
+
+		if (estProchePoint(clicX, clicY, landX, landY, 20)) {
+			dessin._modeEditionLigne = 'move-jump-landing';
+			return dessin;
+		}
+	}
+
+	
 
 	// 2. Point bleu de rebond avant impact (mode 1 Bande)
 	if (dessin.pointRebond && estProchePoint(clicX, clicY, dessin.pointRebond.x, dessin.pointRebond.y, 22)) {
