@@ -2585,6 +2585,130 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 
 				if (window.formeTactiqueSelectionnee.estGhostBall) {
 			const f = window.formeTactiqueSelectionnee;
+			
+			
+			if (f._modeEditionLigne === 'orienter-rebond-avant-ghost') {
+				const cheminB = f._animData?.cheminBlanche || [];
+				const rebondIdx = f._indexSegmentEdition;
+				const estPoigneeVerteFinale = (rebondIdx === 99);
+
+				if (!Array.isArray(f.anglesBandeAvantManuels)) f.anglesBandeAvantManuels = [];
+
+				// --- CAS A : Glissement du POINT VERT final (allongement / raccourcissement / rebonds) ---
+				if (estPoigneeVerteFinale && cheminB.length >= 3) {
+					const minBX = 31, maxBX = 761, minBY = 30, maxBY = 370;
+					const seuilAimantEntree = 7;
+					const seuilAimantRetour = 10;
+
+					const calculerDistanceVersBande = (px, py, angle) => {
+						const cos = Math.cos(angle);
+						const sin = Math.sin(angle);
+						let d = Infinity;
+						if (cos > 0.0001) d = Math.min(d, (maxBX - px) / cos);
+						else if (cos < -0.0001) d = Math.min(d, (minBX - px) / cos);
+						if (sin > 0.0001) d = Math.min(d, (maxBY - py) / sin);
+						else if (sin < -0.0001) d = Math.min(d, (minBY - py) / sin);
+						return d;
+					};
+
+					const nbSegmentsApres1reBande = cheminB.length - 2;
+
+					if (nbSegmentsApres1reBande > 1) {
+						const idxDernierSeg = nbSegmentsApres1reBande - 1;
+						let energieJusquAuDernierRebond = 0;
+						let coeffEnergie = 1.0;
+
+						for (let i = 1; i <= idxDernierSeg; i++) {
+							const segDist = Math.hypot(cheminB[i + 1].x - cheminB[i].x, cheminB[i + 1].y - cheminB[i].y);
+							energieJusquAuDernierRebond += segDist / coeffEnergie;
+							coeffEnergie *= 0.82;
+						}
+
+						const dernierRebond = cheminB[cheminB.length - 2];
+						const finActuelle = cheminB[cheminB.length - 1];
+						const anglePrecedent = Math.atan2(finActuelle.y - dernierRebond.y, finActuelle.x - dernierRebond.x);
+
+						const dx = coords.x - dernierRebond.x;
+						const dy = coords.y - dernierRebond.y;
+						const distBrute = Math.hypot(dx, dy);
+						const projSignee = dx * Math.cos(anglePrecedent) + dy * Math.sin(anglePrecedent);
+
+						if (!e.shiftKey && Math.abs(projSignee) <= seuilAimantRetour) {
+							f.anglesBandeAvantManuels.length = idxDernierSeg;
+							f.longueurBandeAvantManuelle = Math.max(15, energieJusquAuDernierRebond);
+						} else {
+							const nouvelAngle = Math.atan2(dy, dx);
+							let distSeg = distBrute;
+
+							if (!e.shiftKey) {
+								const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
+								if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
+									distSeg = distProchaineBande;
+								} else if (distSeg > distProchaineBande) {
+									distSeg += 25;
+								}
+							}
+
+							f.anglesBandeAvantManuels[idxDernierSeg] = nouvelAngle;
+							f.longueurBandeAvantManuelle = Math.max(15, energieJusquAuDernierRebond + (distSeg / coeffEnergie));
+						}
+					} else {
+						const premierRebond = cheminB[1];
+						f.anglesBandeAvantManuels = [];
+						const angleCourant = Math.atan2(coords.y - premierRebond.y, coords.x - premierRebond.x);
+						let longueurCourante = Math.max(15, Math.hypot(coords.x - premierRebond.x, coords.y - premierRebond.y));
+
+						if (!e.shiftKey) {
+							const distDeuxiemeBande = calculerDistanceVersBande(premierRebond.x, premierRebond.y, angleCourant);
+							if (Math.abs(longueurCourante - distDeuxiemeBande) <= seuilAimantEntree) {
+								longueurCourante = distDeuxiemeBande;
+							} else if (longueurCourante > distDeuxiemeBande) {
+								longueurCourante += 25;
+							}
+						}
+
+						f.anglesBandeAvantManuels[0] = angleCourant;
+						f.longueurBandeAvantManuelle = longueurCourante;
+					}
+				}
+				// --- CAS B : Glisser un POINT BLEU intermédiaire le long des 4 bandes ---
+				else if (!estPoigneeVerteFinale) {
+					const ptPrecedent = cheminB[rebondIdx];
+					if (ptPrecedent) {
+						const minX = 31, maxX = 761, minY = 30, maxY = 370;
+
+						const distHaut = Math.abs(coords.y - minY);
+						const distBas = Math.abs(coords.y - maxY);
+						const distGauche = Math.abs(coords.x - minX);
+						const distDroite = Math.abs(coords.x - maxX);
+						const minDist = Math.min(distHaut, distBas, distGauche, distDroite);
+
+						let rx = Math.max(minX, Math.min(maxX, coords.x));
+						let ry = Math.max(minY, Math.min(maxY, coords.y));
+
+						if (minDist === distHaut) ry = minY;
+						else if (minDist === distBas) ry = maxY;
+						else if (minDist === distGauche) rx = minX;
+						else if (minDist === distDroite) rx = maxX;
+
+						f.anglesBandeAvantManuels[rebondIdx - 1] = Math.atan2(ry - ptPrecedent.y, rx - ptPrecedent.x);
+						f.anglesBandeAvantManuels.length = rebondIdx;
+						if (f.longueurBandeAvantManuelle) {
+							f.longueurBandeAvantManuelle = Math.max(f.longueurBandeAvantManuelle, 1600);
+						}
+					}
+				}
+
+				f.expireBadgeLe = Date.now() + 2500;
+				window.redessinerToutesLesLignes();
+				return;
+			}
+
+
+
+		
+			
+			
 
 if (f._modeEditionLigne === 'orienter-tangente-ghost') {
 	const origine = f.points[0];
@@ -2810,6 +2934,47 @@ if (f._modeEditionLigne === 'orienter-objet-ghost') {
 				window.redessinerToutesLesLignes();
 				return;
 			}
+			
+						// CAS DIRECT SANS CIBLE : Glisser le point vert pour allonger, réduire ou orienter la ligne
+			if (f._modeEditionLigne === 'allonger-ligne-directe-ghost') {
+				const minX = 31, maxX = 761, minY = 30, maxY = 370;
+				const gx = Math.max(minX, Math.min(maxX, coords.x));
+				const gy = Math.max(minY, Math.min(maxY, coords.y));
+
+				// Vérifie uniquement un contact direct avec une bille (< 24px)
+				let billeTouchee = null;
+				if (!e.shiftKey && Array.isArray(activeBalls)) {
+					for (const ball of activeBalls) {
+						if (ball.style.display !== 'none' && ball.getAttribute('data-id') !== '0') {
+							const bx = (parseFloat(ball.style.left) || 0) + 12;
+							const by = (parseFloat(ball.style.top) || 0) + 12;
+							if (Math.hypot(gx - bx, gy - by) < 24) {
+								billeTouchee = true;
+								break;
+							}
+						}
+					}
+				}
+
+				if (billeTouchee) {
+					const resDirect = dessinerBilleFantome(gx, gy, f.couleur);
+					f.points = [{ x: resDirect.x, y: resDirect.y }];
+					f.cibleCentre = resDirect.cibleCentre;
+					f.blancheCentre = resDirect.blancheCentre;
+					f.couleurCible = resDirect.couleurCible;
+				} else {
+					f.points = [{ x: gx, y: gy }];
+					f.cibleCentre = null;
+				}
+
+				f.enDeplacement = true;
+				f.expireBadgeLe = Date.now() + 2500;
+				window.redessinerToutesLesLignes();
+				return;
+			}
+
+
+
 
 
 
@@ -2836,7 +3001,8 @@ if (f._modeEditionLigne === 'orienter-objet-ghost') {
 				f.curseurLevier = null;
 				f.expireBadgeLe = Date.now() + 2500;
 
-
+				f.anglesBandeAvantManuels = [];
+				f.longueurBandeAvantManuelle = null;
 				const resultatRebond = dessinerBilleFantome(f.points[0].x, f.points[0].y, f.couleur, f);
 				let panneauImpact = window.dessinsSauvegardes.find(
 					d => d.estPointContact && d.lieAGhostId === f.ghostId
@@ -3969,20 +4135,32 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 		let curX = pointRebondBande.x;
 		let curY = pointRebondBande.y;
-		let curAngle = calculerAngleApresBande(
-			Math.atan2(curY - blancheCentre.y, curX - blancheCentre.x),
-			curX, curY, 0
-		);
+		let curAngle = (donneeFigee && Array.isArray(donneeFigee.anglesBandeAvantManuels) && donneeFigee.anglesBandeAvantManuels[0] !== undefined)
+			? donneeFigee.anglesBandeAvantManuels[0]
+			: calculerAngleApresBande(
+				Math.atan2(curY - blancheCentre.y, curX - blancheCentre.x),
+				curX, curY, 0
+			);
 
-				const MAX_BANDES = 6; // Autorise jusqu'à 6 bandes si la force est élevée
+
+				const MAX_BANDES = 12; // Autorise jusqu'à 12 bandes si la force est élevée
 		let billeToucheeParRebond = null;
 
 		// --- DISTANCE MAXIMALE CALIBRÉE SELON LA FORCE (10% à 100%) ---
 		// Ex: Force 1 (10%) = ~350 px | Force 5 (50%) = ~1250 px | Force 10 (100%) = ~2400 px
 		const forceEffective = forceRebond > 0 ? forceRebond : 5;
 		const distInitiale = Math.hypot(pointRebondBande.x - blancheCentre.x, pointRebondBande.y - blancheCentre.y);
-		const budgetTotalParcours = 200 + (Math.pow(forceEffective, 1.65) * 96);
-		let distRestanteBlanche = Math.max(120, budgetTotalParcours - distInitiale);
+				const budgetTotalParcours = 200 + (Math.pow(forceEffective, 1.65) * 96);
+		let distRestanteBlanche = (donneeFigee && donneeFigee.longueurBandeAvantManuelle)
+			? donneeFigee.longueurBandeAvantManuelle
+			: Math.max(120, budgetTotalParcours - distInitiale);
+			
+		if (donneeFigee && Array.isArray(donneeFigee.anglesBandeAvantManuels) && donneeFigee.anglesBandeAvantManuels.length > 0 && !donneeFigee.longueurBandeAvantManuelle) {
+			distRestanteBlanche = Math.max(distRestanteBlanche, 1600);
+		}
+
+
+
 
 		for (let rebondIdx = 0; rebondIdx < MAX_BANDES && distRestanteBlanche > 5; rebondIdx++) {
 			pointDepartTir = { x: curX, y: curY };
@@ -4047,9 +4225,30 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 
 			if (rebondIdx < MAX_BANDES - 1 && distRestanteBlanche > 5) {
 				pointsRebondsSuccessifs.push({ x: curX, y: curY });
-				curAngle = calculerAngleApresBande(curAngle, curX, curY, rebondIdx + 1);
+				const idxBandeSuivante = rebondIdx + 1;
+
+				// Utilise l'angle forcé manuellement s'il existe, sinon calcul physique automatique
+				if (donneeFigee && Array.isArray(donneeFigee.anglesBandeAvantManuels) && donneeFigee.anglesBandeAvantManuels[idxBandeSuivante] !== undefined) {
+					curAngle = donneeFigee.anglesBandeAvantManuels[idxBandeSuivante];
+				} else {
+					curAngle = calculerAngleApresBande(curAngle, curX, curY, idxBandeSuivante);
+				}
+			}
+
+
+			}
+		
+				// Sécurité : si la trajectoire s'est arrêtée pile sur une bande sans bille touchée,
+		// prolonge légèrement (14px) dans la direction du rebond pour dégager le point vert du point bleu
+		if (!billeToucheeParRebond && pointsRebondsSuccessifs.length > 0) {
+			const dernierRb = pointsRebondsSuccessifs[pointsRebondsSuccessifs.length - 1];
+			if (Math.hypot(ghostX - dernierRb.x, ghostY - dernierRb.y) < 10) {
+				const segApres = limiterAuTapis(dernierRb.x, dernierRb.y, curAngle, 16, false, 0);
+				ghostX = segApres.x;
+				ghostY = segApres.y;
 			}
 		}
+
 
 			if (billeToucheeParRebond) {
 			cibleCentre = billeToucheeParRebond.centre;
@@ -5065,15 +5264,15 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 
 	ctx.restore();
 	
-	// Synchronise la position du cadre de sélection avec la position physique du Ghost
-	if (donneeFigee && Array.isArray(donneeFigee.points)) {
-		donneeFigee.points = [{ x: ghostX, y: ghostY }];
+	// Synchronise la position et l'état de cible du Ghost
+	if (donneeFigee) {
+		if (Array.isArray(donneeFigee.points)) {
+			donneeFigee.points = [{ x: ghostX, y: ghostY }];
+		}
+		donneeFigee.cibleCentre = cibleCentre;
+		donneeFigee.couleurCible = couleurCible;
 	}
 
-		// Synchronise la position du cadre de sélection avec la position physique du Ghost
-	if (donneeFigee && Array.isArray(donneeFigee.points)) {
-		donneeFigee.points = [{ x: ghostX, y: ghostY }];
-	}
 
 	// Synchronisation automatique du panneau d'impact lié (Force, Effet, Mouvement)
 	if (donneeFigee && donneeFigee.ghostId) {
@@ -5100,13 +5299,14 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 		let blancheEmpocheeAnim = false;
 		const mapSegmentVersIndexAnim = new Map(); // Lie chaque segment de tangente à son index réel
 
-				if (blancheCentre) {
+		if (blancheCentre) {
 			cheminBlancheAnim.push({ x: blancheCentre.x, y: blancheCentre.y });
 			pointsRebondsSuccessifs.forEach(pt => {
 				rebondsBlanche.add(cheminBlancheAnim.length);
 				cheminBlancheAnim.push({ x: pt.x, y: pt.y });
 			});
 			cheminBlancheAnim.push({ x: ghostX, y: ghostY });
+
 
 			if (segmentsTangentePourAnim && segmentsTangentePourAnim._pointsReels) {
 				const offsetDepart = cheminBlancheAnim.length - 1;
@@ -6305,7 +6505,7 @@ else if (f.estGhostBall) {
         const cheminB = f._animData.cheminBlanche;
         const idxImp = f._animData.indexImpactBlanche;
         const setRebondsB = new Set(f._animData.rebondsBlanche || []);
-        if (cheminB && cheminB.length > idxImp) {
+        if (f.cibleCentre && cheminB && cheminB.length > idxImp) {
             for (let i = idxImp + 1; i < cheminB.length; i++) {
                 const estFin = (i === cheminB.length - 1);
                 if (!estFin && !setRebondsB.has(i)) continue; // Ignore les points internes de la courbe !
@@ -6321,7 +6521,7 @@ else if (f.estGhostBall) {
             }
         }
 
-        // 2. Poignées de la bille objet : rebonds intermédiaires + fin
+                // 2. Poignées de la bille objet : rebonds intermédiaires + fin
         const trajObj = f._animData.trajectoiresCascade?.[0]?.points;
         if (trajObj && trajObj.length >= 2) {
             for (let i = 1; i < trajObj.length; i++) {
@@ -6336,6 +6536,47 @@ else if (f.estGhostBall) {
                 ctx.stroke();
             }
         }
+        // === 3. Poignées des rebonds en mode bande (2e bande, 3e bande, etc.) ===
+        if (f.modeBandeAvant && cheminB && idxImp > 2) {
+            for (let i = 2; i < idxImp; i++) {
+                const ptRebondAvant = cheminB[i];
+                ctx.beginPath();
+                ctx.arc(ptRebondAvant.x, ptRebondAvant.y, 4.5, 0, 2 * Math.PI);
+                ctx.fillStyle = "#38bdf8";
+                ctx.fill();
+                ctx.lineWidth = 1.2;
+                ctx.strokeStyle = "rgba(11, 15, 23, 0.75)";
+                ctx.stroke();
+            }
+        }
+
+
+                 // Poignée finale en mode bande lorsqu'aucune bille n'est touchée
+        if (f.modeBandeAvant && !f.cibleCentre && cheminB && cheminB.length >= 2) {
+            const ptFinBande = cheminB[cheminB.length - 1];
+            ctx.beginPath();
+            ctx.arc(ptFinBande.x, ptFinBande.y, 6.5, 0, 2 * Math.PI);
+            ctx.fillStyle = "#2ecc71";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+        }
+
+
+        // === NOUVEAU : Poignée verte à l'extrémité en mode direct sans bille cible ===
+        if (!f.modeBandeAvant && !f.cibleCentre && f.points && f.points.length > 0) {
+            ctx.beginPath();
+            ctx.arc(f.points[0].x, f.points[0].y, 6, 0, 2 * Math.PI);
+            ctx.fillStyle = "#2ecc71";
+            ctx.fill();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+        }
+
+
+
     }
 }
 

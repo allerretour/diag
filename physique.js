@@ -975,11 +975,12 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 			}
 		}
 
-		// Poignées de la bille blanche (Vertes)
+				// Poignées de la bille blanche (Vertes - uniquement après impact sur une cible)
 		const cheminB = dessin._animData.cheminBlanche;
 		const idxImp = dessin._animData.indexImpactBlanche;
 		const setRebondsB = new Set(dessin._animData.rebondsBlanche || []);
-		if (cheminB && cheminB.length > idxImp) {
+		if (dessin.cibleCentre && cheminB && cheminB.length > idxImp) {
+
 			const sommetsReels = [idxImp];
 			for (let i = idxImp + 1; i < cheminB.length - 1; i++) {
 				if (setRebondsB.has(i)) sommetsReels.push(i);
@@ -1015,6 +1016,35 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 			return dessin;
 		}
 	}
+	
+	
+
+
+
+
+		// 1 ter. Poignées des rebonds secondaires en mode bande (2e bande, 3e bande, etc.)
+	if (dessin.modeBandeAvant && dessin._animData && dessin._animData.cheminBlanche) {
+		const cheminB = dessin._animData.cheminBlanche;
+		const idxImp = dessin._animData.indexImpactBlanche;
+		for (let i = idxImp - 1; i >= 2; i--) {
+			if (estProchePoint(clicX, clicY, cheminB[i].x, cheminB[i].y, 20)) {
+				dessin._modeEditionLigne = 'orienter-rebond-avant-ghost';
+				dessin._indexSegmentEdition = i - 1; // 1 = 2e bande, 2 = 3e bande...
+				return dessin;
+			}
+		}
+	}
+	
+	// Poignée finale en mode bande sans bille touchée
+	if (dessin.modeBandeAvant && !dessin.cibleCentre && dessin._animData?.cheminBlanche?.length >= 2) {
+		const cheminB = dessin._animData.cheminBlanche;
+		const ptFin = cheminB[cheminB.length - 1];
+		if (estProchePoint(clicX, clicY, ptFin.x, ptFin.y, 26)) {
+			dessin._modeEditionLigne = 'orienter-rebond-avant-ghost';
+			dessin._indexSegmentEdition = 99;
+			return dessin;
+		}
+	}
 
 	
 
@@ -1023,6 +1053,13 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 		dessin._modeEditionLigne = 'move-rebond-ghost';
 		return dessin;
 	}
+	
+	// 2 bis. Poignée verte finale en mode direct sans bille cible
+	if (!dessin.modeBandeAvant && !dessin.cibleCentre && estProchePoint(clicX, clicY, pt.x, pt.y, 20)) {
+		dessin._modeEditionLigne = 'allonger-ligne-directe-ghost';
+		return dessin;
+	}
+
 
 	// 3. Corps du Ghost (rayon ajusté à 18px pour ne pas voler le clic des poignées proches)
 	const distAuCentre = Math.hypot(clicX - pt.x, clicY - pt.y);
