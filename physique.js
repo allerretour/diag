@@ -1039,7 +1039,7 @@ window.trouverFormeTactiqueProche = function(clicX, clicY) {
 	if (dessin.modeBandeAvant && !dessin.cibleCentre && dessin._animData?.cheminBlanche?.length >= 2) {
 		const cheminB = dessin._animData.cheminBlanche;
 		const ptFin = cheminB[cheminB.length - 1];
-		if (estProchePoint(clicX, clicY, ptFin.x, ptFin.y, 26)) {
+		if (estProchePoint(clicX, clicY, ptFin.x, ptFin.y, 28)) {
 			dessin._modeEditionLigne = 'orienter-rebond-avant-ghost';
 			dessin._indexSegmentEdition = 99;
 			return dessin;

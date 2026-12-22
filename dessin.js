@@ -1230,7 +1230,7 @@ function majBarreReglageGhost() {
 
 	const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
-	if (!f || (!f.cibleCentre && !f.modeBandeAvant && !f.pointRebond) || window.isViewMode || !dessinsVisibles) {
+	if (!f || window.isViewMode || !dessinsVisibles) {
 		if (barre) barre.style.display = 'none';
 		return;
 	}
@@ -2596,108 +2596,129 @@ function calculerAlignementPanneau(formeActive, targetX, targetY) {
 
 				// --- CAS A : Glissement du POINT VERT final (allongement / raccourcissement / rebonds) ---
 				if (estPoigneeVerteFinale && cheminB.length >= 3) {
-					const minBX = 31, maxBX = 761, minBY = 30, maxBY = 370;
-					const seuilAimantEntree = 7;
-					const seuilAimantRetour = 10;
+	const minBX = 31, maxBX = 761, minBY = 30, maxBY = 370;
+	const seuilAimantEntree = 6;
+	const seuilAimantRetour = 10;
 
-					const calculerDistanceVersBande = (px, py, angle) => {
-						const cos = Math.cos(angle);
-						const sin = Math.sin(angle);
-						let d = Infinity;
-						if (cos > 0.0001) d = Math.min(d, (maxBX - px) / cos);
-						else if (cos < -0.0001) d = Math.min(d, (minBX - px) / cos);
-						if (sin > 0.0001) d = Math.min(d, (maxBY - py) / sin);
-						else if (sin < -0.0001) d = Math.min(d, (minBY - py) / sin);
-						return d;
-					};
+	const calculerDistanceVersBande = (px, py, angle) => {
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
+		let d = Infinity;
+		if (cos > 0.0001) d = Math.min(d, (maxBX - px) / cos);
+		else if (cos < -0.0001) d = Math.min(d, (minBX - px) / cos);
+		if (sin > 0.0001) d = Math.min(d, (maxBY - py) / sin);
+		else if (sin < -0.0001) d = Math.min(d, (minBY - py) / sin);
+		return d;
+	};
 
-					const nbSegmentsApres1reBande = cheminB.length - 2;
+	const nbSegmentsApres1reBande = cheminB.length - 2;
 
-					if (nbSegmentsApres1reBande > 1) {
-						const idxDernierSeg = nbSegmentsApres1reBande - 1;
-						let energieJusquAuDernierRebond = 0;
-						let coeffEnergie = 1.0;
+	if (nbSegmentsApres1reBande > 1) {
+		const idxDernierSeg = nbSegmentsApres1reBande - 1;
+		let energieJusquAuDernierRebond = 0;
+		let coeffEnergie = 1.0;
 
-						for (let i = 1; i <= idxDernierSeg; i++) {
-							const segDist = Math.hypot(cheminB[i + 1].x - cheminB[i].x, cheminB[i + 1].y - cheminB[i].y);
-							energieJusquAuDernierRebond += segDist / coeffEnergie;
-							coeffEnergie *= 0.82;
-						}
+		for (let i = 1; i <= idxDernierSeg; i++) {
+			const segDist = Math.hypot(cheminB[i + 1].x - cheminB[i].x, cheminB[i + 1].y - cheminB[i].y);
+			energieJusquAuDernierRebond += segDist / coeffEnergie;
+			coeffEnergie *= 0.82;
+		}
 
-						const dernierRebond = cheminB[cheminB.length - 2];
-						const finActuelle = cheminB[cheminB.length - 1];
-						const anglePrecedent = Math.atan2(finActuelle.y - dernierRebond.y, finActuelle.x - dernierRebond.x);
+		const dernierRebond = cheminB[cheminB.length - 2];
+		const finActuelle = cheminB[cheminB.length - 1];
+		const anglePrecedent = Math.atan2(finActuelle.y - dernierRebond.y, finActuelle.x - dernierRebond.x);
 
-						const dx = coords.x - dernierRebond.x;
-						const dy = coords.y - dernierRebond.y;
-						const distBrute = Math.hypot(dx, dy);
-						const projSignee = dx * Math.cos(anglePrecedent) + dy * Math.sin(anglePrecedent);
+		const dx = coords.x - dernierRebond.x;
+		const dy = coords.y - dernierRebond.y;
+		const distBrute = Math.hypot(dx, dy);
+		const projSignee = dx * Math.cos(anglePrecedent) + dy * Math.sin(anglePrecedent);
 
-						if (!e.shiftKey && Math.abs(projSignee) <= seuilAimantRetour) {
-							f.anglesBandeAvantManuels.length = idxDernierSeg;
-							f.longueurBandeAvantManuelle = Math.max(15, energieJusquAuDernierRebond);
-						} else {
-							const nouvelAngle = Math.atan2(dy, dx);
-							let distSeg = distBrute;
+		if (!e.shiftKey && Math.abs(projSignee) <= seuilAimantRetour) {
+			f.anglesBandeAvantManuels.length = idxDernierSeg;
+			f.longueurBandeAvantManuelle = Math.max(15, energieJusquAuDernierRebond);
+		} else {
+			const nouvelAngle = Math.atan2(dy, dx);
+			let distSeg = distBrute;
 
-							if (!e.shiftKey) {
-								const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
-								if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
-									distSeg = distProchaineBande;
-								} else if (distSeg > distProchaineBande) {
-									distSeg += 25;
-								}
-							}
-
-							f.anglesBandeAvantManuels[idxDernierSeg] = nouvelAngle;
-							f.longueurBandeAvantManuelle = Math.max(15, energieJusquAuDernierRebond + (distSeg / coeffEnergie));
-						}
-					} else {
-						const premierRebond = cheminB[1];
-						f.anglesBandeAvantManuels = [];
-						const angleCourant = Math.atan2(coords.y - premierRebond.y, coords.x - premierRebond.x);
-						let longueurCourante = Math.max(15, Math.hypot(coords.x - premierRebond.x, coords.y - premierRebond.y));
-
-						if (!e.shiftKey) {
-							const distDeuxiemeBande = calculerDistanceVersBande(premierRebond.x, premierRebond.y, angleCourant);
-							if (Math.abs(longueurCourante - distDeuxiemeBande) <= seuilAimantEntree) {
-								longueurCourante = distDeuxiemeBande;
-							} else if (longueurCourante > distDeuxiemeBande) {
-								longueurCourante += 25;
-							}
-						}
-
-						f.anglesBandeAvantManuels[0] = angleCourant;
-						f.longueurBandeAvantManuelle = longueurCourante;
-					}
+			if (!e.shiftKey) {
+				const distProchaineBande = calculerDistanceVersBande(dernierRebond.x, dernierRebond.y, nouvelAngle);
+				if (Math.abs(distSeg - distProchaineBande) <= seuilAimantEntree) {
+					distSeg = distProchaineBande;
+				} else if (distSeg > distProchaineBande) {
+					// Compense la perte de 18% (0.82) pour déclencher franchement la bande suivante
+					distSeg += 10;
 				}
+			}
+
+			f.anglesBandeAvantManuels[idxDernierSeg] = nouvelAngle;
+			f.longueurBandeAvantManuelle = Math.max(15, energieJusquAuDernierRebond + (distSeg / coeffEnergie));
+		}
+	} else {
+		const premierRebond = cheminB[1];
+		f.anglesBandeAvantManuels = [];
+		const angleCourant = Math.atan2(coords.y - premierRebond.y, coords.x - premierRebond.x);
+		let longueurCourante = Math.max(15, Math.hypot(coords.x - premierRebond.x, coords.y - premierRebond.y));
+
+		if (!e.shiftKey) {
+			const distDeuxiemeBande = calculerDistanceVersBande(premierRebond.x, premierRebond.y, angleCourant);
+			if (Math.abs(longueurCourante - distDeuxiemeBande) <= seuilAimantEntree) {
+				longueurCourante = distDeuxiemeBande;
+			} else if (longueurCourante > distDeuxiemeBande) {
+				longueurCourante += 10;
+			}
+		}
+
+		f.anglesBandeAvantManuels[0] = angleCourant;
+		f.longueurBandeAvantManuelle = longueurCourante;
+	}
+}
+
+
+
 				// --- CAS B : Glisser un POINT BLEU intermédiaire le long des 4 bandes ---
-				else if (!estPoigneeVerteFinale) {
-					const ptPrecedent = cheminB[rebondIdx];
-					if (ptPrecedent) {
-						const minX = 31, maxX = 761, minY = 30, maxY = 370;
+else if (!estPoigneeVerteFinale) {
+	const ptPrecedent = cheminB[rebondIdx];
+	if (ptPrecedent) {
+		const minX = 31, maxX = 761, minY = 30, maxY = 370;
 
-						const distHaut = Math.abs(coords.y - minY);
-						const distBas = Math.abs(coords.y - maxY);
-						const distGauche = Math.abs(coords.x - minX);
-						const distDroite = Math.abs(coords.x - maxX);
-						const minDist = Math.min(distHaut, distBas, distGauche, distDroite);
+		const distHaut = Math.abs(coords.y - minY);
+		const distBas = Math.abs(coords.y - maxY);
+		const distGauche = Math.abs(coords.x - minX);
+		const distDroite = Math.abs(coords.x - maxX);
+		const minDist = Math.min(distHaut, distBas, distGauche, distDroite);
 
-						let rx = Math.max(minX, Math.min(maxX, coords.x));
-						let ry = Math.max(minY, Math.min(maxY, coords.y));
+		let rx = Math.max(minX, Math.min(maxX, coords.x));
+		let ry = Math.max(minY, Math.min(maxY, coords.y));
 
-						if (minDist === distHaut) ry = minY;
-						else if (minDist === distBas) ry = maxY;
-						else if (minDist === distGauche) rx = minX;
-						else if (minDist === distDroite) rx = maxX;
+		if (minDist === distHaut) ry = minY;
+		else if (minDist === distBas) ry = maxY;
+		else if (minDist === distGauche) rx = minX;
+		else if (minDist === distDroite) rx = maxX;
 
-						f.anglesBandeAvantManuels[rebondIdx - 1] = Math.atan2(ry - ptPrecedent.y, rx - ptPrecedent.x);
-						f.anglesBandeAvantManuels.length = rebondIdx;
-						if (f.longueurBandeAvantManuelle) {
-							f.longueurBandeAvantManuelle = Math.max(f.longueurBandeAvantManuelle, 1600);
-						}
-					}
-				}
+		// 1. Calcul de l'énergie déjà parcourue jusqu'à ce point bleu
+		let energieAvantCePoint = 0;
+		let coeff = 1.0;
+		for (let i = 1; i < rebondIdx; i++) {
+			const d = Math.hypot(cheminB[i + 1].x - cheminB[i].x, cheminB[i + 1].y - cheminB[i].y);
+			energieAvantCePoint += d / coeff;
+			coeff *= 0.82;
+		}
+		const distNouveauSeg = Math.hypot(rx - ptPrecedent.x, ry - ptPrecedent.y);
+		energieAvantCePoint += distNouveauSeg / coeff;
+		coeff *= 0.82;
+
+		// 2. Mise à jour de l'angle et conservation d'une longueur fluide (sans saut à 1600px)
+		f.anglesBandeAvantManuels[rebondIdx - 1] = Math.atan2(ry - ptPrecedent.y, rx - ptPrecedent.x);
+		f.anglesBandeAvantManuels.length = rebondIdx;
+
+		const longueurApres = f.longueurBandeAvantManuelle
+			? Math.max(140 / coeff, f.longueurBandeAvantManuelle - energieAvantCePoint)
+			: (180 / coeff);
+
+		f.longueurBandeAvantManuelle = energieAvantCePoint + longueurApres;
+	}
+}
+
 
 				f.expireBadgeLe = Date.now() + 2500;
 				window.redessinerToutesLesLignes();
@@ -4155,9 +4176,7 @@ function dessinerBilleFantome(mouseX, mouseY, couleur, donneeFigee = null, angle
 			? donneeFigee.longueurBandeAvantManuelle
 			: Math.max(120, budgetTotalParcours - distInitiale);
 			
-		if (donneeFigee && Array.isArray(donneeFigee.anglesBandeAvantManuels) && donneeFigee.anglesBandeAvantManuels.length > 0 && !donneeFigee.longueurBandeAvantManuelle) {
-			distRestanteBlanche = Math.max(distRestanteBlanche, 1600);
-		}
+		
 
 
 
