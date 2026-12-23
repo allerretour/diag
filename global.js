@@ -46,6 +46,7 @@ window.TRAD_OUTILS = estAnglais ? {
 
 	plAdd: "+ Add",
 	plZip: "📦 ZIP",
+	plVideo: "🎬 Video",
 	
 	// --- MODAL POST-IT / NOTE (EN) ---
 	postitTitreEdit:     "Edit Tactical Note",
@@ -240,6 +241,7 @@ window.TRAD_OUTILS = estAnglais ? {
 		plDel:      "Remove this diagram",
 		plShareOne: "Copy share link for this diagram",
 		plZip:      "Download entire series as ZIP",
+		plVideo: "Export entire series as a single video (.mp4)",
 		plClose:    "Close series",
 
 
@@ -306,6 +308,7 @@ msg: {
 
 	plAdd: "+ Ajouter",
 	plZip: "📦 ZIP",
+	plVideo: "🎬 Vidéo",
 	
 	// --- MODAL POST-IT / NOTE (FR) ---
 	postitTitreEdit:     "Modifier la note",
@@ -499,6 +502,7 @@ msg: {
 		plDel:      "Retirer ce diagramme",
 		plShareOne: "Copier le lien de partage de ce diagramme",
 		plZip:      "Télécharger toute la série en ZIP",
+		plVideo: "Exporter toute la série en une seule vidéo (.mp4)",
 		plClose:    "Fermer la série",
 
 

@@ -495,9 +495,7 @@ window.replacerBillesApresAnimation = function() {
 
 
 function lancerAnimationGhost() {
-
-	
-
+	window._promesseFinAnimGhost = null;
 
 	if (window.etatInitialBillesAvantAnim) {
 		window.replacerBillesApresAnimation();
@@ -505,11 +503,10 @@ function lancerAnimationGhost() {
 	const forme = window.formeTactiqueSelectionnee;
 	if (!forme || !forme.estGhostBall || window.animationGhostEnCours) return;
 
-
 	const cueBall = Array.isArray(activeBalls) ? activeBalls.find(b => b.getAttribute('data-id') === '0') : null;
 	if (!cueBall || cueBall.style.display === 'none') return;
 
-		forme.blancheCentre = {
+	forme.blancheCentre = {
 		x: (parseFloat(cueBall.style.left) || 0) + 12,
 		y: (parseFloat(cueBall.style.top) || 0) + 12
 	};
@@ -1059,45 +1056,45 @@ function lancerAnimationGhost() {
 				}
 			});
 
-						if (ecoule < dureeTotaleMs) {
+									if (ecoule < dureeTotaleMs) {
 				requestAnimationFrame(animerFrame);
 			} else {
-const nettoyerBille = (el, etatInit) => {
-	el.classList.remove('pocketing');
-	
-	el.style.transform = '';
-	el.style.boxShadow = '';
-	el.style.zIndex = '10';
-	
-	el.style.removeProperty('--drop-duration');
-	el.style.removeProperty('--num-x');
-	el.style.removeProperty('--num-y');
-	el.style.removeProperty('--num-rot');
-	el.style.removeProperty('--num-scale');
-	el.style.removeProperty('--num-opacity');
-	el.style.removeProperty('--stripe-dir');
-	el.style.removeProperty('--stripe-shift');
-	for (let d = 1; d <= 6; d++) {
-		el.style.removeProperty(`--dot${d}-x`);
-		el.style.removeProperty(`--dot${d}-y`);
-		el.style.removeProperty(`--dot${d}-scale`);
-		el.style.removeProperty(`--dot${d}-opacity`);
-	}
-	delete el.dataset.rollPrevX;
-	delete el.dataset.rollPrevY;
-	delete el.dataset.nx;
-	delete el.dataset.ny;
-	delete el.dataset.nz;
-	delete el.dataset.sx;
-	delete el.dataset.sy;
-	delete el.dataset.sz;
-	delete el.dataset.stripePhase;
-	el.style.left = etatInit.left;
-	el.style.top = etatInit.top;
-	el.style.display = etatInit.display;
-};
+				const reinitialiserVisuelRoulementBille = (el) => {
+					el.style.transform = '';
+					el.style.boxShadow = '';
+					el.style.zIndex = '10';
+					el.style.removeProperty('--num-x');
+					el.style.removeProperty('--num-y');
+					el.style.removeProperty('--num-rot');
+					el.style.removeProperty('--num-scale');
+					el.style.removeProperty('--num-opacity');
+					el.style.removeProperty('--stripe-dir');
+					el.style.removeProperty('--stripe-shift');
+					for (let d = 1; d <= 6; d++) {
+						el.style.removeProperty(`--dot${d}-x`);
+						el.style.removeProperty(`--dot${d}-y`);
+						el.style.removeProperty(`--dot${d}-scale`);
+						el.style.removeProperty(`--dot${d}-opacity`);
+					}
+					delete el.dataset.rollPrevX;
+					delete el.dataset.rollPrevY;
+					delete el.dataset.nx;
+					delete el.dataset.ny;
+					delete el.dataset.nz;
+					delete el.dataset.sx;
+					delete el.dataset.sy;
+					delete el.dataset.sz;
+					delete el.dataset.stripePhase;
+				};
 
-
+				const nettoyerBille = (el, etatInit) => {
+					el.classList.remove('pocketing');
+					el.style.removeProperty('--drop-duration');
+					reinitialiserVisuelRoulementBille(el);
+					el.style.left = etatInit.left;
+					el.style.top = etatInit.top;
+					el.style.display = etatInit.display;
+				};
 
 				// Mémorisation de l'état initial pour le bouton "Replacer"
 				const listeSauvegarde = [{ el: cueBall, etatInit: posInitBlanche }];
@@ -1107,18 +1104,16 @@ const nettoyerBille = (el, etatInit) => {
 				window.etatInitialBillesAvantAnim = listeSauvegarde;
 				window.animationGhostEnCours = false;
 
-								if (window.maintenirPositionFinaleGhost) {
+				if (window.maintenirPositionFinaleGhost) {
 					setTimeout(() => {
-						
-						cueBall.style.transform = '';
-						cueBall.style.boxShadow = '';
-						cueBall.style.zIndex = '10';
-						
+						reinitialiserVisuelRoulementBille(cueBall);
+						sauvegardesBilles.forEach((_, el) => reinitialiserVisuelRoulementBille(el));
+
 						if (animData.blancheEmpochee) cueBall.style.display = 'none';
 						animsCascade.forEach(item => {
 							if (item.empoche) item.el.style.display = 'none';
 						});
-						window.formeTactiqueSelectionnee = null; // Désélectionne le Ghost (masque les points)
+						window.formeTactiqueSelectionnee = null;
 						if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
 						window.redessinerToutesLesLignes();
 						if (resoudreFinAnim) resoudreFinAnim();
@@ -1128,17 +1123,13 @@ const nettoyerBille = (el, etatInit) => {
 						nettoyerBille(cueBall, posInitBlanche);
 						sauvegardesBilles.forEach((etat, el) => nettoyerBille(el, etat));
 						window.etatInitialBillesAvantAnim = null;
-						window.formeTactiqueSelectionnee = null; // Désélectionne le Ghost (masque les points)
+						window.formeTactiqueSelectionnee = null;
 						window.redessinerToutesLesLignes();
 						if (resoudreFinAnim) resoudreFinAnim();
 					}, 500);
 				}
-
-
-
 			}
 		}
-
 
 		requestAnimationFrame(animerFrame);
 	}
@@ -1686,7 +1677,7 @@ async function enregistrerAnimationGhostEnVideo() {
 
 		const utiliserVideoFrameCallback = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 
-		const copierFrame = () => {
+				const copierFrame = () => {
 			if (arretCapture) return;
 			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
 
@@ -1699,17 +1690,14 @@ async function enregistrerAnimationGhostEnVideo() {
 					frame.close();
 					frameIndex++;
 				} catch (errFrame) {
-					console.error("Erreur frame MP4 :", errFrame);
 					encoderEnErreur = true;
 				}
 			}
-
-			if (utiliserVideoFrameCallback) {
-				video.requestVideoFrameCallback(copierFrame);
-			} else {
-				animBoucleId = requestAnimationFrame(copierFrame);
-			}
 		};
+
+		
+		animBoucleId = setInterval(copierFrame, 1000 / 30);
+
 
 		copierFrame();
 		await new Promise(r => setTimeout(r, 300));
@@ -1729,7 +1717,7 @@ async function enregistrerAnimationGhostEnVideo() {
 			await window._promesseFinAnimGhost;
 		}
 
-		await new Promise(r => setTimeout(r, 1500));
+		await new Promise(r => setTimeout(r, 500));
 		window.redessinerToutesLesLignes = origRedessiner;
 		arretCapture = true;
 
@@ -1781,7 +1769,8 @@ async function enregistrerAnimationGhostEnVideo() {
 		const styleCurseurEl = document.getElementById('hide-cursor-during-recording');
 		if (styleCurseurEl) styleCurseurEl.remove();
 
-		if (animBoucleId) cancelAnimationFrame(animBoucleId);
+		if (animBoucleId) clearInterval(animBoucleId);
+
 		if (stream) stream.getTracks().forEach(t => t.stop());
 
 		elementsAMasquer.forEach((el, i) => {
@@ -1795,6 +1784,277 @@ async function enregistrerAnimationGhostEnVideo() {
 		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
 	}
 }
+
+
+
+
+window.enregistrerSerieEnVideo = async function() {
+	const tableFrame = document.getElementById('table-frame');
+	if (!tableFrame || window.animationGhostEnCours || !Array.isArray(window.playlistDiag) || window.playlistDiag.length === 0) return;
+
+	if (typeof window.sauvegarderEtatPlaylistCourant === "function") {
+		window.sauvegarderEtatPlaylistCourant();
+	}
+
+	window.enregistrementVideoEnCours = true;
+	const indexInitial = window.indexPlaylistCourant;
+	const maintienInitial = window.maintenirPositionFinaleGhost;
+	window.maintenirPositionFinaleGhost = true;
+
+	const styleCurseur = document.createElement('style');
+	styleCurseur.id = 'hide-cursor-during-recording';
+	styleCurseur.textContent = '* { cursor: none !important; }';
+	document.head.appendChild(styleCurseur);
+
+	const elementsAMasquer = [
+		document.getElementById('ghost-angle-tuner'),
+		document.getElementById('floating-play-ghost-btn'),
+		document.getElementById('ball-drag-live-badge'),
+		document.getElementById('playlist-nav-bar'),
+		document.getElementById('btn-toggle-notes')
+	];
+	const etatsInitiaux = elementsAMasquer.map(el => el ? el.style.display : null);
+	elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
+
+	if (window.billeSelectionneeCourante) window.billeSelectionneeCourante.style.outline = 'none';
+
+	let stream = null;
+	let animBoucleId = null;
+	let arretCapture = false;
+
+	try {
+		stream = await navigator.mediaDevices.getDisplayMedia({
+			video: {
+				displaySurface: "browser",
+				cursor: "never",
+				frameRate: { ideal: 30, max: 60 }
+			},
+			audio: false,
+			preferCurrentTab: true
+		});
+
+		const videoTrack = stream.getVideoTracks()[0];
+		if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
+			try { await videoTrack.applyConstraints({ cursor: "never" }); } catch (e) {}
+		}
+
+		const video = document.createElement('video');
+		video.srcObject = stream;
+		video.muted = true;
+		await video.play();
+
+		await new Promise(r => setTimeout(r, 250));
+		await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+		const rect = tableFrame.getBoundingClientRect();
+		const scaleX = video.videoWidth / window.innerWidth;
+		const scaleY = video.videoHeight / window.innerHeight;
+		const marge = 6;
+
+		const cropX = Math.max(0, Math.round((rect.left - marge) * scaleX));
+		const cropY = Math.max(0, Math.round((rect.top - marge) * scaleY));
+		const cropW = Math.min(video.videoWidth - cropX, Math.round((rect.width + marge * 2) * scaleX));
+		const cropH = Math.min(video.videoHeight - cropY, Math.round((rect.height + marge * 2) * scaleY));
+
+		const largeurMax = 1280;
+		const echelle = cropW > largeurMax ? (largeurMax / cropW) : 1;
+		const outW = Math.max(2, Math.round(cropW * echelle) - (Math.round(cropW * echelle) % 2));
+		const outH = Math.max(2, Math.round(cropH * echelle) - (Math.round(cropH * echelle) % 2));
+
+		const recCanvas = document.createElement('canvas');
+		recCanvas.width = outW;
+		recCanvas.height = outH;
+		const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true });
+		recCtx.imageSmoothingEnabled = true;
+		recCtx.imageSmoothingQuality = 'high';
+
+		let utiliserMp4Muxer = false;
+		const configEncoder = {
+			codec: 'avc1.640033',
+			width: outW,
+			height: outH,
+			bitrate: 18_000_000,
+			framerate: 30
+		};
+
+		if (typeof Mp4Muxer !== 'undefined' && typeof VideoEncoder !== 'undefined') {
+			try {
+				const support = await VideoEncoder.isConfigSupported(configEncoder);
+				utiliserMp4Muxer = Boolean(support && support.supported);
+			} catch (e) {
+				utiliserMp4Muxer = false;
+			}
+		}
+
+		let muxer = null;
+		let videoEncoder = null;
+		let encoderEnErreur = false;
+		let recorder = null;
+		let chunks = [];
+		let promesseFinVideo = null;
+		let frameIndex = 0;
+
+		if (utiliserMp4Muxer) {
+			muxer = new Mp4Muxer.Muxer({
+				target: new Mp4Muxer.ArrayBufferTarget(),
+				video: { codec: 'avc', width: outW, height: outH, frameRate: 30 },
+				fastStart: 'in-memory',
+				firstTimestampBehavior: 'offset'
+			});
+
+			videoEncoder = new VideoEncoder({
+				output: (chunk, meta) => { if (!encoderEnErreur) muxer.addVideoChunk(chunk, meta); },
+				error: (e) => { console.error("Erreur encodage MP4 :", e); encoderEnErreur = true; }
+			});
+			videoEncoder.configure(configEncoder);
+		} else {
+			const mimeType = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+				.find(c => MediaRecorder.isTypeSupported(c)) || 'video/webm';
+			const canvasStream = recCanvas.captureStream(30);
+			recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: 18000000 });
+			recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+			promesseFinVideo = new Promise(resolve => {
+				recorder.onstop = () => resolve({
+					blob: new Blob(chunks, { type: mimeType }),
+					ext: mimeType.includes('mp4') ? 'mp4' : 'webm'
+				});
+			});
+			recorder.start();
+		}
+
+			const copierFrame = () => {
+			if (arretCapture) return;
+			recCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+
+			if (utiliserMp4Muxer && videoEncoder && videoEncoder.state === 'configured' && !encoderEnErreur) {
+				try {
+					const timestampUs = Math.round(frameIndex * (1_000_000 / 30));
+					const durationUs = Math.round(1_000_000 / 30);
+					const frame = new VideoFrame(recCanvas, { timestamp: timestampUs, duration: durationUs });
+					videoEncoder.encode(frame, { keyFrame: frameIndex % 30 === 0 });
+					frame.close();
+					frameIndex++;
+				} catch (errFrame) {
+					encoderEnErreur = true;
+				}
+			}
+		};
+
+		copierFrame();
+		animBoucleId = setInterval(copierFrame, 1000 / 30);
+
+
+		const origRedessiner = window.redessinerToutesLesLignes;
+		window.redessinerToutesLesLignes = function() {
+			const selTemp = window.formeTactiqueSelectionnee;
+			window.formeTactiqueSelectionnee = null;
+			origRedessiner();
+			window.formeTactiqueSelectionnee = selTemp;
+		};
+
+				// --- LECTURE SÉQUENTIELLE DE TOUS LES DIAGRAMMES DE LA SÉRIE ---
+		for (let i = 0; i < window.playlistDiag.length; i++) {
+			window.indexPlaylistCourant = i;
+			window.etatInitialBillesAvantAnim = null;
+			window.animationGhostEnCours = false;
+
+			if (typeof window.appliquerDonneesConfiguration === "function") {
+				window.appliquerDonneesConfiguration(window.playlistDiag[i].donnees);
+			}
+			// Re-masque les éléments UI éventuellement réaffichés par appliquerDonneesConfiguration
+			elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
+
+			// 1. Pause AVANT le tir (2 s pour observer le diagramme initial)
+			await new Promise(r => setTimeout(r, 2000));
+
+			const ghostDiag = [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
+			if (ghostDiag) {
+				window.formeTactiqueSelectionnee = ghostDiag;
+				lancerAnimationGhost();
+				if (window._promesseFinAnimGhost) {
+					await window._promesseFinAnimGhost;
+				}
+				// 2. Pause APRÈS le tir sur la position finale figée (2 s)
+				await new Promise(r => setTimeout(r, 2000));
+			} else {
+				// 3. Diagramme statique sans Ghost (déjà affiché 2 s ci-dessus)
+				await new Promise(r => setTimeout(r, 500));
+			}
+		}
+
+		// Absorbe la latence de capture du flux navigateur pour ne pas couper la dernière image
+		await new Promise(r => setTimeout(r, 500));
+
+		window.redessinerToutesLesLignes = origRedessiner;
+		arretCapture = true;
+
+
+		let resultatFinal = null;
+		if (utiliserMp4Muxer && videoEncoder && !encoderEnErreur && frameIndex > 0) {
+			await videoEncoder.flush();
+			videoEncoder.close();
+			muxer.finalize();
+			resultatFinal = { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), ext: 'mp4' };
+		} else if (recorder && recorder.state === 'recording') {
+			recorder.requestData();
+			await new Promise(r => setTimeout(r, 150));
+			recorder.stop();
+			resultatFinal = await promesseFinVideo;
+		}
+
+		if (resultatFinal && resultatFinal.blob && resultatFinal.blob.size > 0) {
+			const dateJour = new Date().toISOString().slice(0, 10);
+			const url = URL.createObjectURL(resultatFinal.blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `${dateJour}_Serie_Billard.${resultatFinal.ext}`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+			if (typeof window.afficherToast === "function") {
+				window.afficherToast(estAnglais
+					? `🎬 Series video exported (.${resultatFinal.ext})!`
+					: `🎬 Vidéo de la série enregistrée (.${resultatFinal.ext}) !`);
+			}
+		}
+	} catch (err) {
+		if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+			console.error("Erreur lors de l'enregistrement vidéo de la série :", err);
+		}
+	} finally {
+		arretCapture = true;
+		window.enregistrementVideoEnCours = false;
+		window.animationGhostEnCours = false;
+
+		const styleCurseurEl = document.getElementById('hide-cursor-during-recording');
+		if (styleCurseurEl) styleCurseurEl.remove();
+
+		if (animBoucleId) clearInterval(animBoucleId);
+
+		if (stream) stream.getTracks().forEach(t => t.stop());
+
+		// Restaure le diagramme qui était affiché avant l'export vidéo
+
+		window.maintenirPositionFinaleGhost = maintienInitial;
+		window.etatInitialBillesAvantAnim = null;
+		document.querySelectorAll('.ball.pocketing').forEach(b => b.classList.remove('pocketing'));
+
+		window.indexPlaylistCourant = indexInitial;
+		if (window.playlistDiag[indexInitial] && typeof window.appliquerDonneesConfiguration === "function") {
+			window.appliquerDonneesConfiguration(window.playlistDiag[indexInitial].donnees);
+		}
+
+		elementsAMasquer.forEach((el, i) => {
+			if (el && etatsInitiaux[i] !== null) el.style.display = etatsInitiaux[i];
+		});
+		if (typeof window.majBarreNavigationPlaylist === "function") window.majBarreNavigationPlaylist();
+		if (typeof window.redessinerToutesLesLignes === "function") window.redessinerToutesLesLignes();
+	}
+};
+
+
 
 
 
@@ -1913,13 +2173,14 @@ function majBoutonFlottantJouerGhost() {
 		};
 
 
-		// 4. Bouton Enregistrer en Vidéo (.webm) - PC / Mac (Chrome, Edge, Firefox)
+				// 4. Bouton Enregistrer en Vidéo (.mp4) - PC / Mac (Chrome, Edge, Firefox)
 		const ua = navigator.userAgent;
 		const estSafari = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(ua);
 		const estMobileOuTablette = /iPad|iPhone|iPod|Android/i.test(ua) ||
 			(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 		if (!estSafari && !estMobileOuTablette && navigator.mediaDevices?.getDisplayMedia) {
+
 			const btnVideo = document.createElement('button');
 			btnVideo.type = 'button';
 			btnVideo.id = 'floating-btn-video';

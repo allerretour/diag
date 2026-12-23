@@ -1198,12 +1198,23 @@ const blob = new Blob([JSON.stringify(donneesExport, null, 4)], {
 		}
 		
 		// 0. Désélectionner systématiquement toute bille, forme tactile, Ghost ou badge actif
-window.formeTactiqueSelectionnee = null;
-if (window.billeSelectionneeCourante) {
-	window.billeSelectionneeCourante.style.outline = 'none';
-	window.billeSelectionneeCourante.style.outlineOffset = '';
-	window.billeSelectionneeCourante = null;
-}
+		window.formeTactiqueSelectionnee = null;
+		window.etatInitialBillesAvantAnim = null;
+		window.animationGhostEnCours = false;
+
+		activeBalls.forEach(b => {
+			b.classList.remove('pocketing');
+			b.style.transform = '';
+			b.style.boxShadow = '';
+			b.style.zIndex = '10';
+		});
+
+		if (window.billeSelectionneeCourante) {
+			window.billeSelectionneeCourante.style.outline = 'none';
+			window.billeSelectionneeCourante.style.outlineOffset = '';
+			window.billeSelectionneeCourante = null;
+		}
+
 const badgeEpaisseur = document.getElementById('line-thickness-live-badge');
 if (badgeEpaisseur) badgeEpaisseur.remove();
 
@@ -1809,6 +1820,20 @@ function majBarreNavigationPlaylist() {
 	const T = window.TRAD_OUTILS || {};
 	const TT = T.titles || {};
 
+
+	const ua = navigator.userAgent;
+	const estSafari = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(ua);
+	const estMobileOuTablette = /iPad|iPhone|iPod|Android/i.test(ua) ||
+		(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	const videoSupportee = !estSafari && !estMobileOuTablette && Boolean(navigator.mediaDevices?.getDisplayMedia);
+
+	const boutonVideoSerieHtml = (videoSupportee && total > 0)
+		? `<button id="btn-diag-video" style="background:#e74c3c; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 10px; cursor:pointer;" title="${TT.plVideo || 'Exporter toute la série en une seule vidéo (.mp4)'}">${T.plVideo || '🎬 Vidéo'}</button>`
+		: '';
+
+
+
+
 	barre.innerHTML = `
 		<button id="btn-diag-prev" style="background:none; border:none; color:#fff; font-size:15px; cursor:pointer; padding:2px 6px;" title="${TT.plPrev || 'Précédent'}">◀</button>
 		<select id="select-diag-playlist" style="background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:3px 8px; font-weight:600; max-width:210px; cursor:pointer; outline:none;">
@@ -1823,7 +1848,9 @@ function majBarreNavigationPlaylist() {
 		<button id="btn-diag-del" style="background:#c0392b; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="${TT.plDel || 'Retirer ce diagramme'}">🗑</button>
 		<button id="btn-diag-share-one" style="background:#8e44ad; border:none; color:#fff; font-size:12px; border-radius:14px; padding:4px 8px; cursor:pointer;" title="${TT.plShareOne || 'Copier le lien de partage de ce diagramme'}">🔗</button>
 		<button id="btn-diag-zip" style="background:#27ae60; border:none; color:#fff; font-size:12px; font-weight:600; border-radius:14px; padding:4px 10px; cursor:pointer;" title="${TT.plZip || 'Télécharger toute la série en ZIP'}">${T.plZip || '📦 ZIP'}</button>
+		${boutonVideoSerieHtml}
 		<button id="btn-diag-close" style="background:none; border:none; color:#94a3b8; font-size:14px; cursor:pointer; padding:2px 4px;" title="${TT.plClose || 'Fermer la série'}">✕</button>
+
 	`;
 
 
@@ -1836,6 +1863,16 @@ function majBarreNavigationPlaylist() {
 	document.getElementById('btn-diag-dup').onclick = dupliquerDiagrammePlaylistCourant;
 	document.getElementById('btn-diag-del').onclick = supprimerDiagrammePlaylistCourant;
 	document.getElementById('btn-diag-zip').onclick = exporterPlaylistEnZip;
+
+	const btnDiagVideo = document.getElementById('btn-diag-video');
+	if (btnDiagVideo) {
+		btnDiagVideo.onclick = () => {
+			if (typeof window.enregistrerSerieEnVideo === "function") {
+				window.enregistrerSerieEnVideo();
+			}
+		};
+	}
+
 
 
 	document.getElementById('btn-diag-share-one').onclick = async () => {
@@ -1853,6 +1890,14 @@ function majBarreNavigationPlaylist() {
 		barre.style.display = 'none';
 	};
 }
+
+
+
+window.appliquerDonneesConfiguration = appliquerDonneesConfiguration;
+window.sauvegarderEtatPlaylistCourant = sauvegarderEtatPlaylistCourant;
+window.majBarreNavigationPlaylist = majBarreNavigationPlaylist;
+
+
 
 
 // 6. Écouteurs bouton 📂 et Glisser-Déposer
@@ -2783,7 +2828,7 @@ let timerAutosave = null;
 // 1. Capture l'état complet de la table et l'enregistre dans le navigateur
 function sauvegarderDansLocalStorage() {
 	// Ne pas écraser votre brouillon local si vous consultez un lien partagé (?mode=view ou #diag=)
-	if (window.isViewMode || window.location.hash.startsWith('#diag=')) return;
+	if (window.isViewMode || window.enregistrementVideoEnCours || window.location.hash.startsWith('#diag=')) return;
 
 	try {
 		const listBilles = activeBalls.map(ball => {
