@@ -1702,6 +1702,25 @@ async function afficherCartonTitreVideo(titre, sousTitre = "", dureeMs = 2000, f
 		">${sousTitre}</div>`
 		: '';
 
+	// --- TEXTE FIXE EN BAS DE CHAQUE CARTON (lu depuis global.js) ---
+	const texteBasDePage = (window.TEXTE_BAS_CARTON || "").trim();
+
+	const footerHtml = texteBasDePage
+		? `<div style="
+			position: absolute;
+			bottom: 22px;
+			left: 50%;
+			transform: translateX(-50%);
+			color: rgba(255, 255, 255, 0.65);
+			font-family: system-ui, -apple-system, sans-serif;
+			font-size: 13px;
+			font-weight: 600;
+			letter-spacing: 0.8px;
+			white-space: nowrap;
+		">${texteBasDePage}</div>`
+		: '';
+
+
 	carton.innerHTML = `
 		${logoHtml}
 		${badgeHtml}
@@ -1721,7 +1740,9 @@ async function afficherCartonTitreVideo(titre, sousTitre = "", dureeMs = 2000, f
 			border-radius: 2px;
 			margin-top: 20px;
 		"></div>
+		${footerHtml}
 	`;
+
 
 	if (fonduEntree) {
 		await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -1766,10 +1787,20 @@ async function enregistrerAnimationGhostEnVideo() {
 
 
 
-	const styleCurseur = document.createElement('style');
+		const styleCurseur = document.createElement('style');
 	styleCurseur.id = 'hide-cursor-during-recording';
-	styleCurseur.textContent = '* { cursor: none !important; }';
+	styleCurseur.textContent = `
+		* { cursor: none !important; }
+		.pocket {
+			background: radial-gradient(circle, #000 60%, #222 100%) !important;
+		}
+		.pocket::after {
+			opacity: 0 !important;
+		}
+	`;
 	document.head.appendChild(styleCurseur);
+
+
 
 	const elementsAMasquer = [
 		document.getElementById('ghost-angle-tuner'),
@@ -2027,7 +2058,7 @@ async function enregistrerAnimationGhostEnVideo() {
 		if (cartonResiduel) cartonResiduel.remove();
 
 
-		// Replace automatiquement les billes à leur position de départ si le mode "Auto" était actif
+				// Replace automatiquement les billes à leur position de départ si le mode "Auto" était actif
 		if (!maintienInitial && window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
 			window.replacerBillesApresAnimation();
 		}
@@ -2036,6 +2067,7 @@ async function enregistrerAnimationGhostEnVideo() {
 		if (styleCurseurEl) styleCurseurEl.remove();
 
 		if (animBoucleId) clearInterval(animBoucleId);
+
 
 		if (stream) stream.getTracks().forEach(t => t.stop());
 
@@ -2079,10 +2111,19 @@ window.enregistrerSerieEnVideo = async function() {
 
 
 
-	const styleCurseur = document.createElement('style');
+		const styleCurseur = document.createElement('style');
 	styleCurseur.id = 'hide-cursor-during-recording';
-	styleCurseur.textContent = '* { cursor: none !important; }';
+	styleCurseur.textContent = `
+		* { cursor: none !important; }
+		.pocket {
+			background: radial-gradient(circle, #000 60%, #222 100%) !important;
+		}
+		.pocket::after {
+			opacity: 0 !important;
+		}
+	`;
 	document.head.appendChild(styleCurseur);
+
 
 	const elementsAMasquer = [
 		document.getElementById('ghost-angle-tuner'),

@@ -39,6 +39,11 @@ window.LBL_SIDEBAR_TITRE  = estAnglais ? "Balls on the table" : "Billes sur la t
 window.LBL_BILLE_ENLEVEE  = estAnglais ? "(removed)" : "(enlevée)";
 
 
+// --- Signature fixe affichée au bas des cartons vidéo ---
+window.TEXTE_BAS_CARTON = "📖 https://allerretour.ca • 📷 https://www.instagram.com/aeuuidvdps";
+
+
+
 
 window.TRAD_OUTILS = estAnglais ? {
 
