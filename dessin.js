@@ -2069,10 +2069,13 @@ window.enregistrerSerieEnVideo = async function() {
 	
 	const premierDiag = window.playlistDiag[0].donnees;
 	const premierTitre = (premierDiag.titre || window.playlistDiag[0].nomFichier.replace(/\.diag$/i, '') || "Diagramme 1").trim();
-	const premierCompteur = estAnglais
-		? `DIAGRAM 1 / ${window.playlistDiag.length}`
-		: `DIAGRAMME 1 / ${window.playlistDiag.length}`;
+	const modeleCompteur = window.TRAD_OUTILS?.cartonEtape || "DIAGRAMME {n} / {total}";
+	const premierCompteur = modeleCompteur
+		.replace('{n}', 1)
+		.replace('{total}', window.playlistDiag.length);
+
 	afficherCartonTitreVideo(premierTitre, premierCompteur, 2000, false, true, premierDiag.logoImageRaw || null);
+
 
 
 
@@ -2237,9 +2240,11 @@ window.enregistrerSerieEnVideo = async function() {
 
 			const donneesDiag = window.playlistDiag[i].donnees;
 			const titreEtape = (donneesDiag.titre || window.playlistDiag[i].nomFichier.replace(/\.diag$/i, '') || `Diagramme ${i + 1}`).trim();
-			const labelCompteur = estAnglais
-				? `DIAGRAM ${i + 1} / ${window.playlistDiag.length}`
-				: `DIAGRAMME ${i + 1} / ${window.playlistDiag.length}`;
+			const modeleCompteur = window.TRAD_OUTILS?.cartonEtape || "DIAGRAMME {n} / {total}";
+			const labelCompteur = modeleCompteur
+				.replace('{n}', i + 1)
+				.replace('{total}', window.playlistDiag.length);
+
 
 			// 1. Pour les diagrammes suivants (i > 0), affiche le carton avec SON propre logo AVANT de toucher aux billes
 			if (i > 0) {

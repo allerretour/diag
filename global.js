@@ -47,6 +47,7 @@ window.TRAD_OUTILS = estAnglais ? {
 	plAdd: "+ Add",
 	plZip: "📦 ZIP",
 	plVideo: "🎬 Video",
+	cartonEtape: "DIAGRAM {n} / {total}",
 	
 	// --- MODAL POST-IT / NOTE (EN) ---
 	postitTitreEdit:     "Edit Tactical Note",
@@ -309,6 +310,7 @@ msg: {
 	plAdd: "+ Ajouter",
 	plZip: "📦 ZIP",
 	plVideo: "🎬 Vidéo",
+	cartonEtape: "DIAGRAMME {n} / {total}",
 	
 	// --- MODAL POST-IT / NOTE (FR) ---
 	postitTitreEdit:     "Modifier la note",
