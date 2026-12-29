@@ -792,6 +792,78 @@ function lancerAnimationGhost() {
 	const debutAnimBaguette = performance.now();
 
 	let billesLancees = false;
+	
+	
+	
+	// === GESTION DE LA TRAÎNÉE LUMINEUSE (BALL TRAIL) ===
+const canvasAnim = document.getElementById('drawing-canvas');
+const ctxAnim = canvasAnim ? canvasAnim.getContext('2d') : null;
+const tracesBilles = new Map(); // Stocke l'historique { x, y, t } par ID de bille
+
+
+function enregistrerPointTrainee(ballId, x, y, couleur, tempsMs) {
+	if (!tracesBilles.has(ballId)) {
+		tracesBilles.set(ballId, { couleur, points: [] });
+	}
+	const trace = tracesBilles.get(ballId);
+	const pts = trace.points;
+	const dernier = pts[pts.length - 1];
+
+	// Ajoute un point si la bille a bougé d'au moins 1.5 px
+	if (!dernier || Math.hypot(x - dernier.x, y - dernier.y) >= 1.5) {
+		pts.push({ x, y, t: tempsMs });
+	}
+}
+
+const DUREE_TRAINEE_MS = 380; // Légèrement plus court (0,38s) pour éviter d'encombrer le tapis
+
+function dessinerTraineesBilles(tempsMs) {
+	if (!ctxAnim || !canvasAnim) return;
+
+	// Redessine tous les tracés, cibles, post-its et zones en arrière-plan
+	if (typeof window.redessinerToutesLesLignes === "function") {
+		window.redessinerToutesLesLignes();
+	} else {
+		ctxAnim.clearRect(0, 0, canvasAnim.width, canvasAnim.height);
+	}
+
+	tracesBilles.forEach((trace) => {
+        
+		trace.points = trace.points.filter(p => (tempsMs - p.t) <= DUREE_TRAINEE_MS);
+		const pts = trace.points;
+		// On ignore les 2 tout derniers points collés sous la bille pour un détachement propre
+		if (pts.length < 4) return;
+
+		ctxAnim.save();
+		ctxAnim.lineCap = 'round';
+		ctxAnim.lineJoin = 'round';
+
+		const limiteFin = pts.length - 2;
+		for (let i = 0; i < limiteFin - 1; i++) {
+			const p1 = pts[i];
+			const p2 = pts[i + 1];
+			const age = tempsMs - p2.t;
+			const ratioVie = Math.max(0, 1 - age / DUREE_TRAINEE_MS);
+
+			// Courbe quadratique (ratioVie * ratioVie) pour un fondu beaucoup plus doux et naturel
+			const fonduDoux = ratioVie * ratioVie;
+
+			ctxAnim.beginPath();
+			ctxAnim.strokeStyle = trace.couleur;
+			ctxAnim.globalAlpha = fonduDoux * 0.18; // Très discret : 18% d'opacité max au lieu de 45%
+			ctxAnim.lineWidth = 1.5 + (4.5 * ratioVie); // Trait fin de 6px max qui s'effile à 1.5px
+			ctxAnim.moveTo(p1.x, p1.y);
+			ctxAnim.lineTo(p2.x, p2.y);
+			ctxAnim.stroke();
+		}
+		ctxAnim.restore();
+	});
+}
+
+	
+	
+	
+	
 
 	function demarrerMouvementBilles() {
 		const debutAnim = performance.now();
@@ -983,6 +1055,12 @@ function lancerAnimationGhost() {
 					cueBall.style.left = `${posB.x - 12}px`;
 					cueBall.style.top = `${posB.y - 12}px`;
 					appliquerRoulementBille(cueBall, posB.x, posB.y, false);
+					if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
+	cueBall.style.left = `${posB.x - 12}px`;
+	cueBall.style.top = `${posB.y - 12}px`;
+	appliquerRoulementBille(cueBall, posB.x, posB.y, false);
+	enregistrerPointTrainee('0', posB.x, posB.y, '#ffffff', maintenant); // <-- AJOUTER
+}
 				}
 				if (derniereCascadeBlanche.empoche) {
 					declencherChuteProportionnelle(cueBall, derniereCascadeBlanche.chrono, ecouleB);
@@ -994,6 +1072,13 @@ function lancerAnimationGhost() {
 					cueBall.style.top = `${posB.y - 12}px`;
 					const avantImpact = ecoule < tempsImpactMs;
 					appliquerRoulementBille(cueBall, posB.x, posB.y, avantImpact);
+					if (posB && !Number.isNaN(posB.x) && !Number.isNaN(posB.y)) {
+	cueBall.style.left = `${posB.x - 12}px`;
+	cueBall.style.top = `${posB.y - 12}px`;
+	const avantImpact = ecoule < tempsImpactMs;
+	appliquerRoulementBille(cueBall, posB.x, posB.y, avantImpact);
+	enregistrerPointTrainee('0', posB.x, posB.y, '#ffffff', maintenant); // <-- AJOUTER
+}
 				}
 			}
 
@@ -1049,14 +1134,28 @@ function lancerAnimationGhost() {
 						item.el.style.left = `${pos.x - 12}px`;
 						item.el.style.top = `${pos.y - 12}px`;
 						appliquerRoulementBille(item.el, pos.x, pos.y, false);
+						
+					if (pos && !Number.isNaN(pos.x) && !Number.isNaN(pos.y)) {
+	item.el.style.left = `${pos.x - 12}px`;
+	item.el.style.top = `${pos.y - 12}px`;
+	appliquerRoulementBille(item.el, pos.x, pos.y, false);
+	// Trace uniquement la 1ère bille objet percutée (profondeur === 0) avec sa propre couleur
+	if (item.profondeur === 0) {
+		enregistrerPointTrainee(item.ballId, pos.x, pos.y, item.el.style.backgroundColor || '#f1c40f', maintenant); // <-- AJOUTER
+	}
+}
+	
+						
 					}
-					if (item.empoche) {
+										if (item.empoche) {
 						declencherChuteProportionnelle(item.el, item.chrono, ecouleItem);
 					}
 				}
 			});
 
-									if (ecoule < dureeTotaleMs) {
+			dessinerTraineesBilles(maintenant);
+
+			if (ecoule < dureeTotaleMs) {
 				requestAnimationFrame(animerFrame);
 			} else {
 				const reinitialiserVisuelRoulementBille = (el) => {
@@ -1096,16 +1195,27 @@ function lancerAnimationGhost() {
 					el.style.display = etatInit.display;
 				};
 
+				// Dissipation fluide de la traînée sur 500 ms après l'arrêt des billes
+				const dissipateurTrainee = (tNow) => {
+					if (!window.animationGhostEnCours) return;
+					dessinerTraineesBilles(tNow);
+					const resteDesPoints = Array.from(tracesBilles.values()).some(tr => tr.points.length > 0);
+					if (resteDesPoints) {
+						requestAnimationFrame(dissipateurTrainee);
+					}
+				};
+				requestAnimationFrame(dissipateurTrainee);
+
 				// Mémorisation de l'état initial pour le bouton "Replacer"
 				const listeSauvegarde = [{ el: cueBall, etatInit: posInitBlanche }];
 				sauvegardesBilles.forEach((etatInit, el) => {
 					listeSauvegarde.push({ el, etatInit });
 				});
 				window.etatInitialBillesAvantAnim = listeSauvegarde;
-				window.animationGhostEnCours = false;
 
 				if (window.maintenirPositionFinaleGhost) {
 					setTimeout(() => {
+						window.animationGhostEnCours = false;
 						reinitialiserVisuelRoulementBille(cueBall);
 						sauvegardesBilles.forEach((_, el) => reinitialiserVisuelRoulementBille(el));
 
@@ -1117,9 +1227,10 @@ function lancerAnimationGhost() {
 						if (typeof rafraichirListeLateraleBilles === "function") rafraichirListeLateraleBilles();
 						window.redessinerToutesLesLignes();
 						if (resoudreFinAnim) resoudreFinAnim();
-					}, 180);
+					}, 500);
 				} else {
 					setTimeout(() => {
+						window.animationGhostEnCours = false;
 						nettoyerBille(cueBall, posInitBlanche);
 						sauvegardesBilles.forEach((etat, el) => nettoyerBille(el, etat));
 						window.etatInitialBillesAvantAnim = null;
@@ -1130,6 +1241,7 @@ function lancerAnimationGhost() {
 				}
 			}
 		}
+
 
 		requestAnimationFrame(animerFrame);
 	}
@@ -1515,6 +1627,123 @@ if (btnJumpEl) {
 }
 
 
+/**
+ * Affiche un carton-titre plein écran 100% opaque avec le logo exact du diagramme présenté
+ */
+async function afficherCartonTitreVideo(titre, sousTitre = "", dureeMs = 2000, fonduEntree = true, laisserOuvert = false, logoSpecifique = undefined) {
+	const tableFrame = document.getElementById('table-frame');
+	if (!tableFrame) return;
+
+	let carton = document.getElementById('video-title-card');
+	if (!carton) {
+		carton = document.createElement('div');
+		carton.id = 'video-title-card';
+		tableFrame.appendChild(carton);
+	}
+
+	carton.style.cssText = `
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(circle at center, #101622 0%, #070a10 100%);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		padding: 40px;
+		z-index: 2000;
+		opacity: ${fonduEntree ? '0' : '1'};
+		transition: opacity 0.3s ease-in-out;
+		pointer-events: none;
+		border-radius: 14px;
+	`;
+
+	// Utilise en priorité le logo spécifique passé en argument, sinon celui en cours
+	const tableLogoOverlay = document.getElementById('table-logo-overlay');
+	const logoSrc = (logoSpecifique !== undefined)
+		? (logoSpecifique || "logo.png")
+		: (window.logoBase64Courant || tableLogoOverlay?.getAttribute('src') || "logo.png");
+
+	const logoHtml = logoSrc
+		? `<div style="
+			position: absolute;
+			top: 24px;
+			left: 28px;
+			background: rgba(255, 255, 255, 0.92);
+			padding: 12px 22px;
+			border-radius: 14px;
+			box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.3);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		">
+			<img src="${logoSrc}" onerror="this.parentElement.style.display='none'" alt="" style="
+				max-width: 155px;
+				max-height: 95px;
+				object-fit: contain;
+				display: block;
+			" />
+		</div>`
+		: '';
+
+	const badgeHtml = sousTitre
+		? `<div style="
+			background: rgba(56, 189, 248, 0.18);
+			border: 1px solid rgba(56, 189, 248, 0.5);
+			color: #38bdf8;
+			font-family: system-ui, -apple-system, sans-serif;
+			font-size: 13px;
+			font-weight: 800;
+			letter-spacing: 1.5px;
+			text-transform: uppercase;
+			padding: 5px 14px;
+			border-radius: 20px;
+			margin-bottom: 14px;
+		">${sousTitre}</div>`
+		: '';
+
+	carton.innerHTML = `
+		${logoHtml}
+		${badgeHtml}
+		<div style="
+			color: #ffffff;
+			font-family: system-ui, -apple-system, sans-serif;
+			font-size: 32px;
+			font-weight: 800;
+			line-height: 1.25;
+			max-width: 720px;
+			text-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+		">${titre}</div>
+		<div style="
+			width: 60px;
+			height: 4px;
+			background: #2ecc71;
+			border-radius: 2px;
+			margin-top: 20px;
+		"></div>
+	`;
+
+	if (fonduEntree) {
+		await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+		carton.style.opacity = '1';
+	}
+
+	if (laisserOuvert) return;
+
+	const tempsMaintien = Math.max(400, dureeMs - (fonduEntree ? 600 : 300));
+	await new Promise(r => setTimeout(r, tempsMaintien));
+
+	// Fondu de sortie doux vers le tapis
+	carton.style.opacity = '0';
+	await new Promise(r => setTimeout(r, 300));
+
+	carton.remove();
+}
+
+
+
+
+
 
 async function enregistrerAnimationGhostEnVideo() {
 	const tableFrame = document.getElementById('table-frame');
@@ -1527,6 +1756,15 @@ async function enregistrerAnimationGhostEnVideo() {
 	if (!ghostCible) return;
 
 	window.enregistrementVideoEnCours = true;
+	const maintienInitial = window.maintenirPositionFinaleGhost;
+	window.maintenirPositionFinaleGhost = true;
+	
+	const titreSimple = (document.getElementById('input-title')?.value || "").trim();
+	if (titreSimple) {
+		afficherCartonTitreVideo(titreSimple, "", 2000, false, true);
+	}
+
+
 
 	const styleCurseur = document.createElement('style');
 	styleCurseur.id = 'hide-cursor-during-recording';
@@ -1696,13 +1934,31 @@ async function enregistrerAnimationGhostEnVideo() {
 		};
 
 		
+				// Attend 350 ms pour garantir que le flux vidéo capture bien le carton et non l'image précédente
+		await new Promise(r => setTimeout(r, 350));
+
+		// Démarre la capture (1re image = carton 100% opaque)
+		copierFrame();
 		animBoucleId = setInterval(copierFrame, 1000 / 30);
 
+		if (titreSimple) {
+			// Maintient le carton pendant 1,7 s puis fondu de sortie de 300 ms (= 2 s au total)
+			await new Promise(r => setTimeout(r, 1700));
+			const carton = document.getElementById('video-title-card');
+			if (carton) {
+				carton.style.opacity = '0';
+				await new Promise(r => setTimeout(r, 300));
+				carton.remove();
+			}
+		} else {
+			await new Promise(r => setTimeout(r, 300));
+		}
 
-		copierFrame();
-		await new Promise(r => setTimeout(r, 300));
-
+		await new Promise(r => setTimeout(r, 500)); // Courte pause sur la table avant le tir
 		window.formeTactiqueSelectionnee = ghostCible;
+
+
+
 		const origRedessiner = window.redessinerToutesLesLignes;
 		window.redessinerToutesLesLignes = function() {
 			const selTemp = window.formeTactiqueSelectionnee;
@@ -1717,7 +1973,7 @@ async function enregistrerAnimationGhostEnVideo() {
 			await window._promesseFinAnimGhost;
 		}
 
-		await new Promise(r => setTimeout(r, 500));
+		await new Promise(r => setTimeout(r, 1500));
 		window.redessinerToutesLesLignes = origRedessiner;
 		arretCapture = true;
 
@@ -1765,6 +2021,16 @@ async function enregistrerAnimationGhostEnVideo() {
 	} finally {
 		arretCapture = true;
 		window.enregistrementVideoEnCours = false;
+		window.maintenirPositionFinaleGhost = maintienInitial;
+		
+		const cartonResiduel = document.getElementById('video-title-card');
+		if (cartonResiduel) cartonResiduel.remove();
+
+
+		// Replace automatiquement les billes à leur position de départ si le mode "Auto" était actif
+		if (!maintienInitial && window.etatInitialBillesAvantAnim && typeof window.replacerBillesApresAnimation === "function") {
+			window.replacerBillesApresAnimation();
+		}
 
 		const styleCurseurEl = document.getElementById('hide-cursor-during-recording');
 		if (styleCurseurEl) styleCurseurEl.remove();
@@ -1800,6 +2066,15 @@ window.enregistrerSerieEnVideo = async function() {
 	const indexInitial = window.indexPlaylistCourant;
 	const maintienInitial = window.maintenirPositionFinaleGhost;
 	window.maintenirPositionFinaleGhost = true;
+	
+	const premierDiag = window.playlistDiag[0].donnees;
+	const premierTitre = (premierDiag.titre || window.playlistDiag[0].nomFichier.replace(/\.diag$/i, '') || "Diagramme 1").trim();
+	const premierCompteur = estAnglais
+		? `DIAGRAM 1 / ${window.playlistDiag.length}`
+		: `DIAGRAMME 1 / ${window.playlistDiag.length}`;
+	afficherCartonTitreVideo(premierTitre, premierCompteur, 2000, false, true, premierDiag.logoImageRaw || null);
+
+
 
 	const styleCurseur = document.createElement('style');
 	styleCurseur.id = 'hide-cursor-during-recording';
@@ -1940,8 +2215,7 @@ window.enregistrerSerieEnVideo = async function() {
 			}
 		};
 
-		copierFrame();
-		animBoucleId = setInterval(copierFrame, 1000 / 30);
+		
 
 
 		const origRedessiner = window.redessinerToutesLesLignes;
@@ -1952,20 +2226,53 @@ window.enregistrerSerieEnVideo = async function() {
 			window.formeTactiqueSelectionnee = selTemp;
 		};
 
-				// --- LECTURE SÉQUENTIELLE DE TOUS LES DIAGRAMMES DE LA SÉRIE ---
+				// Absorbe la latence du flux vidéo avant d'enregistrer la 1re frame
+		await new Promise(r => setTimeout(r, 350));
+
+		// --- LECTURE SÉQUENTIELLE DE TOUS LES DIAGRAMMES DE LA SÉRIE ---
 		for (let i = 0; i < window.playlistDiag.length; i++) {
 			window.indexPlaylistCourant = i;
 			window.etatInitialBillesAvantAnim = null;
 			window.animationGhostEnCours = false;
 
-			if (typeof window.appliquerDonneesConfiguration === "function") {
-				window.appliquerDonneesConfiguration(window.playlistDiag[i].donnees);
+			const donneesDiag = window.playlistDiag[i].donnees;
+			const titreEtape = (donneesDiag.titre || window.playlistDiag[i].nomFichier.replace(/\.diag$/i, '') || `Diagramme ${i + 1}`).trim();
+			const labelCompteur = estAnglais
+				? `DIAGRAM ${i + 1} / ${window.playlistDiag.length}`
+				: `DIAGRAMME ${i + 1} / ${window.playlistDiag.length}`;
+
+			// 1. Pour les diagrammes suivants (i > 0), affiche le carton avec SON propre logo AVANT de toucher aux billes
+			if (i > 0) {
+				await afficherCartonTitreVideo(titreEtape, labelCompteur, 2000, true, true, donneesDiag.logoImageRaw || null);
+				await new Promise(r => setTimeout(r, 300));
 			}
-			// Re-masque les éléments UI éventuellement réaffichés par appliquerDonneesConfiguration
+
+
+			// 2. Charge le diagramme en arrière-plan pendant que le carton opaque masque totalement la table
+			if (typeof window.appliquerDonneesConfiguration === "function") {
+				window.appliquerDonneesConfiguration(donneesDiag);
+			}
 			elementsAMasquer.forEach(el => { if (el) el.style.display = 'none'; });
 
-			// 1. Pause AVANT le tir (2 s pour observer le diagramme initial)
-			await new Promise(r => setTimeout(r, 2000));
+
+
+			// 3. Démarre l'enregistrement sur le 1er carton déjà affiché
+			if (i === 0) {
+				copierFrame();
+				animBoucleId = setInterval(copierFrame, 1000 / 30);
+			}
+
+			// 4. Maintient le carton (1,7 s) puis fondu de sortie (300 ms)
+			await new Promise(r => setTimeout(r, 1700));
+			const carton = document.getElementById('video-title-card');
+			if (carton) {
+				carton.style.opacity = '0';
+				await new Promise(r => setTimeout(r, 300));
+				carton.remove();
+			}
+
+			// Courte pause d'observation de la table nue (600 ms)
+			await new Promise(r => setTimeout(r, 600));
 
 			const ghostDiag = [...window.dessinsSauvegardes].reverse().find(d => d.estGhostBall);
 			if (ghostDiag) {
@@ -1974,13 +2281,16 @@ window.enregistrerSerieEnVideo = async function() {
 				if (window._promesseFinAnimGhost) {
 					await window._promesseFinAnimGhost;
 				}
-				// 2. Pause APRÈS le tir sur la position finale figée (2 s)
+				window.animationGhostEnCours = false;
+				if (typeof window.redessinerToutesLesLignes === "function") {
+					window.redessinerToutesLesLignes();
+				}
+				// Pause après le tir sur la position finale figée (2 s)
 				await new Promise(r => setTimeout(r, 2000));
-			} else {
-				// 3. Diagramme statique sans Ghost (déjà affiché 2 s ci-dessus)
-				await new Promise(r => setTimeout(r, 500));
 			}
 		}
+
+
 
 		// Absorbe la latence de capture du flux navigateur pour ne pas couper la dernière image
 		await new Promise(r => setTimeout(r, 500));
@@ -2027,6 +2337,10 @@ window.enregistrerSerieEnVideo = async function() {
 		arretCapture = true;
 		window.enregistrementVideoEnCours = false;
 		window.animationGhostEnCours = false;
+		
+		const cartonResiduel = document.getElementById('video-title-card');
+		if (cartonResiduel) cartonResiduel.remove();
+
 
 		const styleCurseurEl = document.getElementById('hide-cursor-during-recording');
 		if (styleCurseurEl) styleCurseurEl.remove();
@@ -6575,15 +6889,17 @@ if (donneeFigee && donneeFigee.angleTangenteManuel !== undefined && donneeFigee.
 				return;
 			}
 			
-		if (dessin.estGhostBall) {
-		// Masque le Ghost et ses trajectoires pendant l'animation, la vidéo, ou lorsque les billes sont figées à la fin
-		if (window.animationGhostEnCours || window.enregistrementVideoEnCours || window.etatInitialBillesAvantAnim) return;
+			if (dessin.estGhostBall) {
+			// Masque le Ghost pendant l'animation, à la fin figée, ou durant tout enregistrement vidéo
+			if (window.animationGhostEnCours || window.etatInitialBillesAvantAnim || window.enregistrementVideoEnCours) return;
 
-		if (dessin.points && dessin.points.length > 0) {
-			dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
+			if (dessin.points && dessin.points.length > 0) {
+				dessinerBilleFantome(dessin.points[0].x, dessin.points[0].y, dessin.couleur, dessin);
+			}
+			return;
 		}
-		return;
-	}
+
+
 
 
 
@@ -7217,9 +7533,9 @@ cueEl.innerHTML = `
 		const dessinsVisibles = !toggleDrawingsCheck || toggleDrawingsCheck.checked;
 
 			if (cueEl) {
-						if (infosBaguette && dessinsVisibles && !window.etatInitialBillesAvantAnim) {
-				const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
-				const angleDeg = angleRad * (180 / Math.PI);
+					if (infosBaguette && dessinsVisibles && !window.etatInitialBillesAvantAnim && !window.animationGhostEnCours) {
+		const angleRad = Math.atan2(infosBaguette.by - infosBaguette.gy, infosBaguette.bx - infosBaguette.gx);
+		const angleDeg = angleRad * (180 / Math.PI);
 
 				const ghostActif = (window.formeTactiqueSelectionnee && window.formeTactiqueSelectionnee.estGhostBall)
 					? window.formeTactiqueSelectionnee
