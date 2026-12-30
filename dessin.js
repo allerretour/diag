@@ -795,11 +795,21 @@ function lancerAnimationGhost() {
 	
 	
 	
-	// === GESTION DE LA TRAÎNÉE LUMINEUSE (BALL TRAIL) ===
+// === GESTION DE LA TRAÎNÉE LUMINEUSE & ONDES DE CHOC (SHOCKWAVE) ===
 const canvasAnim = document.getElementById('drawing-canvas');
 const ctxAnim = canvasAnim ? canvasAnim.getContext('2d') : null;
-const tracesBilles = new Map(); // Stocke l'historique { x, y, t } par ID de bille
+const tracesBilles = new Map();
+const ondesDeChoc = []; // Stocke les flashs d'impact { x, y, tDebut, intensite, couleur }
 
+function declencherOndeDeChoc(x, y, tempsMs, intensite = 1, couleur = '#ffffff') {
+	ondesDeChoc.push({
+		x,
+		y,
+		tDebut: tempsMs,
+		intensite: Math.max(0.35, Math.min(1.2, intensite)),
+		couleur
+	});
+}
 
 function enregistrerPointTrainee(ballId, x, y, couleur, tempsMs) {
 	if (!tracesBilles.has(ballId)) {
@@ -809,29 +819,27 @@ function enregistrerPointTrainee(ballId, x, y, couleur, tempsMs) {
 	const pts = trace.points;
 	const dernier = pts[pts.length - 1];
 
-	// Ajoute un point si la bille a bougé d'au moins 1.5 px
 	if (!dernier || Math.hypot(x - dernier.x, y - dernier.y) >= 1.5) {
 		pts.push({ x, y, t: tempsMs });
 	}
 }
 
-const DUREE_TRAINEE_MS = 380; // Légèrement plus court (0,38s) pour éviter d'encombrer le tapis
+const DUREE_TRAINEE_MS = 380;
 
 function dessinerTraineesBilles(tempsMs) {
 	if (!ctxAnim || !canvasAnim) return;
 
-	// Redessine tous les tracés, cibles, post-its et zones en arrière-plan
+	// 1. Redessine le fond (cibles, notes, zones)
 	if (typeof window.redessinerToutesLesLignes === "function") {
 		window.redessinerToutesLesLignes();
 	} else {
 		ctxAnim.clearRect(0, 0, canvasAnim.width, canvasAnim.height);
 	}
 
+	// 2. Dessin des traînées lumineuses
 	tracesBilles.forEach((trace) => {
-        
 		trace.points = trace.points.filter(p => (tempsMs - p.t) <= DUREE_TRAINEE_MS);
 		const pts = trace.points;
-		// On ignore les 2 tout derniers points collés sous la bille pour un détachement propre
 		if (pts.length < 4) return;
 
 		ctxAnim.save();
@@ -844,20 +852,50 @@ function dessinerTraineesBilles(tempsMs) {
 			const p2 = pts[i + 1];
 			const age = tempsMs - p2.t;
 			const ratioVie = Math.max(0, 1 - age / DUREE_TRAINEE_MS);
-
-			// Courbe quadratique (ratioVie * ratioVie) pour un fondu beaucoup plus doux et naturel
 			const fonduDoux = ratioVie * ratioVie;
 
 			ctxAnim.beginPath();
 			ctxAnim.strokeStyle = trace.couleur;
-			ctxAnim.globalAlpha = fonduDoux * 0.18; // Très discret : 18% d'opacité max au lieu de 45%
-			ctxAnim.lineWidth = 1.5 + (4.5 * ratioVie); // Trait fin de 6px max qui s'effile à 1.5px
+			ctxAnim.globalAlpha = fonduDoux * 0.18;
+			ctxAnim.lineWidth = 1.5 + (4.5 * ratioVie);
 			ctxAnim.moveTo(p1.x, p1.y);
 			ctxAnim.lineTo(p2.x, p2.y);
 			ctxAnim.stroke();
 		}
 		ctxAnim.restore();
 	});
+
+	// 3. Dessin des ondes de choc équilibrées (135 ms)
+	const vitesseAnim = window.vitesseAnimationGhost || 1;
+	const dureeOndeMs = 135 / vitesseAnim;
+
+	for (let i = ondesDeChoc.length - 1; i >= 0; i--) {
+		const onde = ondesDeChoc[i];
+		const age = tempsMs - onde.tDebut;
+
+		if (age > dureeOndeMs) {
+			ondesDeChoc.splice(i, 1);
+			continue;
+		}
+
+		const t = Math.max(0, age / dureeOndeMs);
+		const easeOut = 1 - Math.pow(1 - t, 3);
+		const rayon = 7 + easeOut * (19 * onde.intensite); // Expansion modérée (~26 px max)
+		const alpha = (1 - t) * (1 - t) * 0.65; // Opacité intermédiaire (65% max)
+
+		ctxAnim.save();
+		ctxAnim.beginPath();
+		ctxAnim.arc(onde.x, onde.y, rayon, 0, Math.PI * 2);
+		ctxAnim.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+		ctxAnim.lineWidth = Math.max(1, 2.2 * (1 - t));
+		ctxAnim.shadowColor = 'rgba(255, 255, 255, 0.5)';
+		ctxAnim.shadowBlur = 4;
+		ctxAnim.stroke();
+		ctxAnim.restore();
+	}
+
+
+
 }
 
 	
@@ -1040,6 +1078,10 @@ function dessinerTraineesBilles(tempsMs) {
 };
 
 
+		let chocPrincipalDeclenche = false;
+		const chocsCascadeDeclenches = new Set();
+
+
 		function animerFrame(maintenant) {
 			const ecoule = (maintenant - debutAnim) * vitesse;
 
@@ -1152,6 +1194,34 @@ function dessinerTraineesBilles(tempsMs) {
 					}
 				}
 			});
+			
+			
+					// 3. Déclenchement de l'onde de choc principale au point de contact exact
+			if (!chocPrincipalDeclenche && aUnImpact && ecoule >= tempsImpactMs) {
+				chocPrincipalDeclenche = true;
+				const ptImpact = animData.cheminBlanche[animData.indexImpactBlanche];
+				if (ptImpact) {
+					// Point de contact réel à mi-chemin entre le centre du Ghost et le centre de la bille cible
+					const ptContactReel = forme.cibleCentre
+						? { x: (ptImpact.x + forme.cibleCentre.x) / 2, y: (ptImpact.y + forme.cibleCentre.y) / 2 }
+						: ptImpact;
+
+					const intensiteChoc = Math.min(1.15, 0.55 + (force / 10) * 0.6);
+					declencherOndeDeChoc(ptContactReel.x, ptContactReel.y, maintenant, intensiteChoc);
+				}
+			}
+
+			// 4. Déclenchement des ondes secondaires lors des carambolages en cascade
+			animsCascade.forEach((item, idx) => {
+				if (item.profondeur > 0 && !chocsCascadeDeclenches.has(idx) && ecoule >= item.tDepartMs) {
+					chocsCascadeDeclenches.add(idx);
+					const ptDepart = item.chrono?.timeline?.[0]?.p1;
+					if (ptDepart) {
+						declencherOndeDeChoc(ptDepart.x, ptDepart.y, maintenant, 0.65);
+					}
+				}
+			});
+	
 
 			dessinerTraineesBilles(maintenant);
 
@@ -1659,10 +1729,19 @@ async function afficherCartonTitreVideo(titre, sousTitre = "", dureeMs = 2000, f
 	`;
 
 	// Utilise en priorité le logo spécifique passé en argument, sinon celui en cours
+		// Vérifie si le logo est activé sur la table (ou dans les options du diagramme)
 	const tableLogoOverlay = document.getElementById('table-logo-overlay');
-	const logoSrc = (logoSpecifique !== undefined)
-		? (logoSpecifique || "logo.png")
-		: (window.logoBase64Courant || tableLogoOverlay?.getAttribute('src') || "logo.png");
+	const chkShowLogo = document.getElementById('chk-show-logo');
+	const estLogoAffiche = (logoSpecifique !== undefined)
+		? Boolean(logoSpecifique)
+		: (Boolean(chkShowLogo?.checked) && tableLogoOverlay?.style.visibility !== 'hidden');
+
+	const logoSrc = estLogoAffiche
+		? (typeof logoSpecifique === 'string' && logoSpecifique
+			? logoSpecifique
+			: (window.logoBase64Courant || tableLogoOverlay?.getAttribute('src') || "logo.png"))
+		: null;
+
 
 	const logoHtml = logoSrc
 		? `<div style="
@@ -2106,7 +2185,12 @@ window.enregistrerSerieEnVideo = async function() {
 		.replace('{n}', 1)
 		.replace('{total}', window.playlistDiag.length);
 
-	afficherCartonTitreVideo(premierTitre, premierCompteur, 2000, false, true, premierDiag.logoImageRaw || null);
+		const logoPremierDiag = premierDiag.optionsVisuelles?.logo
+		? (premierDiag.logoImageRaw || "logo.png")
+		: null;
+
+	afficherCartonTitreVideo(premierTitre, premierCompteur, 2000, false, true, logoPremierDiag);
+
 
 
 
@@ -2287,11 +2371,15 @@ window.enregistrerSerieEnVideo = async function() {
 				.replace('{total}', window.playlistDiag.length);
 
 
-			// 1. Pour les diagrammes suivants (i > 0), affiche le carton avec SON propre logo AVANT de toucher aux billes
+						// 1. Pour les diagrammes suivants (i > 0), affiche le carton avec SON propre logo uniquement s'il est activé
 			if (i > 0) {
-				await afficherCartonTitreVideo(titreEtape, labelCompteur, 2000, true, true, donneesDiag.logoImageRaw || null);
+				const logoEtape = donneesDiag.optionsVisuelles?.logo
+					? (donneesDiag.logoImageRaw || "logo.png")
+					: null;
+				await afficherCartonTitreVideo(titreEtape, labelCompteur, 2000, true, true, logoEtape);
 				await new Promise(r => setTimeout(r, 300));
 			}
+
 
 
 			// 2. Charge le diagramme en arrière-plan pendant que le carton opaque masque totalement la table
